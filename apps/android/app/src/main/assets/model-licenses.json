@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "source": "Known test models are fetched by tools/models/fetch.sh from https://huggingface.co/ggml-org/tiny-llamas (conversion of karpathy/tinyllamas, upstream MIT). They are not distributed in this APK.",
+  "models": [
+    {
+      "sha256": [
+        "61b50d457809a5194818fd22e6724b456cd7bb9a6264c52c8110684c53f3704a"
+      ],
+      "name": "TinyStories stories15M (F32 source)",
+      "license": "MIT",
+      "source": "https://huggingface.co/ggml-org/tiny-llamas",
+      "notice": "TinyStories weights: upstream karpathy/tinyllamas is MIT; ggml-org/tiny-llamas provides the GGUF conversion with no separate LICENSE file observed. Downloaded locally by tools/models/fetch.sh; not redistributed in this APK."
+    },
+    {
+      "sha256": [
+        "c2daf1f011669bc9f3d4921e3580336c8d376ad0741c63e7354203de511d7378"
+      ],
+      "name": "TinyStories stories15M (F16)",
+      "license": "MIT",
+      "source": "https://huggingface.co/ggml-org/tiny-llamas",
+      "notice": "TinyStories weights: upstream karpathy/tinyllamas is MIT; ggml-org/tiny-llamas provides the GGUF conversion with no separate LICENSE file observed. Downloaded locally by tools/models/fetch.sh; not redistributed in this APK."
+    },
+    {
+      "sha256": [
+        "60e7f3915c882b2cb0f61ad45b54ee6feeb384c6cd27b6487111f26160e4fc57"
+      ],
+      "name": "TinyStories stories15M (Q8_0)",
+      "license": "MIT",
+      "source": "https://huggingface.co/ggml-org/tiny-llamas",
+      "notice": "TinyStories weights: upstream karpathy/tinyllamas is MIT; ggml-org/tiny-llamas provides the GGUF conversion with no separate LICENSE file observed. Downloaded locally by tools/models/fetch.sh; not redistributed in this APK."
+    },
+    {
+      "sha256": [
+        "a4209a9ccf610ba3ab1b4978fe5338545af280f49659e86c42ff18921ae89bc2"
+      ],
+      "name": "TinyStories stories15M (Q4_0)",
+      "license": "MIT",
+      "source": "https://huggingface.co/ggml-org/tiny-llamas",
+      "notice": "TinyStories weights: upstream karpathy/tinyllamas is MIT; ggml-org/tiny-llamas provides the GGUF conversion with no separate LICENSE file observed. Downloaded locally by tools/models/fetch.sh; not redistributed in this APK."
+    },
+    {
+      "sha256": [
+        "047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b"
+      ],
+      "name": "TinyStories stories260K (F32 source)",
+      "license": "MIT",
+      "source": "https://huggingface.co/ggml-org/tiny-llamas",
+      "notice": "TinyStories weights: upstream karpathy/tinyllamas is MIT; ggml-org/tiny-llamas provides the GGUF conversion with no separate LICENSE file observed. Downloaded locally by tools/models/fetch.sh; not redistributed in this APK."
+    },
+    {
+      "sha256": [
+        "57a81ed1c8b032ba29319eae80c3e568dbb5a16ce665a09da1a0efe2e4eb69e3"
+      ],
+      "name": "TinyStories stories260K (F16)",
+      "license": "MIT",
+      "source": "https://huggingface.co/ggml-org/tiny-llamas",
+      "notice": "TinyStories weights: upstream karpathy/tinyllamas is MIT; ggml-org/tiny-llamas provides the GGUF conversion with no separate LICENSE file observed. Downloaded locally by tools/models/fetch.sh; not redistributed in this APK."
+    },
+    {
+      "sha256": [
+        "ab85159be0538ee0885e6927480d270db9764f0c329bb0b61713fe3e46a5b0d4"
+      ],
+      "name": "TinyStories stories260K (Q8_0)",
+      "license": "MIT",
+      "source": "https://huggingface.co/ggml-org/tiny-llamas",
+      "notice": "TinyStories weights: upstream karpathy/tinyllamas is MIT; ggml-org/tiny-llamas provides the GGUF conversion with no separate LICENSE file observed. Downloaded locally by tools/models/fetch.sh; not redistributed in this APK."
+    },
+    {
+      "sha256": [
+        "58bfd5e359c080e8c121dd667d226f9bfc136ed83cfc240f3a05e3b1d5b9c731"
+      ],
+      "name": "TinyStories stories260K (Q4_0)",
+      "license": "MIT",
+      "source": "https://huggingface.co/ggml-org/tiny-llamas",
+      "notice": "TinyStories weights: upstream karpathy/tinyllamas is MIT; ggml-org/tiny-llamas provides the GGUF conversion with no separate LICENSE file observed. Downloaded locally by tools/models/fetch.sh; not redistributed in this APK."
+    }
+  ],
+  "fallback": {
+    "license": "N/A",
+    "notice": "This GGUF does not declare a licence in its metadata (checked general.license, general.license.name and general.license.link) and its SHA-256 is not in this app's known-model list. Verify the model's licence and provenance before use; this APK does not redistribute model weights."
+  }
+}

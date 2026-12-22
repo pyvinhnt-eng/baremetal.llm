@@ -1,0 +1,316 @@
+//! Shared boot-time model selection for the inference modes.
+
+use crate::KernelPlatform;
+use alloc::format;
+use alloc::string::{String, ToString};
+use model_store::{load_verified_file_with_policy_estimated, MemoryBudget, MemoryEstimate};
+use model_store::{IntegrityPolicy, LoadedModel};
+use storage_api::validate_path;
+use storage_api::FileStore;
+
+// Leave heap for the GGUF parser, tokenizer, session KV/scratch, and UI.
+// Session allocation remains separately bounded by each mode.
+const INFERENCE_RESERVE: u64 = 64 * 1024 * 1024;
+// Conservative KV context for the pre-load estimator: chat defaults to 2048
+// and clamps to the model's own context length inside the estimator.
+const KERNEL_ESTIMATE_CONTEXT_CAP: usize = 2048;
+
+pub enum BootModel {
+    Embedded {
+        name: &'static str,
+        bytes: &'static [u8],
+    },
+    File {
+        path: String,
+        model: LoadedModel,
+        /// Audit P20-A-06: separate filesystem mount from header inspection +
+        /// tensor read + integrity hash.
+        timing: FileLoadTiming,
+    },
+}
+
+/// Platform-clock split of a disk model load (nanoseconds).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FileLoadTiming {
+    /// `with_store` call until the mounted store is handed to the loader.
+    pub mount_ns: u64,
+    /// Header inspection, estimator gate, tensor read and SHA-256.
+    pub read_verify_ns: u64,
+}
+
+impl BootModel {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Embedded { name, .. } => name,
+            Self::File { path, .. } => path,
+        }
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        match self {
+            Self::Embedded { bytes, .. } => bytes,
+            Self::File { model, .. } => model.bytes(),
+        }
+    }
+
+    /// Phase 20 B2 / Phase 21 G4b: repacks Q4_0 and Q8_0 weights of a
+    /// disk-loaded model in place when enabled (see [`repack_enabled`]);
+    /// embedded models are read-only and keep the plain layout. Hash the
+    /// bytes before calling this. On error the buffer is partially rewritten
+    /// and must not be used.
+    pub fn repack(
+        &mut self,
+        platform: &KernelPlatform,
+    ) -> Result<Option<RepackProofs>, String> {
+        self.repack_with_q8(platform, true)
+    }
+
+    /// Like [`Self::repack`], but `q8_enabled = false` leaves Q8_0 weights
+    /// plain for an accelerator that consumes plain Q8_0 matrices.
+    pub fn repack_with_q8(
+        &mut self,
+        platform: &KernelPlatform,
+        q8_enabled: bool,
+    ) -> Result<Option<RepackProofs>, String> {
+        match self {
+            Self::Embedded { .. } => Ok(None),
+            Self::File { model, .. } => repack_buffers(
+                repack_enabled(platform),
+                q8_enabled,
+                &platform.clock,
+                &mut [model.bytes_mut()],
+            ),
+        }
+    }
+}
+
+/// Proofs for the load-time in-place repacks. Each field is `Some` when that
+/// layout was rewritten (even if the model had zero eligible tensors).
+#[derive(Debug)]
+pub struct RepackProofs {
+    pub q4_0x4: Option<inference_core::Q4x4Repacked>,
+    pub q8_0x4: Option<inference_core::Q8x4Repacked>,
+}
+
+/// True when Q4_0/Q8_0 weights should be interleaved at load: the DotProd
+/// kernels will run and `bmllm.repack=off` is not given.
+pub fn repack_enabled(platform: &KernelPlatform) -> bool {
+    let off = platform
+        .bootargs()
+        .is_some_and(|args| args.split_whitespace().any(|a| a == "bmllm.repack=off"));
+    platform.info.cpu_features.dotprod && !off
+}
+
+/// Repacks the given shard buffers in place when `enabled` (see
+/// [`repack_enabled`]), printing one `BMLLM: REPACK` line per layout.
+/// `Ok(None)` when disabled. `q8_enabled = false` leaves Q8_0 plain.
+pub fn repack_buffers(
+    enabled: bool,
+    q8_enabled: bool,
+    clock: &dyn platform_api::Clock,
+    shards: &mut [&mut [u8]],
+) -> Result<Option<RepackProofs>, String> {
+    if !enabled {
+        return Ok(None);
+    }
+    let limits = model_format::Limits::default();
+    let t0 = clock.now_ns();
+    let q4 = inference_core::repack_q4_0x4(shards, &limits, &mut || true)
+        .map_err(|e| format!("repack {:?}", e))?;
+    println!(
+        "BMLLM: REPACK q4_0x4 tensors={} bytes={} ms={}",
+        q4.tensors(),
+        q4.bytes,
+        clock.now_ns().saturating_sub(t0) / 1_000_000
+    );
+    let q8 = if q8_enabled {
+        let t0 = clock.now_ns();
+        let proof = inference_core::repack_q8_0x4(shards, &limits, &mut || true)
+            .map_err(|e| format!("repack {:?}", e))?;
+        println!(
+            "BMLLM: REPACK q8_0x4 tensors={} bytes={} ms={}",
+            proof.tensors(),
+            proof.bytes,
+            clock.now_ns().saturating_sub(t0) / 1_000_000
+        );
+        Some(proof)
+    } else {
+        None
+    };
+    Ok(Some(RepackProofs {
+        q4_0x4: Some(q4),
+        q8_0x4: q8,
+    }))
+}
+
+/// Integrity policy from bootargs: a `.sha256` sidecar is required by default;
+/// `bmllm.model_integrity=allow-unverified` explicitly opts out.
+fn integrity_policy(platform: &KernelPlatform) -> IntegrityPolicy {
+    let allow_unverified = platform.bootargs().is_some_and(|args| {
+        args.split_whitespace()
+            .any(|arg| arg == "bmllm.model_integrity=allow-unverified")
+    });
+    if allow_unverified {
+        IntegrityPolicy::AllowUnverified
+    } else {
+        IntegrityPolicy::RequireSidecar
+    }
+}
+
+/// Load and verify `path` from the boot disk. QEMU: first virtio-blk disk,
+/// FAT32 or exFAT auto-detected. alioth: read-only DSU `system_gsi` image.
+fn from_file(
+    platform: &KernelPlatform,
+    path: &str,
+) -> Result<(LoadedModel, FileLoadTiming), String> {
+    validate_path(path).map_err(|err| err.to_string())?;
+    let policy = integrity_policy(platform);
+    let clock: &dyn platform_api::Clock = &platform.clock;
+    let t0 = clock.now_ns();
+    let (model, integrity, estimate, timing) = load_from_disk(platform, path, policy)?;
+    let load_ns = clock.now_ns().saturating_sub(t0);
+    println!(
+        "BMLLM: MODEL_SOURCE file path={} bytes={} integrity={} sha256={} est_total={} est_weights={} est_kv={} est_runtime={} est_tokenizer={} est_temporary={} est_reserve={}",
+        path,
+        model.len(),
+        integrity.label(),
+        integrity.sha256(),
+        estimate.total,
+        estimate.weights,
+        estimate.kv_cache,
+        estimate.runtime_buffers,
+        estimate.tokenizer,
+        estimate.temporary,
+        estimate.platform_reserve
+    );
+    // Phase 20 H4: storage throughput on real hardware (UFS DSU on alioth,
+    // virtio-blk on QEMU). Covers header inspection, the tensor read and the
+    // integrity hash together, as one platform-clock interval.
+    let mib = model.len() as f64 / (1024.0 * 1024.0);
+    let secs = load_ns as f64 / 1e9;
+    println!(
+        "BMLLM: MODEL_LOAD path={} bytes={} ms={} mib_s={:.1} mount_ms={} read_verify_ms={} integrity={}",
+        path,
+        model.len(),
+        load_ns / 1_000_000,
+        if secs > 0.0 { mib / secs } else { 0.0 },
+        timing.mount_ns / 1_000_000,
+        timing.read_verify_ns / 1_000_000,
+        integrity.label()
+    );
+    Ok((model, timing))
+}
+
+#[cfg(not(feature = "alioth"))]
+fn load_from_disk(
+    platform: &KernelPlatform,
+    path: &str,
+    policy: IntegrityPolicy,
+) -> Result<
+    (
+        LoadedModel,
+        model_store::Integrity,
+        MemoryEstimate,
+        FileLoadTiming,
+    ),
+    String,
+> {
+    let clock: &dyn platform_api::Clock = &platform.clock;
+    let t_call = clock.now_ns();
+    let mut timing = FileLoadTiming::default();
+    match crate::disk_mode::with_store(platform, |store| {
+        let t_mounted = clock.now_ns();
+        timing.mount_ns = t_mounted.saturating_sub(t_call);
+        // Sample the heap budget after with_store has allocated its 8 KiB DMA
+        // block, so loading cannot consume part of the inference reserve.
+        // Header inspection + estimator gate run first and refuse a too-large
+        // model before any tensor bytes are read.
+        let available = platform.memory_breakdown().heap_free_bytes.unwrap_or(0);
+        let budget = MemoryBudget::new(available, INFERENCE_RESERVE);
+        let result = load_verified_file_with_policy_estimated(
+            store as &mut dyn FileStore,
+            path,
+            budget,
+            KERNEL_ESTIMATE_CONTEXT_CAP,
+            policy,
+        );
+        timing.read_verify_ns = clock.now_ns().saturating_sub(t_mounted);
+        result
+    }) {
+        Ok(Ok((model, integrity, estimate))) => Ok((model, integrity, estimate, timing)),
+        Ok(Err(err)) => Err(err.to_string()),
+        Err(reason) => Err(reason.to_string()),
+    }
+}
+
+/// alioth: the read-only FAT32/exFAT model image stored as the phone's DSU
+/// `system_gsi` (see `platform_alioth::ufs_dsu`).
+#[cfg(feature = "alioth")]
+fn load_from_disk(
+    platform: &KernelPlatform,
+    path: &str,
+    policy: IntegrityPolicy,
+) -> Result<
+    (
+        LoadedModel,
+        model_store::Integrity,
+        MemoryEstimate,
+        FileLoadTiming,
+    ),
+    String,
+> {
+    let clock: &dyn platform_api::Clock = &platform.clock;
+    let t_call = clock.now_ns();
+    let mut timing = FileLoadTiming::default();
+    match platform_alioth::ufs_dsu::with_store(|store| {
+        let t_mounted = clock.now_ns();
+        timing.mount_ns = t_mounted.saturating_sub(t_call);
+        let available = platform.memory_breakdown().heap_free_bytes.unwrap_or(0);
+        let budget = MemoryBudget::new(available, INFERENCE_RESERVE);
+        let result = load_verified_file_with_policy_estimated(
+            store as &mut dyn FileStore,
+            path,
+            budget,
+            KERNEL_ESTIMATE_CONTEXT_CAP,
+            policy,
+        );
+        timing.read_verify_ns = clock.now_ns().saturating_sub(t_mounted);
+        result
+    }) {
+        Ok(Ok((model, integrity, estimate))) => Ok((model, integrity, estimate, timing)),
+        Ok(Err(err)) => Err(err.to_string()),
+        Err(reason) => Err(reason.to_string()),
+    }
+}
+
+pub fn select(platform: &KernelPlatform) -> Option<BootModel> {
+    if let Some(path) = platform
+        .bootargs()
+        .and_then(|args| {
+            args.split_whitespace()
+                .find_map(|arg| arg.strip_prefix("bmllm.model="))
+        })
+        .map(String::from)
+    {
+        match from_file(platform, &path) {
+            Ok((model, timing)) => return Some(BootModel::File { path, model, timing }),
+            Err(reason) => {
+                // A requested disk model that cannot be loaded is refused;
+                // there is no silent fallback to the embedded model.
+                println!(
+                    "BMLLM: MODEL_SOURCE refused path={} reason={}",
+                    path, reason
+                );
+                return None;
+            }
+        }
+    }
+    // Fallback to embedded is only for boots with no `bmllm.model=` at all.
+    let (name, bytes) = platform.model_store()?.entry(0)?;
+    println!(
+        "BMLLM: MODEL_SOURCE embedded name={} bytes={}",
+        name,
+        bytes.len()
+    );
+    Some(BootModel::Embedded { name, bytes })
+}

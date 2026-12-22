@@ -1,0 +1,29 @@
+--------- beginning of main
+12-20 13:08:34.418  8532  8543 I BMLLM_TEST: cancelMidDecode generated=45 callbacks=45 p2=5 committed_context=63 continued_context=75
+12-20 13:08:34.419  8532  8543 I BMLLM_TEST: PASS cancelMidDecodeCommitsPartialAndContinues
+12-20 13:08:34.493  8532  8543 I BMLLM_TEST: cancelMidPrefill prefilled=144/961 generated=0 rollback_context=13 continued_context=28
+12-20 13:08:34.494  8532  8543 I BMLLM_TEST: PASS cancelMidPrefillRollsBackAndContinues
+12-20 13:08:34.555  8532  8543 I BMLLM_TEST: cancelledPartialParity uiTokens=45 committedAssistantTokens=45 position=63 continuedContext=75
+12-20 13:08:34.556  8532  8543 I BMLLM_TEST: PASS cancelledPartialUiTokensMatchCommittedAssistantTokens
+12-20 13:08:34.556  8532  8543 I BMLLM_TEST: PASS exportVerificationRequiresExactBytes
+12-20 13:08:34.605  8532  8543 I BMLLM_TEST: PASS lifecycleBackendSwitchSupported
+12-20 13:08:34.653  8532  8543 I BMLLM_TEST: PASS lifecycleCancelEndsGenerationBeforeNextTurn
+12-20 13:08:34.672  8532  8543 I BMLLM_TEST: PROVENANCE aarch64 {"requested_backend":"aarch64","effective_backend":"aarch64-neon-dotprod-fp16","accelerator_device_class":null,"accelerator_ops":0,"cpu_ops":0,"fallback_ops":0,"last_fallback_reason":null}
+12-20 13:08:34.703  8532  8543 I BMLLM_TEST: PROVENANCE scalar {"requested_backend":"scalar","effective_backend":"scalar","accelerator_device_class":null,"accelerator_ops":0,"cpu_ops":0,"fallback_ops":0,"last_fallback_reason":null}
+12-20 13:08:34.704  8532  8543 I BMLLM_TEST: PASS lifecycleEveryBackendGenerates
+12-20 13:08:34.722  8532  8543 I BMLLM_TEST: PASS lifecycleLoadPrefillGenerate
+12-20 13:08:36.966  8532  8543 I BMLLM_TEST: MEMORY KiB after cycle 2: 108476, after cycle 20: 105488
+12-20 13:08:36.966  8532  8543 I BMLLM_TEST: PASS lifecycleMemoryReturnsAfterTwentyCycles
+12-20 13:08:38.421  8532  8543 I BMLLM_TEST: PASS lifecycleModelSwitch
+12-20 13:08:38.442  8532  8543 I BMLLM_TEST: PASS lifecycleProvenanceNamesRealBackend
+12-20 13:08:38.499  8532  8543 I BMLLM_TEST: PASS lifecycleRepeatedSessions
+12-20 13:08:38.608  8532  8543 I BMLLM_TEST: STOP cancelled 20 of 20
+12-20 13:08:38.612  8532  8543 I BMLLM_TEST: PASS lifecycleStopDuringPrefill
+12-20 13:08:38.671  8532  8543 I BMLLM_TEST: PASS lifecycleUnsupportedBackendRefusedWithReason
+12-20 13:08:39.014  8532  8543 I BMLLM_TEST: longGeneration callbacks=600 generated=600 elapsedMs=304 position=629
+12-20 13:08:39.016  8532  8543 I BMLLM_TEST: PASS longGenerationExceeds512Tokens
+12-20 13:08:39.045  8532  8543 I BMLLM_TEST: multiTurn context_used c1=13 c2=28 c3=40 (p2=7, p3=4)
+12-20 13:08:39.047  8532  8543 I BMLLM_TEST: PASS multiTurnReusesKvCache
+12-20 13:08:39.068  8532  8543 I BMLLM_TEST: PASS nativeMetricsReportsSharedTelemetry
+12-20 13:08:39.091  8532  8543 I BMLLM_TEST: PASS newConversationResetsContext
+12-20 13:08:39.092  8532  8543 I BMLLM_TEST: PASS settingsValidationRejectsInvalidCombinations

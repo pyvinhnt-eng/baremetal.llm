@@ -1,0 +1,22 @@
+What is the capital of France?
+bot> The capital of France is Paris.
+BMLLM: CHAT turn prompt=16 reply=8 stop=eot prefill_tok_s=434.08 decode_tok_s=135.86 ttft_ms=38.369 ctx=24/2048
+you> And of Germany?
+bot> The capital of Germany is Berlin.
+BMLLM: CHAT turn prompt=13 reply=8 stop=eot prefill_tok_s=416.44 decode_tok_s=133.01 ttft_ms=32.713 ctx=45/2048
+you> Explain what a CPU cache is in two sentences.
+bot> A CPU cache is a small, fast, and fast-to-use memory that caches the results of instructions so that the CPU can access and use the most recently processed data.
+BMLLM: CHAT turn prompt=19 reply=38 stop=eot prefill_tok_s=381.74 decode_tok_s=132.31 ttft_ms=51.259 ctx=102/2048
+you> Give me three tips for staying focused.
+bot> 1. Set your alarm 24 hours before your work session.
+2. Take a 10 minute break every 2 hours.
+3. Do a 1 minute meditation or 1 minute exercise.
+BMLLM: CHAT turn prompt=17 reply=45 stop=eot prefill_tok_s=350.80 decode_tok_s=127.68 ttft_ms=61.961 ctx=164/2048
+you> Write a short poem about the sea.
+bot> 1. The sea is a vast, blue, and shimmering place.
+2. She stretches out, her waves, her waves, her waves.
+3. The sun rises, the sun sets, the sun rises again.
+
+I hope this poem inspires you to stay focused and keep your mind on the sea.
+BMLLM: CHAT turn prompt=17 reply=67 stop=eot prefill_tok_s=320.28 decode_tok_s=120.89 ttft_ms=54.564 ctx=248/2048
+you> 

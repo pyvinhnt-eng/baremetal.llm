@@ -1,0 +1,17 @@
+[package]
+name = "backend-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Accelerator-independent compute backend interfaces (Phase 18 I)"
+
+[dependencies]
+compute.workspace = true
+backend-scalar.workspace = true
+
+[dev-dependencies]
+backend-aarch64.workspace = true
+platform-api.workspace = true
+
+[lints]
+workspace = true

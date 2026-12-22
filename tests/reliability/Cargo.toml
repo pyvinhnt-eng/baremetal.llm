@@ -1,0 +1,22 @@
+[package]
+name = "reliability"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Phase 16 software/simulated reliability and fault-injection suite"
+
+[dependencies]
+platform-api.workspace = true
+compute.workspace = true
+model-format.workspace = true
+tokenizer.workspace = true
+inference-core.workspace = true
+benchmark.workspace = true
+backend-scalar.workspace = true
+backend-aarch64.workspace = true
+platform-hosted = { path = "../../platform/hosted" }
+usb-acm = { path = "../../crates/usb-acm" }
+
+[lints]
+workspace = true

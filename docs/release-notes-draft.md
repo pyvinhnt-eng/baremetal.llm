@@ -1,0 +1,60 @@
+# baremetal.llm 0.1.0-alpha.1 — release notes (DRAFT, not published)
+
+> Draft for the owner. Nothing has been tagged, uploaded or published. The
+> final text should be the `[0.1.0-alpha.1]` section of `CHANGELOG.md`,
+> which the release workflow extracts.
+
+**baremetal.llm** is an LLM inference engine in Rust that runs on a phone's
+CPU with no operating system underneath, and also as an Android app and a
+command-line tool. This is an early developer preview.
+
+## What is in this release
+
+| Artifact | What it is | Who it is for |
+|---|---|---|
+| `baremetal.llm-0.1.0-alpha.1-source.tar.gz` | Source code (public snapshot; excludes the private research crate held back for licensing review) | Everyone |
+| `bmllm` hosted CLI archive (built for the staging machine; the release workflow targets Linux x86-64 and has not run on hosted CI) | Run and benchmark GGUF models on a computer | Developers |
+| QEMU kernel archive | The bare-metal kernel for the emulated ARM64 `virt` machine | Developers without the phone |
+| Android APK | The app, signed with the project's release key **only if the owner has configured it**; otherwise a developer-signed build that must not be distributed as a consumer download | Android developers |
+| `SHA256SUMS`, `BUILD-PROVENANCE.json`, SBOMs, `THIRD-PARTY-NOTICES.txt` | Checksums, build inputs, dependency inventory and licence texts | Everyone |
+
+**Not included:** model weights (download them with `tools/models/fetch.sh`),
+and any phone boot image. Bare-metal images for the POCO F3 must be built
+locally from your own phone's device tree; they are not offered as a download.
+
+## Highlights
+
+- Same inference core on four targets: bare-metal POCO F3, Android, hosted
+  CLI, QEMU.
+- Quantized NEON and dot-product kernels (Q8_0, Q4_0, K-quants) tested
+  bit-identical to the scalar reference; F32/F16 and other floating-point
+  kernels match it within documented tolerances.
+- Qwen3.5 0.8B, SmolLM2 135M, TinyLlama 1.1B and TinyStories models in GGUF.
+- On the POCO F3 under Android, writing a Qwen3.5 0.8B reply was measured at
+  35.7 tok/s versus llama.cpp's 33.5 tok/s; reading prompts was slower than
+  llama.cpp (85% to 93%). One phone, specific workloads; not a general
+  comparison.
+
+## Known limitations
+
+- One phone only (Xiaomi POCO F3, `alioth`); other phones are untested.
+- Bare-metal input is over USB serial by default. Touch is opt-in, worked on
+  the phone on 2026-12-16, and has not been retested since a driver change.
+- CPU only: no GPU or NPU acceleration on bare metal.
+- Large mixture-of-experts models are not supported.
+- Bare-metal failsafes (reset on fault, run deadline, hardware watchdog) are
+  boot arguments. The image builder refuses to build without them unless told
+  otherwise; the kernel itself does not turn them on.
+- Not production software; interfaces will change.
+
+## Safety
+
+Bare-metal use needs an unlocked bootloader and is at your own risk. Only
+`fastboot boot` (RAM) is ever used; nothing writes to the phone's storage.
+Read `docs/deployment.md` and `docs/RECOVERY.md` first.
+
+## Verification
+
+Each artifact is listed in `SHA256SUMS`. `BUILD-PROVENANCE.json` records the
+source commit, toolchain versions and build commands. Security issues: see
+`SECURITY.md`.

@@ -1,0 +1,23 @@
+# Small documented matrix for the Android emulator (Emulated evidence only).
+# Task matrix: smollm2-135m q4_0, workers {1,2,4}, prompt {32,128}, gen {32}.
+# Fixed-work greedy sampler, >=5 measured repetitions and 1 warm-up, matching
+# benchmarks/matrix.toml requirements.
+
+schema_version = 1
+
+[matrix]
+workers = [1, 2, 4]
+prompt_tokens = [32, 128]
+output_tokens = [32]
+
+[requirements]
+measured_runs_min = 5
+warmup_runs_min = 1
+stop_at_eos = false
+ui_enabled = false
+
+[requirements.sampler]
+temperature = 0.0
+top_k = 0
+top_p = 1.0
+seed = 0

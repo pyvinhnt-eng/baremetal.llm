@@ -1,0 +1,20 @@
+[package]
+name = "fs-exfat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+image-builder = []
+
+[dependencies]
+block-device = { path = "../block-device" }
+storage-api = { path = "../storage-api" }
+
+[dev-dependencies]
+mkdisk = { path = "../../tools/mkdisk" }
+model-store = { path = "../model-store" }
+
+[lints]
+workspace = true

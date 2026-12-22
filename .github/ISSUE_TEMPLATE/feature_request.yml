@@ -1,0 +1,59 @@
+name: Feature request
+description: Suggest an improvement or a new capability for baremetal.llm.
+title: "feat: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project targets one phone model (Xiaomi POCO F3, alioth) and keeps
+        the bare-metal path free of Linux, Android and proprietary firmware.
+        See docs/STATUS.md for what is already supported and what is blocked.
+        Do not include secrets, serials, personal paths or model weights.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and why is it not possible today?
+      placeholder: I want to ...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the change you would like, including which platform(s) it applies to.
+      placeholder: Add ...
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you have tried.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Hosted CLI
+        - QEMU bare-metal kernel
+        - Bare-metal kernel on alioth / hardware
+        - Android app / JNI
+        - Models, tokenizers or quantisation
+        - Benchmarking, documentation or tools
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I have read docs/STATUS.md and this is not already supported or marked BLOCKED/NOT TESTED for a stated reason.
+          required: true
+        - label: This request does not require flashing, erasing or writing to a phone's storage.
+          required: true
+        - label: This request does not include model weights, firmware, secrets, serials or personal data.
+          required: true

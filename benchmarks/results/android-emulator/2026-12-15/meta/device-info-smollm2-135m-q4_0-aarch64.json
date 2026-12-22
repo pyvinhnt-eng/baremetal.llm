@@ -1,0 +1,181 @@
+{
+  "adb_serial": "emulator-5554",
+  "apk_sha256": "9d0a1c2e9b8ce675874a0b040f0a4f24cbd8516acd0b777d022d17569050f93c",
+  "backend": "aarch64",
+  "captured_at_end": {
+    "battery": {
+      "level_percent": 100,
+      "status": 2,
+      "temperature_tenths_c": 250
+    },
+    "captured_at_utc": "2026-12-15T03:39:50+00:00",
+    "cpufreq_policies": [
+      {
+        "cur_khz": 1,
+        "governor": "schedutil",
+        "max_khz": 2,
+        "min_khz": 1,
+        "policy": "policy0",
+        "related_cpus": [
+          "0"
+        ]
+      },
+      {
+        "cur_khz": 1,
+        "governor": "schedutil",
+        "max_khz": 2,
+        "min_khz": 1,
+        "policy": "policy1",
+        "related_cpus": [
+          "1"
+        ]
+      },
+      {
+        "cur_khz": 1,
+        "governor": "schedutil",
+        "max_khz": 2,
+        "min_khz": 1,
+        "policy": "policy2",
+        "related_cpus": [
+          "2"
+        ]
+      },
+      {
+        "cur_khz": 1,
+        "governor": "schedutil",
+        "max_khz": 2,
+        "min_khz": 1,
+        "policy": "policy3",
+        "related_cpus": [
+          "3"
+        ]
+      }
+    ],
+    "kernel": {
+      "proc_version": "Linux version 6.6.66-android15-8-gd0c43a640eab-ab13812146-4k (kleaf@build-host) (Android (11368308, +pgo, +bolt, +lto, +mlgo, based on r510928) clang version 18.0.0 (https://android.googlesource.com/toolchain/llvm-project 477610d4d0d988e69dbc3fae4fe86bff3f07f2b5), LLD 18.0.0) #1 SMP PREEMPT Mon Jul 21 17:41:13 UTC 2025",
+      "uname_r": "6.6.66-android15-8-gd0c43a640eab-ab13812146-4k"
+    },
+    "loadavg": "5.01 2.04 0.74 1/2393 3807",
+    "props": {
+      "ro.board.platform": null,
+      "ro.boot.hardware": "ranchu",
+      "ro.build.display.id": "sdk_gphone64_arm64-userdebug 16 BE2A.250530.026.F3 13894323 dev-keys",
+      "ro.build.fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys",
+      "ro.build.id": "BE2A.250530.026.F3",
+      "ro.build.tags": "dev-keys",
+      "ro.build.type": "userdebug",
+      "ro.build.version.release": "16",
+      "ro.build.version.sdk": "36",
+      "ro.hardware": "ranchu",
+      "ro.product.board": "goldfish_arm64",
+      "ro.product.device": "emu64a",
+      "ro.product.manufacturer": "Google",
+      "ro.product.model": "sdk_gphone64_arm64",
+      "ro.product.name": "sdk_gphone64_arm64"
+    },
+    "screen_brightness": "102",
+    "stay_on_while_plugged_in": "1",
+    "thermal_zones": [
+      {
+        "temp_mc": null,
+        "type": null,
+        "zone": "thermal_zone0"
+      }
+    ],
+    "wakefulness": "Awake"
+  },
+  "captured_at_start": {
+    "battery": {
+      "level_percent": 100,
+      "status": 2,
+      "temperature_tenths_c": 250
+    },
+    "captured_at_utc": "2026-12-15T03:38:53+00:00",
+    "cpufreq_policies": [
+      {
+        "cur_khz": 2,
+        "governor": "schedutil",
+        "max_khz": 2,
+        "min_khz": 1,
+        "policy": "policy0",
+        "related_cpus": [
+          "0"
+        ]
+      },
+      {
+        "cur_khz": 2,
+        "governor": "schedutil",
+        "max_khz": 2,
+        "min_khz": 1,
+        "policy": "policy1",
+        "related_cpus": [
+          "1"
+        ]
+      },
+      {
+        "cur_khz": 2,
+        "governor": "schedutil",
+        "max_khz": 2,
+        "min_khz": 1,
+        "policy": "policy2",
+        "related_cpus": [
+          "2"
+        ]
+      },
+      {
+        "cur_khz": 2,
+        "governor": "schedutil",
+        "max_khz": 2,
+        "min_khz": 1,
+        "policy": "policy3",
+        "related_cpus": [
+          "3"
+        ]
+      }
+    ],
+    "kernel": {
+      "proc_version": "Linux version 6.6.66-android15-8-gd0c43a640eab-ab13812146-4k (kleaf@build-host) (Android (11368308, +pgo, +bolt, +lto, +mlgo, based on r510928) clang version 18.0.0 (https://android.googlesource.com/toolchain/llvm-project 477610d4d0d988e69dbc3fae4fe86bff3f07f2b5), LLD 18.0.0) #1 SMP PREEMPT Mon Jul 21 17:41:13 UTC 2025",
+      "uname_r": "6.6.66-android15-8-gd0c43a640eab-ab13812146-4k"
+    },
+    "loadavg": "8.67 1.87 0.61 32/2308 3013",
+    "props": {
+      "ro.board.platform": null,
+      "ro.boot.hardware": "ranchu",
+      "ro.build.display.id": "sdk_gphone64_arm64-userdebug 16 BE2A.250530.026.F3 13894323 dev-keys",
+      "ro.build.fingerprint": "google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys",
+      "ro.build.id": "BE2A.250530.026.F3",
+      "ro.build.tags": "dev-keys",
+      "ro.build.type": "userdebug",
+      "ro.build.version.release": "16",
+      "ro.build.version.sdk": "36",
+      "ro.hardware": "ranchu",
+      "ro.product.board": "goldfish_arm64",
+      "ro.product.device": "emu64a",
+      "ro.product.manufacturer": "Google",
+      "ro.product.model": "sdk_gphone64_arm64",
+      "ro.product.name": "sdk_gphone64_arm64"
+    },
+    "screen_brightness": "102",
+    "stay_on_while_plugged_in": "1",
+    "thermal_zones": [
+      {
+        "temp_mc": null,
+        "type": null,
+        "zone": "thermal_zone0"
+      }
+    ],
+    "wakefulness": "Awake"
+  },
+  "device_class_heuristic": "emulator",
+  "matrix": "benchmarks/matrix-android-emulator.toml",
+  "model_bytes": 77570592,
+  "model_file": "smollm2-135m-q4_0.gguf",
+  "model_sha256": "49c84fe2890d8ddeefd3ad21d1034eb1dfc0a1da533a48f0218ad0818c198bd1",
+  "notes": [
+    "All sysfs/property reads are read-only; no root or settings changes were used by this script.",
+    "thermal_zone temp_mc is the raw kernel millidegree-Celsius value when readable.",
+    "Battery temperature comes from dumpsys battery (tenths C); per-run BatteryManager values are in each record."
+  ],
+  "schema": "obm-android-device-info-v1",
+  "test_apk_sha256": "d1f11bf6b138e924a13d41fcd3d7c1174023fc36316cfa4f21d77d8b01174b82"
+}

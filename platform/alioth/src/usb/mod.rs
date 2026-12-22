@@ -1,0 +1,390 @@
+//! Opt-in USB device-mode console (`bmllm.usb=acm`).
+//!
+//! Global glue for the DWC3 hardware layer in [`dwc3`]:
+//! * parses the `bmllm.usb=acm` bootarg (default OFF);
+//! * owns the static driver behind a spinlock so console writes and the
+//!   100 Hz timer tick can poll it (the timer path uses try-lock so it can
+//!   never deadlock against the console path);
+//! * exposes a 4 KiB drop-oldest TX ring mirrored from `uart::print` and a
+//!   2 KiB RX ring through [`read_byte`].
+//!
+//! Nothing here has been validated on physical hardware. Stage 1 never calls
+//! this module. `unsafe` is limited to the `static mut DRIVER` access under
+//! the lock; MMIO/DMA unsafe lives in `usb/dwc3.rs`.
+
+pub mod dwc3;
+
+use core::sync::atomic::{AtomicBool, Ordering};
+
+use dwc3::Dwc3;
+pub use dwc3::UsbError;
+
+/// DWC3 wrapper/core base (`ssusb@a600000` / `dwc3@a600000`).
+pub const DWC3_BASE: u64 = 0x0a60_0000;
+/// Wrapper MMIO window size mapped Device-nGnRE by the alioth MMU.
+pub const DWC3_MMIO_SIZE: u64 = 0x10_0000;
+
+/// DMA pool reserved out of the heap (Normal-NC) for event buffer, TRBs and
+/// endpoint buffers.
+pub const DMA_POOL_SIZE: u64 = 0x8000;
+/// 64 KiB alignment keeps the 32 KiB pool inside one 2 MiB block (one L3
+/// table) and gives a natural 4 KiB/64-byte DMA alignment.
+pub const DMA_POOL_ALIGN: u64 = 0x1_0000;
+
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+static LOCK: AtomicBool = AtomicBool::new(false);
+static mut DRIVER: Option<Dwc3> = None;
+
+fn lock() {
+    while LOCK
+        .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        core::hint::spin_loop();
+    }
+}
+
+fn unlock() {
+    LOCK.store(false, Ordering::Release);
+}
+
+fn with_driver_locked<R>(f: impl FnOnce(&mut Dwc3) -> R) -> Option<R> {
+    lock();
+    // SAFETY: LOCK is held exclusively for the closure call; DRIVER is only
+    // written in `init` under the same lock and never aliased elsewhere. The
+    // closure calls only `Dwc3` field/ring methods that never print or
+    // re-enter this module.
+    let out = unsafe { (*core::ptr::addr_of_mut!(DRIVER)).as_mut().map(f) };
+    unlock();
+    out
+}
+
+fn with_driver_try<R>(f: impl FnOnce(&mut Dwc3) -> R) -> Option<R> {
+    if LOCK
+        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        return None;
+    }
+    // SAFETY: as `with_driver_locked`; LOCK was acquired exclusively. Used by
+    // the timer tick so an interrupted console writer cannot deadlock.
+    let out = unsafe { (*core::ptr::addr_of_mut!(DRIVER)).as_mut().map(f) };
+    unlock();
+    out
+}
+
+/// Prints a USB bring-up breadcrumb and pauses ~1 s, so the last step
+/// before a reset is readable on screen/video (and lands in ramoops when
+/// `bmllm.ramoops=1`). Boot-time only.
+pub(crate) fn step(args: core::fmt::Arguments<'_>) {
+    crate::uart::print(format_args!("BMLLM: usb-step {}\n", args));
+    let start = crate::timer::counter_value();
+    while crate::timer::counter_value().wrapping_sub(start) < crate::board::TIMER_FREQ_HZ {
+        core::hint::spin_loop();
+    }
+}
+
+static NO_DMA_TEST: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// `bmllm.usbtest=nodma`: bring the core up and set RUN_STOP with every
+/// device/endpoint event disabled, so the controller never DMA-writes the
+/// event ring. Isolates "connect + DMA" from "connect" for reset triage.
+pub fn configure_test_mode(bootargs: Option<&str>) {
+    let on = bootargs.is_some_and(|a| a.split_whitespace().any(|t| t == "bmllm.usbtest=nodma"));
+    NO_DMA_TEST.store(on, Ordering::Release);
+}
+
+pub fn no_dma_test() -> bool {
+    NO_DMA_TEST.load(Ordering::Acquire)
+}
+
+/// Qualcomm apps SMMU (SMMU-500) on SM8250, global register space 0.
+const APPS_SMMU_BASE: usize = 0x1500_0000;
+/// USB DWC3 stream ID on SM8250 (`iommus = <&apps_smmu 0x0 0x0>`, register
+/// fact from the mainline sm8250 DT; no code copied).
+const USB_SID: u32 = 0x0;
+
+/// Upper bound of the apps SMMU register window touched here (global
+/// spaces + context banks; SMMU-500 with <= 128 CBs of 4 KiB/64 KiB pages
+/// fits in 0x10_0000 only for 4 KiB pages, enforced below).
+pub(crate) const APPS_SMMU_WINDOW: usize = 0x10_0000;
+
+pub(crate) fn smmu_read(off: usize) -> u32 {
+    assert!(off < APPS_SMMU_WINDOW);
+    // SAFETY: APPS_SMMU_BASE + off (< 1 MiB) is inside the apps SMMU
+    // register window, in the default Device-nGnRE map below 10 GiB; aligned
+    // 32-bit read access, no side effects on SMMU configuration registers.
+    unsafe { ((APPS_SMMU_BASE + off) as *const u32).read_volatile() }
+}
+
+fn smmu_write(off: usize, value: u32) {
+    assert!(off < APPS_SMMU_WINDOW);
+    // SAFETY: as `smmu_read`; callers write only a free SMR, its S2CR, and
+    // an unreferenced context bank's CBAR/CBA2R/SCTLR (`smmu_usb_bypass`).
+    unsafe { ((APPS_SMMU_BASE + off) as *mut u32).write_volatile(value) }
+    core::sync::atomic::fence(Ordering::SeqCst);
+}
+
+/// `bmllm.smmu=usb-bypass`: give the USB stream (SID 0) an identity path.
+///
+/// The apps SMMU faults unmatched streams (sCR0.USFCFG=1), and on Qualcomm
+/// parts the firmware is documented (mainline arm-smmu-qcom bypass quirk;
+/// facts only) to turn S2CR type=bypass into fault. So use the same idea:
+/// an unused stage-1 context bank (CBAR type 1 = S1 translate, S2 bypass)
+/// with SCTLR.M=0 (translation disabled = identity), and a free SMR
+/// matching SID 0 exactly whose S2CR (type translate) points at it.
+pub fn smmu_usb_bypass() -> bool {
+    let idr0 = smmu_read(0x20);
+    let idr1 = smmu_read(0x24);
+    let num_smrg = (idr0 & 0xff) as usize;
+    let page_shift = if idr1 & (1 << 31) != 0 { 16 } else { 12 };
+    let numpage = 1usize << (((idr1 >> 28) & 7) + 1);
+    let num_cb = (idr1 & 0xff) as usize;
+    let cb_base = numpage << page_shift; // context banks start at half the size
+    let gr1 = 1usize << page_shift;
+    if cb_base * 2 > APPS_SMMU_WINDOW || num_cb == 0 || num_smrg == 0 {
+        crate::uart::print(format_args!(
+            "BMLLM: smmu usb-bypass: unsupported geometry IDR1=0x{:08x} (skipped)\n",
+            idr1
+        ));
+        return false;
+    }
+    // Context banks referenced by any valid SMR's S2CR, and a free SMR.
+    let mut used = [false; 256];
+    let mut free_smr = None;
+    for i in 0..num_smrg.min(128) {
+        let smr = smmu_read(0x800 + 4 * i);
+        if smr & (1 << 31) == 0 {
+            if free_smr.is_none() {
+                free_smr = Some(i);
+            }
+            continue;
+        }
+        let s2cr = smmu_read(0xc00 + 4 * i);
+        if (s2cr >> 16) & 3 == 0 {
+            used[(s2cr & 0xff) as usize] = true;
+        }
+    }
+    // Highest-numbered context bank that no SMR references and whose SCTLR
+    // shows it disabled (M=0), so we never repurpose a live context.
+    let mut free_cb = None;
+    for cb in (0..num_cb.min(256)).rev() {
+        if !used[cb] && smmu_read(cb_base + (cb << page_shift)) & 1 == 0 {
+            free_cb = Some(cb);
+            break;
+        }
+    }
+    let (Some(smr_idx), Some(cb)) = (free_smr, free_cb) else {
+        crate::uart::print(format_args!(
+            "BMLLM: smmu usb-bypass: no free SMR/context bank (skipped)\n"
+        ));
+        return false;
+    };
+    step(format_args!(
+        "B1 smmu usb-bypass: SMR[{}] SID 0x{:x} -> CB{} (S1, M=0) numcb={} page=0x{:x}",
+        smr_idx,
+        USB_SID,
+        cb,
+        num_cb,
+        1usize << page_shift
+    ));
+    let cb_off = cb_base + (cb << page_shift);
+    smmu_write(cb_off, 0); // SCTLR: M=0, no faults reported
+    smmu_write(gr1 + 0x800 + 4 * cb, 1); // CBA2R: VA64
+    smmu_write(gr1 + 4 * cb, 1 << 16); // CBAR: type 1 (S1 translate, S2 bypass)
+    smmu_write(0xc00 + 4 * smr_idx, cb as u32); // S2CR: type 0 (translate), CBNDX
+    smmu_write(0x800 + 4 * smr_idx, (1 << 31) | USB_SID); // SMR: valid, mask 0
+    step(format_args!(
+        "B2 smmu readback SMR=0x{:08x} S2CR=0x{:08x} CBAR=0x{:08x} SCTLR=0x{:08x} sGFSR=0x{:08x}",
+        smmu_read(0x800 + 4 * smr_idx),
+        smmu_read(0xc00 + 4 * smr_idx),
+        smmu_read(gr1 + 4 * cb),
+        smmu_read(cb_off),
+        smmu_read(0x48)
+    ));
+    true
+}
+
+/// Read-only dump of the apps SMMU state relevant to USB DMA (`bmllm.smmu=dump`).
+pub fn smmu_dump() {
+    step(format_args!("S1 reading apps SMMU @0x{:x}", APPS_SMMU_BASE));
+    let scr0 = smmu_read(0x0);
+    let idr0 = smmu_read(0x20);
+    let sgfsr = smmu_read(0x48);
+    let sgfsynr0 = smmu_read(0x50);
+    let num_smrg = (idr0 & 0xff) as usize;
+    crate::uart::print(format_args!(
+        "BMLLM: smmu sCR0=0x{:08x} (CLIENTPD={} USFCFG={}) IDR0=0x{:08x} NUMSMRG={} sGFSR=0x{:08x} sGFSYNR0=0x{:08x}\n",
+        scr0,
+        scr0 & 1,
+        (scr0 >> 10) & 1,
+        idr0,
+        num_smrg,
+        sgfsr,
+        sgfsynr0
+    ));
+    let mut valid = 0usize;
+    let mut shown = 0usize;
+    for i in 0..num_smrg.min(128) {
+        let smr = smmu_read(0x800 + 4 * i);
+        if smr & (1 << 31) == 0 {
+            continue;
+        }
+        valid += 1;
+        let id = smr & 0x7fff;
+        let mask = (smr >> 16) & 0x7fff;
+        if (id & !mask) == (USB_SID & !mask) && shown < 6 {
+            shown += 1;
+            let s2cr = smmu_read(0xc00 + 4 * i);
+            crate::uart::print(format_args!(
+                "BMLLM: smmu SMR[{}]=0x{:08x} (id=0x{:x} mask=0x{:x}) matches USB SID 0x{:x}; S2CR=0x{:08x} type={} cb={}\n",
+                i, smr, id, mask, USB_SID, s2cr, (s2cr >> 16) & 3, s2cr & 0xff
+            ));
+        }
+    }
+    step(format_args!(
+        "S2 smmu valid SMRs={} matching USB SID={}",
+        valid, shown
+    ));
+}
+
+/// Raw (event-ring bytes pending, DSTS) without consuming events; `None`
+/// when inactive or the driver lock is busy.
+pub fn peek() -> Option<(u32, u32)> {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return None;
+    }
+    with_driver_try(|driver| driver.peek())
+}
+
+/// True when bootargs request `bmllm.usb=acm` (default OFF).
+pub fn requested(bootargs: Option<&str>) -> bool {
+    match bootargs {
+        Some(args) => args.split_whitespace().any(|tok| tok == "bmllm.usb=acm"),
+        None => false,
+    }
+}
+
+/// True after `init` succeeded and the driver is being polled.
+pub fn is_active() -> bool {
+    ACTIVE.load(Ordering::Acquire)
+}
+
+/// Initialise the DWC3 device-mode CDC-ACM driver. Must be called once after
+/// the alioth stage-2 MMU and screen console are up; `dma_base..+dma_size`
+/// must be the reserved Normal-NC DMA pool excluded from the heap. Prints the
+/// handoff register dump before touching the controller.
+pub fn init(dma_base: u64, dma_size: u64) -> Result<(), UsbError> {
+    if dma_base == 0 || dma_size < DMA_POOL_SIZE || !dma_base.is_multiple_of(0x1000) {
+        return Err(UsbError::InvalidDmaPool);
+    }
+    let driver = Dwc3::init(DWC3_BASE as usize, dma_base as usize, dma_size as usize)?;
+    lock();
+    // SAFETY: boot-time single-threaded init; LOCK held; no other references
+    // to DRIVER exist and ACTIVE is still false.
+    unsafe {
+        *core::ptr::addr_of_mut!(DRIVER) = Some(driver);
+    }
+    unlock();
+    ACTIVE.store(true, Ordering::Release);
+    Ok(())
+}
+
+/// Polls a configured host may need to drain room for a write before the
+/// ring falls back to drop-oldest (each poll is a few MMIO accesses; ~tens of
+/// ms in total), so an absent or stalled host cannot hang the console.
+const TX_WAIT_POLLS: usize = 200_000;
+
+/// Mirror console output into the ACM TX ring and poll the controller. While
+/// the host is configured, a write that does not fit waits (bounded) for the
+/// host to drain the ring; otherwise oldest bytes are dropped. Safe no-op
+/// before `init`.
+pub fn write_str(s: &str) {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return;
+    }
+    let _ = with_driver_locked(|driver| {
+        for chunk in s.as_bytes().chunks(1024) {
+            let mut polls = 0;
+            while driver.is_configured() && driver.tx_free() < chunk.len() && polls < TX_WAIT_POLLS
+            {
+                driver.poll();
+                core::hint::spin_loop();
+                polls += 1;
+            }
+            driver.tx_push(chunk);
+            driver.poll();
+        }
+    });
+}
+
+/// Best-effort, non-blocking mirror for IRQ-context messages: uses the
+/// try-lock path and never waits for ring space, so an interrupted console
+/// writer holding LOCK cannot deadlock the interrupt. Drops the message when
+/// the driver is inactive or busy.
+pub fn try_write_str(s: &str) {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return;
+    }
+    let _ = with_driver_try(|driver| {
+        for chunk in s.as_bytes().chunks(1024) {
+            driver.tx_push(chunk);
+            driver.poll();
+        }
+    });
+}
+
+/// Poll the controller (try-lock; safe from the timer interrupt and from the
+/// console write path).
+pub fn poll() {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return;
+    }
+    let _ = with_driver_try(|driver| driver.poll());
+}
+
+/// Pop one received CDC-ACM byte, polling pending USB events first. Non-
+/// blocking; returns `None` when disabled or no byte is pending.
+pub fn read_byte() -> Option<u8> {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return None;
+    }
+    with_driver_locked(|driver| {
+        driver.poll();
+        driver.rx_pop()
+    })
+    .flatten()
+}
+
+/// True once the host has issued SET_CONFIGURATION(1).
+pub fn is_configured() -> bool {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return false;
+    }
+    with_driver_locked(|driver| driver.is_configured()).unwrap_or(false)
+}
+
+/// First hardware/protocol failure seen during polling, if any.
+pub fn fault() -> Option<UsbError> {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return None;
+    }
+    with_driver_locked(|driver| driver.fault()).flatten()
+}
+
+/// Driver counters `(events_processed, event_errors, tx_dropped, rx_overflow,
+/// last_event_raw)` for diagnostics.
+pub fn stats() -> Option<(u64, u64, u64, u64, u32)> {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return None;
+    }
+    with_driver_locked(|driver| driver.stats())
+}
+
+/// Bytes waiting in the USB RX ring (diagnostics).
+pub fn rx_pending() -> usize {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return 0;
+    }
+    with_driver_locked(|driver| driver.rx_pending()).unwrap_or(0)
+}

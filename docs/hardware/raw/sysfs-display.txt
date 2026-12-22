@@ -1,0 +1,15 @@
+/sys/class/drm/card0-DSI-1/enabled = enabled
+/sys/class/drm/card0-DSI-1/status = connected
+/sys/class/drm/card0-DSI-1/dpms = On
+/sys/class/drm/card0-DSI-1/modes =
+1080x2400x60x183357cmd
+1080x2400x120x183357cmd
+1080x2400x90x183362cmd
+/sys/class/drm/card0-DSI-1/panel_info = panel_name=mdss_dsi_k11a_38_08_0a_dsc_cmd
+/sys/class/drm/card0-DSI-1/edid (text strings) = xiaomi 38 08
+/sys/class/backlight/panel0-backlight/max_brightness = 4095
+/sys/class/backlight/panel0-backlight/brightness = 385
+/sys/class/backlight/panel0-backlight/actual_brightness = 0
+/sys/class/backlight/panel0-backlight/type = raw
+card0-Virtual-1 present
+renderD128 present

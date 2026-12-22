@@ -1,0 +1,45 @@
+start:  0:35  up 15 hrs, 6 users, load averages: 4.21 4.04 4.25
+smollm2-135m-q4_0 prew4 1 prefill: 2045.73 tok/s (120 tokens decode: 656.82
+smollm2-135m-q4_0 w4 1 prefill: 2095.47 tok/s (120 tokens decode: 644.89
+smollm2-135m-q4_0 prew4 2 prefill: 2150.04 tok/s (120 tokens decode: 640.24
+smollm2-135m-q4_0 w4 2 prefill: 2224.95 tok/s (120 tokens decode: 638.06
+smollm2-135m-q4_0 prew4 3 prefill: 2218.60 tok/s (120 tokens decode: 637.53
+smollm2-135m-q4_0 w4 3 prefill: 2188.27 tok/s (120 tokens decode: 637.74
+smollm2-135m-q4_0 prew4 4 prefill: 2238.07 tok/s (120 tokens decode: 588.56
+smollm2-135m-q4_0 w4 4 prefill: 2176.73 tok/s (120 tokens decode: 636.20
+smollm2-135m-q4_0 prew4 5 prefill: 2235.72 tok/s (120 tokens decode: 634.13
+smollm2-135m-q4_0 w4 5 prefill: 2214.53 tok/s (120 tokens decode: 625.35
+smollm2-135m-q4_0 prew4 6 prefill: 2229.63 tok/s (120 tokens decode: 633.79
+smollm2-135m-q4_0 w4 6 prefill: 2216.23 tok/s (120 tokens decode: 631.94
+smollm2-135m-q4_0 prew4 7 prefill: 2225.05 tok/s (120 tokens decode: 630.84
+smollm2-135m-q4_0 w4 7 prefill: 2218.64 tok/s (120 tokens decode: 623.35
+smollm2-135m-q4_0 prew4 8 prefill: 2224.67 tok/s (120 tokens decode: 634.27
+smollm2-135m-q4_0 w4 8 prefill: 2224.32 tok/s (120 tokens decode: 626.82
+smollm2-135m-q4_0 ids:   16 5ac598610deacbc032c2f39008c96362 
+qwen3.5-0.8b-q4_0 prew4 1 prefill: 454.86 tok/s (120 tokens decode: 141.36
+qwen3.5-0.8b-q4_0 w4 1 prefill: 462.34 tok/s (120 tokens decode: 142.00
+qwen3.5-0.8b-q4_0 prew4 2 prefill: 448.78 tok/s (120 tokens decode: 141.20
+qwen3.5-0.8b-q4_0 w4 2 prefill: 459.52 tok/s (120 tokens decode: 141.81
+qwen3.5-0.8b-q4_0 prew4 3 prefill: 447.25 tok/s (120 tokens decode: 142.22
+qwen3.5-0.8b-q4_0 w4 3 prefill: 427.17 tok/s (120 tokens decode: 142.79
+qwen3.5-0.8b-q4_0 prew4 4 prefill: 444.91 tok/s (120 tokens decode: 142.52
+qwen3.5-0.8b-q4_0 w4 4 prefill: 462.19 tok/s (120 tokens decode: 141.04
+qwen3.5-0.8b-q4_0 prew4 5 prefill: 450.53 tok/s (120 tokens decode: 142.57
+qwen3.5-0.8b-q4_0 w4 5 prefill: 458.64 tok/s (120 tokens decode: 142.66
+qwen3.5-0.8b-q4_0 prew4 6 prefill: 449.85 tok/s (120 tokens decode: 141.93
+qwen3.5-0.8b-q4_0 w4 6 prefill: 455.72 tok/s (120 tokens decode: 141.30
+qwen3.5-0.8b-q4_0 prew4 7 prefill: 443.92 tok/s (120 tokens decode: 140.65
+qwen3.5-0.8b-q4_0 w4 7 prefill: 453.65 tok/s (120 tokens decode: 142.84
+qwen3.5-0.8b-q4_0 prew4 8 prefill: 443.32 tok/s (120 tokens decode: 141.89
+qwen3.5-0.8b-q4_0 w4 8 prefill: 453.51 tok/s (120 tokens decode: 141.91
+qwen3.5-0.8b-q4_0 ids:   16 aef36354cabc5f29ff358aebad0bdc96 
+mid:  0:36  up 15 hrs, 6 users, load averages: 4.59 4.16 4.29
+== llama-bench smollm2-135m-q4_0
+| llama 256M Q4_0                |  72.27 MiB |   134.52 M | CPU        |       4 |           pp128 |      3695.39 ± 34.87 |
+| llama 256M Q4_0                |  72.27 MiB |   134.52 M | CPU        |       4 |           tg128 |        775.58 ± 6.81 |
+== llama-bench qwen3.5-0.8b-q4_0
+| qwen35 0.8B Q4_0               | 416.24 MiB |   772.85 M | CPU        |       4 |           pp128 |        787.77 ± 5.23 |
+| qwen35 0.8B Q4_0               | 416.24 MiB |   772.85 M | CPU        |       4 |           tg128 |        148.36 ± 1.25 |
+end:  0:36  up 15 hrs, 6 users, load averages: 4.81 4.22 4.31
+
+[exited with code 0]

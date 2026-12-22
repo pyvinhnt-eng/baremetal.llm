@@ -1,0 +1,42 @@
+# Standard benchmark matrix shared by Android and bare-metal editions.
+# Every edition must run the same prompt token ids, generation count and
+# sampler settings so benchcmp can compare records by
+# (model_sha256, quantization, prompt_sha256, gen, workers, ctx).
+
+schema_version = 1
+
+[matrix]
+workers = [1, 2, 4, 8]
+prompt_tokens = [32, 128, 512, 1024]
+output_tokens = [32, 128, 256]
+
+[requirements]
+measured_runs_min = 5
+warmup_runs_min = 1
+stop_at_eos = false
+ui_enabled = false
+
+[requirements.sampler]
+# Greedy decoding for token-for-token parity.
+temperature = 0.0
+top_k = 0
+top_p = 1.0
+seed = 0
+
+[prompt]
+# Fixed corpus, tokenized with the model's own tokenizer, then repeated and
+# truncated to the requested prompt_tokens count (BOS first when the
+# tokenizer adds BOS). The complete token list and its SHA-256 are stored in
+# config.prompt_tokens / prompt_sha256.
+corpus = "benchmarks/prompts/benchmark_corpus.txt"
+
+[context]
+# context_len must be >= prompt_tokens + output_tokens and identical for the
+# two records being compared; benchcmp groups by context_len.
+minimum = "prompt_tokens + output_tokens"
+
+[evidence]
+# Host development and QEMU results are functional/development evidence only
+# and are never reported as hardware performance.
+android_expected = "physical-device"
+bare_metal_expected = "physical-device"

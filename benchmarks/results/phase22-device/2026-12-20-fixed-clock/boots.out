@@ -1,0 +1,198 @@
+== Af-km run 1 start_hottest_mc=41100 battery_dC=365 10:54:59
+02:57:08 phone back in Android (t+114s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=22
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=22
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=44200
+BMLLM: THERMAL summary mode=bench last=52300 min=44200 max=52700 samples=57 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24195267760,"fs_mount_ns":56852032,"model_discovery_ns":null,"model_load_ns":20394094948,"model_load_bytes":5
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0x6fdb5dad)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"becb7d4548c5f85ee9cc60dec8ed7f143720a95d","build_id":"0.1.0+gbecb7d4548c5-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=52 C throttle_steps=0 ticks=7823 checks=157 no_reading=0
+== Bf-km run 1 start_hottest_mc=41500 battery_dC=370 10:59:50
+03:01:49 phone back in Android (t+105s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=22
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=22
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=44200
+BMLLM: THERMAL summary mode=bench last=52300 min=44200 max=52300 samples=48 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":23965621197,"fs_mount_ns":56669739,"model_discovery_ns":null,"model_load_ns":20432627187,"model_load_bytes":5
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0x315e844c)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"90c054b3bd3a94afd4526dc5072b533f2c4ec985","build_id":"0.1.0+g90c054b3bd3a-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=52 C throttle_steps=0 ticks=6851 checks=138 no_reading=0
+== Bf-q4 run 1 start_hottest_mc=41800 battery_dC=370 11:04:31
+03:05:22 phone back in Android (t+36s)
+BMLLM: BENCH FAIL: no model available
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24044057968,"fs_mount_ns":null,"model_discovery_ns":null,"model_load_ns":null,"model_load_bytes":null,"storag
+BMLLM: cpufreq summary peak=40 C throttle_steps=0 ticks=77 checks=2 no_reading=0
+== Af-q4 run 1 start_hottest_mc=40766 battery_dC=370 11:08:03
+03:08:53 phone back in Android (t+35s)
+BMLLM: BENCH FAIL: no model available
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24242792968,"fs_mount_ns":null,"model_discovery_ns":null,"model_load_ns":null,"model_load_bytes":null,"storag
+BMLLM: cpufreq summary peak=40 C throttle_steps=0 ticks=75 checks=2 no_reading=0
+== Af-q8 run 1 start_hottest_mc=41100 battery_dC=367 11:11:35
+03:12:44 phone back in Android (t+54s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=4
+BMLLM: REPACK q8_0x4 tensors=211 bytes=142884864 ms=144
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=43800
+BMLLM: THERMAL summary mode=bench last=50000 min=43800 max=50000 samples=12 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=195995624
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24729990677,"fs_mount_ns":62435989,"model_discovery_ns":null,"model_load_ns":5463093073,"model_load_bytes":14
+BMLLM: BENCH result_export=true status=sent via serial (10126 bytes, crc32=0xe256e9d7)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"becb7d4548c5f85ee9cc60dec8ed7f143720a95d","build_id":"0.1.0+gbecb7d4548c5-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=50 C throttle_steps=0 ticks=1778 checks=36 no_reading=0
+== Bf-q8 run 1 start_hottest_mc=41500 battery_dC=367 11:15:26
+03:16:32 phone back in Android (t+51s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=4
+BMLLM: REPACK q8_0x4 tensors=211 bytes=142884864 ms=144
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=43800
+BMLLM: THERMAL summary mode=bench last=50000 min=43800 max=50800 samples=10 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=196100072
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24168721302,"fs_mount_ns":56730886,"model_discovery_ns":null,"model_load_ns":5466655990,"model_load_bytes":14
+BMLLM: BENCH result_export=true status=sent via serial (10126 bytes, crc32=0x5094b854)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"90c054b3bd3a94afd4526dc5072b533f2c4ec985","build_id":"0.1.0+g90c054b3bd3a-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=50 C throttle_steps=0 ticks=1560 checks=32 no_reading=0
+== Bf-km run 2 start_hottest_mc=40700 battery_dC=367 11:19:14
+03:21:12 phone back in Android (t+103s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=22
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=22
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=43800
+BMLLM: THERMAL summary mode=bench last=51900 min=43800 max=51900 samples=48 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24139445156,"fs_mount_ns":56371614,"model_discovery_ns":null,"model_load_ns":20434137135,"model_load_bytes":5
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0x86a37b01)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"90c054b3bd3a94afd4526dc5072b533f2c4ec985","build_id":"0.1.0+g90c054b3bd3a-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=51 C throttle_steps=0 ticks=6851 checks=138 no_reading=0
+== Af-km run 2 start_hottest_mc=41100 battery_dC=367 11:23:54
+03:26:02 phone back in Android (t+114s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=22
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=22
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=43800
+BMLLM: THERMAL summary mode=bench last=51900 min=43800 max=52300 samples=57 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":23999499947,"fs_mount_ns":57929219,"model_discovery_ns":null,"model_load_ns":20387259635,"model_load_bytes":5
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0x1d04a5b5)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"becb7d4548c5f85ee9cc60dec8ed7f143720a95d","build_id":"0.1.0+gbecb7d4548c5-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=52 C throttle_steps=0 ticks=7822 checks=157 no_reading=0
+== Af-q4 run 2 start_hottest_mc=41500 battery_dC=370 11:28:44
+03:29:35 phone back in Android (t+36s)
+BMLLM: BENCH FAIL: no model available
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24093211250,"fs_mount_ns":null,"model_discovery_ns":null,"model_load_ns":null,"model_load_bytes":null,"storag
+BMLLM: cpufreq summary peak=40 C throttle_steps=0 ticks=74 checks=2 no_reading=0
+== Bf-q4 run 2 start_hottest_mc=42200 battery_dC=370 11:32:17
+03:33:04 phone back in Android (t+35s)
+BMLLM: BENCH FAIL: no model available
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24671077187,"fs_mount_ns":null,"model_discovery_ns":null,"model_load_ns":null,"model_load_bytes":null,"storag
+BMLLM: cpufreq summary peak=41 C throttle_steps=0 ticks=74 checks=2 no_reading=0
+== Bf-q8 run 2 start_hottest_mc=41220 battery_dC=372 11:35:45
+03:36:52 phone back in Android (t+52s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=4
+BMLLM: REPACK q8_0x4 tensors=211 bytes=142884864 ms=143
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=44900
+BMLLM: THERMAL summary mode=bench last=51200 min=44900 max=51500 samples=10 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=196100072
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24151990833,"fs_mount_ns":56308073,"model_discovery_ns":null,"model_load_ns":5473069062,"model_load_bytes":14
+BMLLM: BENCH result_export=true status=sent via serial (10126 bytes, crc32=0x71c61f16)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"90c054b3bd3a94afd4526dc5072b533f2c4ec985","build_id":"0.1.0+g90c054b3bd3a-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=51 C throttle_steps=0 ticks=1555 checks=32 no_reading=0
+== Af-q8 run 2 start_hottest_mc=41500 battery_dC=372 11:39:33
+03:40:42 phone back in Android (t+54s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=4
+BMLLM: REPACK q8_0x4 tensors=211 bytes=142884864 ms=144
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=44900
+BMLLM: THERMAL summary mode=bench last=51200 min=44900 max=51200 samples=12 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=195995624
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24105188489,"fs_mount_ns":56429687,"model_discovery_ns":null,"model_load_ns":5455156510,"model_load_bytes":14
+BMLLM: BENCH result_export=true status=sent via serial (10126 bytes, crc32=0x31033ba6)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"becb7d4548c5f85ee9cc60dec8ed7f143720a95d","build_id":"0.1.0+gbecb7d4548c5-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=51 C throttle_steps=0 ticks=1777 checks=36 no_reading=0
+== Af-km run 3 start_hottest_mc=41800 battery_dC=375 11:43:23
+03:45:31 phone back in Android (t+113s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=22
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=22
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=44600
+BMLLM: THERMAL summary mode=bench last=52700 min=44600 max=53100 samples=57 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":23770301250,"fs_mount_ns":56457344,"model_discovery_ns":null,"model_load_ns":20485809010,"model_load_bytes":5
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0xb337be2e)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"becb7d4548c5f85ee9cc60dec8ed7f143720a95d","build_id":"0.1.0+gbecb7d4548c5-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=53 C throttle_steps=0 ticks=7832 checks=157 no_reading=0
+== Bf-km run 3 start_hottest_mc=41800 battery_dC=375 11:48:13
+03:50:12 phone back in Android (t+104s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=22
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=22
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=44900
+BMLLM: THERMAL summary mode=bench last=53100 min=44900 max=53100 samples=48 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24007825052,"fs_mount_ns":56139740,"model_discovery_ns":null,"model_load_ns":20518395521,"model_load_bytes":5
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0x4634c70b)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"90c054b3bd3a94afd4526dc5072b533f2c4ec985","build_id":"0.1.0+g90c054b3bd3a-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=53 C throttle_steps=0 ticks=6859 checks=138 no_reading=0
+== Bf-q4 run 3 start_hottest_mc=42600 battery_dC=377 11:52:54
+03:53:44 phone back in Android (t+35s)
+BMLLM: BENCH FAIL: no model available
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24313453437,"fs_mount_ns":null,"model_discovery_ns":null,"model_load_ns":null,"model_load_bytes":null,"storag
+BMLLM: cpufreq summary peak=41 C throttle_steps=0 ticks=73 checks=2 no_reading=0
+== Af-q4 run 3 start_hottest_mc=42323 battery_dC=380 11:56:25
+03:57:15 phone back in Android (t+35s)
+BMLLM: BENCH FAIL: no model available
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":23779681145,"fs_mount_ns":null,"model_discovery_ns":null,"model_load_ns":null,"model_load_bytes":null,"storag
+BMLLM: cpufreq summary peak=41 C throttle_steps=0 ticks=74 checks=2 no_reading=0
+== Af-q8 run 3 start_hottest_mc=42388 battery_dC=382 11:59:57
+04:01:05 phone back in Android (t+54s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=4
+BMLLM: REPACK q8_0x4 tensors=211 bytes=142884864 ms=145
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=45700
+BMLLM: THERMAL summary mode=bench last=51900 min=45700 max=51900 samples=12 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=195995624
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":23951278177,"fs_mount_ns":56701250,"model_discovery_ns":null,"model_load_ns":5463358958,"model_load_bytes":14
+BMLLM: BENCH result_export=true status=sent via serial (10126 bytes, crc32=0xafbb3342)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"becb7d4548c5f85ee9cc60dec8ed7f143720a95d","build_id":"0.1.0+gbecb7d4548c5-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=52 C throttle_steps=0 ticks=1777 checks=36 no_reading=0
+== Bf-q8 run 3 start_hottest_mc=43800 battery_dC=385 12:03:47
+04:04:54 phone back in Android (t+51s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=4
+BMLLM: REPACK q8_0x4 tensors=211 bytes=142884864 ms=144
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=46100
+BMLLM: THERMAL summary mode=bench last=52300 min=46100 max=53100 samples=10 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=196100072
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":25450009270,"fs_mount_ns":56252969,"model_discovery_ns":null,"model_load_ns":5474016718,"model_load_bytes":14
+BMLLM: BENCH result_export=true status=sent via serial (10126 bytes, crc32=0x9b146c4c)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"90c054b3bd3a94afd4526dc5072b533f2c4ec985","build_id":"0.1.0+g90c054b3bd3a-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=53 C throttle_steps=0 ticks=1559 checks=32 no_reading=0
+== Bf-km run 4 start_hottest_mc=44200 battery_dC=385 12:07:36
+04:09:34 phone back in Android (t+104s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=22
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=22
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=46100
+BMLLM: THERMAL summary mode=bench last=53900 min=46100 max=54300 samples=48 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":23920466614,"fs_mount_ns":56385104,"model_discovery_ns":null,"model_load_ns":20511787865,"model_load_bytes":5
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0x071d29ee)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"90c054b3bd3a94afd4526dc5072b533f2c4ec985","build_id":"0.1.0+g90c054b3bd3a-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=54 C throttle_steps=0 ticks=6859 checks=138 no_reading=0
+== Af-km run 4 start_hottest_mc=43264 battery_dC=387 12:12:16
+04:14:22 phone back in Android (t+114s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=22
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=22
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=46900
+BMLLM: THERMAL summary mode=bench last=54600 min=46900 max=55000 samples=57 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24667647760,"fs_mount_ns":56516145,"model_discovery_ns":null,"model_load_ns":20490336458,"model_load_bytes":5
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0xec7ed83f)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"becb7d4548c5f85ee9cc60dec8ed7f143720a95d","build_id":"0.1.0+gbecb7d4548c5-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=55 C throttle_steps=0 ticks=7832 checks=157 no_reading=0

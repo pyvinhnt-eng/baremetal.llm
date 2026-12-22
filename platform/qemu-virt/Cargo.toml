@@ -1,0 +1,24 @@
+[package]
+name = "platform-qemu-virt"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[features]
+default = []
+embed-model = []
+
+[dependencies]
+platform-api = { path = "../../crates/platform-api" }
+storage-api = { path = "../../crates/storage-api" }
+telemetry = { path = "../../crates/telemetry" }
+block-device = { path = "../../crates/block-device" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

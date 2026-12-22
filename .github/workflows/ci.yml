@@ -1,0 +1,397 @@
+name: ci
+
+"on":
+  push:
+    branches:
+      - main
+      - "phase*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Add rustfmt component
+        run: rustup component add rustfmt
+      - name: rustfmt check
+        run: cargo fmt --all -- --check
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Add clippy component
+        run: rustup component add clippy
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  host-tests:
+    name: host tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: cargo test --workspace
+        run: cargo test --workspace
+      - name: platform host tests (qemu-virt, alioth)
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd platform/qemu-virt && cargo test --quiet)
+          (cd platform/alioth && cargo test --quiet)
+      - name: version consistency
+        run: tools/release/check-version.sh
+
+  nostd:
+    name: no_std and ARM64 kernel build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Add aarch64-unknown-none target
+        run: rustup target add aarch64-unknown-none
+      - name: Install model conversion dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake curl git libcurl4-openssl-dev python3 python3-venv
+      - name: Cache pinned models (keyed by pinned SHA-256 list)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            models
+            tools/models/.cache/models
+          key: ${{ runner.os }}-models-${{ hashFiles('tools/models/fetch.sh', 'models/README.md') }}
+          restore-keys: |
+            ${{ runner.os }}-models-
+      - name: Fetch pinned models (alioth-kernel-clippy embeds SmolLM2)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! tools/models/fetch.sh; then
+            echo "::error title=Model fetch failed::tools/models/fetch.sh failed; pinned model download, SHA-256 verification or conversion failed. Failing the job instead of skipping."
+            exit 1
+          fi
+          if [ ! -s models/smollm2-135m-instruct-q4_0.gguf ]; then
+            echo "::error title=Model missing::tools/models/fetch.sh did not produce models/smollm2-135m-instruct-q4_0.gguf for alioth-kernel-clippy."
+            exit 1
+          fi
+      - name: no_std core, kernel and platform clippy+build
+        run: tools/ci/nostd.sh all
+
+  qemu:
+    name: qemu smoke and inference
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Add aarch64-unknown-none target
+        run: rustup target add aarch64-unknown-none
+      - name: Install qemu-system-arm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-arm
+      - name: Install model conversion dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake curl git libcurl4-openssl-dev python3 python3-venv
+      - name: Cache pinned models (keyed by pinned SHA-256 list)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            models
+            tools/models/.cache/models
+          key: ${{ runner.os }}-models-${{ hashFiles('tools/models/fetch.sh', 'models/README.md') }}
+          restore-keys: |
+            ${{ runner.os }}-models-
+      - name: Fetch pinned models
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! tools/models/fetch.sh; then
+            echo "::error title=Model fetch failed::tools/models/fetch.sh failed; pinned model download, SHA-256 verification or conversion failed. Failing the job instead of skipping."
+            exit 1
+          fi
+          if [ ! -s models/stories15M-q4_0.gguf ]; then
+            echo "::error title=Model missing::tools/models/fetch.sh did not produce models/stories15M-q4_0.gguf for QEMU inference parity."
+            exit 1
+          fi
+      - name: QEMU boot smoke
+        run: tools/qemu-smoke.sh
+      - name: QEMU inference parity
+        run: tools/qemu-infer.sh
+      - name: QEMU disk selftest
+        run: tools/qemu-disk.sh
+
+  reference-parity:
+    name: reference parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install model conversion dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake curl git libcurl4-openssl-dev python3 python3-venv
+      - name: Cache pinned models (keyed by pinned SHA-256 list)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            models
+            tools/models/.cache/models
+          key: ${{ runner.os }}-models-${{ hashFiles('tools/models/fetch.sh', 'models/README.md') }}
+          restore-keys: |
+            ${{ runner.os }}-models-
+      - name: Fetch pinned models including Qwen3.5 F16
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! tools/models/fetch.sh --with-f16; then
+            echo "::error title=Model fetch failed::tools/models/fetch.sh --with-f16 failed; pinned model download, SHA-256 verification or conversion failed. Failing the job instead of skipping."
+            exit 1
+          fi
+      - name: Verify required parity models are present
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for m in \
+            qwen3.5-0.8b-q4_0.gguf \
+            qwen3.5-0.8b-q4_k_m.gguf \
+            qwen3.5-0.8b-f16.gguf \
+            smollm2-135m-q4_0.gguf \
+            smollm2-135m-q8_0.gguf \
+            smollm2-135m-instruct-q4_0.gguf \
+            stories15M-q4_0.gguf \
+            stories15M-f32.gguf \
+            stories260K-q4_0.gguf \
+            stories260K-f32.gguf \
+            tinyllama-1.1b-q4_0.gguf; do
+            if [ ! -s "models/$m" ]; then missing+=("$m"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error title=Reference parity models missing::tools/models/fetch.sh did not produce: ${missing[*]}. Reference parity requires every model; failing the job instead of skipping."
+            exit 1
+          fi
+      - name: Reference numerical parity (BMLLM_REQUIRE_MODELS=1)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BMLLM_REQUIRE_MODELS=1
+          cargo test --release -p inference-core --test qwen35_parity
+          cargo test --release -p tui --test thinking_history
+          cargo test --release -p platform-hosted --test parity
+          cargo test --release -p tokenizer --test parity
+          tools/check-sampled-hash.sh
+
+  storage-reliability:
+    name: storage and reliability
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Add aarch64-unknown-none target
+        run: rustup target add aarch64-unknown-none
+      - name: Install qemu-system-arm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-arm
+      - name: Install model conversion dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake curl git libcurl4-openssl-dev python3 python3-venv
+      - name: Cache pinned models (keyed by pinned SHA-256 list)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            models
+            tools/models/.cache/models
+          key: ${{ runner.os }}-models-${{ hashFiles('tools/models/fetch.sh', 'models/README.md') }}
+          restore-keys: |
+            ${{ runner.os }}-models-
+      - name: Fetch pinned models
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! tools/models/fetch.sh; then
+            echo "::error title=Model fetch failed::tools/models/fetch.sh failed; pinned model download, SHA-256 verification or conversion failed. Failing the job instead of skipping."
+            exit 1
+          fi
+      - name: Verify required storage and reliability models are present
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for m in \
+            stories260K-q4_0.gguf \
+            smollm2-135m-q4_0.gguf \
+            smollm2-135m-q8_0.gguf \
+            smollm2-135m-instruct-q4_0.gguf; do
+            if [ ! -s "models/$m" ]; then missing+=("$m"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error title=Storage/reliability models missing::tools/models/fetch.sh did not produce: ${missing[*]}. Failing the job instead of skipping."
+            exit 1
+          fi
+      - name: Storage tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test -p storage-api -p model-store -p block-device -p gpt \
+            -p fs-fat32 -p fs-exfat -p fs-mount -p persist -p paged-weights
+          BMLLM_TEST_MODELS="$PWD/models" BMLLM_REQUIRE_MODELS=1 \
+            cargo test --release -p platform-hosted --test model_storage
+      - name: Reliability and fault-injection suite
+        run: env RELIABILITY_MODEL_DIR="$PWD/models" tools/validate.sh
+
+  deployment-safety:
+    name: deployment safety (no device)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: No device-write commands in tracked scripts
+        run: python3 tools/ci/device-write-guard.py
+      - name: Phone scripts refuse unsafe targets (fake adb/fastboot)
+        run: bash tests/deploy/run.sh
+
+  security:
+    name: security scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install gitleaks 8.30.1 (pinned release tarball, SHA-256 verified)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Source: https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          # SHA-256 computed locally from the downloaded linux_x64 release
+          # tarball (and matching gitleaks_8.30.1_checksums.txt).
+          version="8.30.1"
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz"
+          sha256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          tmp="$(mktemp -d)"
+          curl -fsSL --retry 3 -o "$tmp/gitleaks.tar.gz" "$url"
+          printf '%s  %s\n' "$sha256" "$tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" gitleaks
+          install -m 0755 "$tmp/gitleaks" "$RUNNER_TEMP/gitleaks"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: gitleaks version
+        run: gitleaks version
+      - name: Repository privacy and secret scan
+        run: tools/security/scan-repo.sh
+      - name: Unsafe inventory drift
+        run: python3 tools/security/unsafe_inventory.py --check tools/security/unsafe-baseline.json
+
+  supply-chain:
+    name: cargo deny and cargo audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install cargo-deny 0.21.0 and cargo-audit 0.23.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo install --locked cargo-deny --version 0.21.0
+          cargo install --locked cargo-audit --version 0.23.0
+      - name: cargo deny check (root workspace)
+        run: cargo deny check
+      - name: cargo deny check (platform/android)
+        run: cargo deny --manifest-path platform/android/Cargo.toml check
+      - name: cargo audit (root workspace)
+        run: cargo audit
+      - name: cargo audit (platform/android)
+        run: cargo audit --file platform/android/Cargo.lock
+
+  android-jni:
+    name: Android JNI build and symbols
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Use runner preinstalled Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-${ANDROID_NDK:-}}}"
+          if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+            ndk=""
+            for base in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk; do
+              if [ -z "$base" ] || [ ! -d "$base/ndk" ]; then continue; fi
+              candidate=$(find "$base/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+              if [ -n "$candidate" ]; then ndk="$candidate"; break; fi
+            done
+          fi
+          if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+            echo "no preinstalled Android NDK found under ANDROID_HOME/ANDROID_SDK_ROOT" >&2
+            exit 1
+          fi
+          echo "Using preinstalled Android NDK: $ndk"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - name: Add aarch64-linux-android target
+        run: rustup target add aarch64-linux-android
+      - name: Install cargo-ndk 4.1.2
+        run: cargo install cargo-ndk --version 4.1.2
+      - name: Build platform/android JNI library
+        working-directory: platform/android
+        run: cargo ndk -t arm64-v8a build --release
+      - name: Check JNI exported symbols
+        run: tools/android-jni-symbols.sh platform/android/target/aarch64-linux-android/release/libbmllm_android.so
+
+  android-apk:
+    name: standard APK (dev-signed)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Use runner preinstalled Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-${ANDROID_NDK:-}}}"
+          if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+            ndk=""
+            for base in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk; do
+              if [ -z "$base" ] || [ ! -d "$base/ndk" ]; then continue; fi
+              candidate=$(find "$base/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+              if [ -n "$candidate" ]; then ndk="$candidate"; break; fi
+            done
+          fi
+          if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+            echo "no preinstalled Android NDK found under ANDROID_HOME/ANDROID_SDK_ROOT" >&2
+            exit 1
+          fi
+          echo "Using preinstalled Android NDK: $ndk"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - name: Add aarch64-linux-android target
+        run: rustup target add aarch64-linux-android
+      - name: Install cargo-ndk 4.1.2
+        run: cargo install cargo-ndk --version 4.1.2
+      - name: Build standard APK with local developer signing (--dev, never production)
+        run: apps/android/build-release.sh --dev
+      - name: Verify dev-signed APK and checksum exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          apk="apps/android/app/build/outputs/apk/release/baremetal.llm-${version}-android-arm64-dev-signed.apk"
+          test -s "$apk"
+          test -s "$apk.sha256"
+          cat "$apk.sha256"
+
+  docs:
+    name: docs link check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Check repo-relative Markdown links (no network)
+        run: python3 tools/ci/check-doc-links.py

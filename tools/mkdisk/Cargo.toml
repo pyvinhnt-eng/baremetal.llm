@@ -1,0 +1,16 @@
+[package]
+name = "mkdisk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+storage-api = { path = "../../crates/storage-api" }
+fs-exfat = { path = "../../crates/fs-exfat", features = ["image-builder"] }
+
+[dev-dependencies]
+block-device = { path = "../../crates/block-device" }
+fs-fat32 = { path = "../../crates/fs-fat32" }
+
+[lints]
+workspace = true

@@ -1,0 +1,33 @@
+[package]
+name = "tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Optional bounded CJK bitmap pack: GB2312 level-1 hanzi, kana and KS X 1001
+# Hangul syllables from Fusion Pixel 12px Mono (SIL OFL 1.1). Adds ~163 KiB of
+# glyph data; off in the default lean build.
+cjk = []
+
+[dependencies]
+touch-transform = { path = "../touch-transform" }
+platform-api.workspace = true
+benchmark.workspace = true
+compute.workspace = true
+model-format.workspace = true
+tokenizer.workspace = true
+inference-core.workspace = true
+telemetry.workspace = true
+storage-api = { path = "../storage-api" }
+persist.workspace = true
+
+[dev-dependencies]
+backend-scalar.workspace = true
+backend-aarch64.workspace = true
+benchcmp = { path = "../../tools/benchcmp" }
+platform-hosted = { path = "../../platform/hosted" }
+
+[lints]
+workspace = true

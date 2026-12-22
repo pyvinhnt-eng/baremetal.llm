@@ -1,0 +1,66 @@
+qemu-qwen35: building 600 MiB FAT32 disk with models/qwen3.5-0.8b-q4_0.gguf
+   Compiling platform-api v0.1.0 ($REPO/crates/platform-api)
+   Compiling compute v0.1.0 ($REPO/crates/compute)
+   Compiling storage-api v0.1.0 ($REPO/crates/storage-api)
+   Compiling block-device v0.1.0 ($REPO/crates/block-device)
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+   Compiling platform-qemu-virt v0.1.0 ($REPO/platform/qemu-virt)
+   Compiling usb-acm v0.1.0 ($REPO/crates/usb-acm)
+   Compiling bmllm-kernel v0.1.0 ($REPO/kernel)
+   Compiling gpt v0.1.0 ($REPO/crates/gpt)
+   Compiling touch-transform v0.1.0 ($REPO/crates/touch-transform)
+   Compiling telemetry v0.1.0 ($REPO/crates/telemetry)
+   Compiling fs-fat32 v0.1.0 ($REPO/crates/fs-fat32)
+   Compiling fs-exfat v0.1.0 ($REPO/crates/fs-exfat)
+   Compiling model-format v0.1.0 ($REPO/crates/model-format)
+   Compiling backend-scalar v0.1.0 ($REPO/backends/scalar)
+   Compiling backend-api v0.1.0 ($REPO/crates/backend-api)
+   Compiling sm8250 v0.1.0 ($REPO/drivers/sm8250)
+   Compiling backend-aarch64 v0.1.0 ($REPO/backends/aarch64)
+   Compiling fs-mount v0.1.0 ($REPO/crates/fs-mount)
+   Compiling tokenizer v0.1.0 ($REPO/crates/tokenizer)
+   Compiling paged-weights v0.1.0 ($REPO/crates/paged-weights)
+   Compiling input-drivers v0.1.0 ($REPO/drivers/input)
+   Compiling fb-drivers v0.1.0 ($REPO/drivers/framebuffer)
+   Compiling inference-core v0.1.0 ($REPO/crates/inference-core)
+   Compiling persist v0.1.0 ($REPO/crates/persist)
+   Compiling tui v0.1.0 ($REPO/crates/tui)
+   Compiling model-store v0.1.0 ($REPO/crates/model-store)
+   Compiling platform-alioth v0.1.0 ($REPO/platform/alioth)
+    Finished `release` profile [optimized + debuginfo] target(s) in 15.67s
+FAIL: missing BMLLM: INFER PASS (see $SCRATCH/p20/pre-w4/target/qemu-qwen35/qemu.log; elapsed 42.9s rc 0)
+BMLLM: image base=0x40080000 end=0x41683940 boot_el=1
+BMLLM: hw dtb=0x48000000 size=1048576
+BMLLM: hw memory[0] base=0x40000000 size=0x100000000
+BMLLM: hw cpus=4 0x0 0x1 0x2 0x3 psci=Hvc enable_method=true
+BMLLM: hw gicv3 dist=0x8000000+0x10000 redist=0x80a0000+0xf60000
+BMLLM: hw timer intid=27 freq=62500000Hz
+BMLLM: hw uart pl011 base=0x9000000 size=0x1000
+BMLLM: hw stdout-path=/pl011@9000000
+BMLLM: hw serial0=/pl011@9000000
+BMLLM: hw fw_cfg base=0x9020000 size=0x18
+BMLLM: hw bootargs=bmllm.mode=infer bmllm.thermal=allow-nosensor bmllm.prompt=fox bmllm.model=models/qwen.gguf
+BMLLM: hw framebuffer none
+BMLLM: hw cpu_features neon=true fp16=true dotprod=true i8mm=false sve=false
+BMLLM: hw id_aa64pfr0=0x1100000011110012 id_aa64isar0=0x0000100010211120 id_aa64isar1=0x0000000000100001
+BMLLM: heap free=0xfe8fc6c0 total=0xfe8fc6c0 blocks=3
+BMLLM: smp online=4/4
+BMLLM: bmllm_main device=qemu-virt env=qemu-virt cpus=4 clock_freq=62500000Hz
+BMLLM: bootargs: bmllm.mode=infer bmllm.thermal=allow-nosensor bmllm.prompt=fox bmllm.model=models/qwen.gguf (+0 other)
+BMLLM: mode=infer prompt="The quick brown fox jumps over the lazy dog." tokens=64 label="Emulated (QEMU TCG) — not a hardware measurement"
+BMLLM: STORAGE fs=fat32 source=virtio-blk read_only=false device_bytes=629145600
+BMLLM: MODEL_SOURCE file path=models/qwen.gguf bytes=447418944 integrity=verified sha256=c538dee0f2f34c2beaa765001d9a385ab20d47f9ac0841c6740312c72270e1e3 est_total=634390851 est_weights=447655775 est_kv=70533120 est_runtime=2193120 est_tokenizer=46541092 est_temporary=358880 est_reserve=67108864
+BMLLM: REPACK q4_0x4 tensors=159 bytes=434442240 ms=1593
+BMLLM: PROMPT_TOKENS 760,3841,13477,37550,33075,888,279,15217,5388,13
+BMLLM: THERMAL ok mode=infer state=Warning reason=NoSensorBounded no_sensor_policy=allow-bounded temp=N/A
+BMLLM: TEXT 
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The quick brown
+BMLLM: THERMAL STOP reason=TimeBudget temp=N/A state=Warning mode=infer
+BMLLM: THERMAL summary mode=infer last=N/A min=N/A max=N/A samples=0 invalid=0 throttle_events=0 termination=TimeBudget
+BMLLM: INFER FAIL: decode Cancelled
+BMLLM: PROFILE mode=infer label="Emulated (QEMU TCG) — not a hardware measurement" {"enabled":true,"compiled_in":true,"boot_ns":7684992,"fs_mount_ns":9946828000,"model_discovery_ns":9946828000,"model_load_ns":12559654000,"model_load_bytes":447418944,"storage_bytes_per_s":44981067.733351775,"tokenization_ns":1938000,"tokenization_tokens":10,"prefill_ns":2333112000,"prefill_tokens":10,"prompt_tok_s":4.286120854892522,"ttft_ns":2335208000,"ttft_ms":2335.208,"decode_ns":null,"decode_tokens":null,"decode_tok_s":null,"layer_ns":[1189934048,1168757024,1162239904,625593072,1157543968,1147017008,1135077984,608954992,1146396016,1118079040,1109428000,598625920,1109087008,1093111024,1092460032,585259920,1098004080,1086184976,1076509008,580989952,1091241040,1081220976,1083005008,6769110960],"layer_calls":[60,60,60,60,60,60,60,60,60,60,59,59,59,59,59,59,59,59,59,59,59,59,59,59],"peak_heap_bytes":null,"kv_cache_bytes":null,"kv_cache_used_tokens":null,"kv_cache_capacity_tokens":null,"kv_cache_used_permille":null,"alloc_failures":0}

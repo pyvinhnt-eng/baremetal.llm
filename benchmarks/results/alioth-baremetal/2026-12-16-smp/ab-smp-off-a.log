@@ -1,0 +1,41 @@
+BMLLM: usb-acm: INIT OK (DWC3 device mode; reusing ABL clock/PHY state; test VID:PID 1209:0001)
+
+BMLLM: alioth stage2 boot_el=1 image=0xa0080000..0xa15b0760 dtb=0xafdff000 size=844063
+BMLLM: alioth stage2 model="Qualcomm Technologies, Inc. xiaomi alioth" compatible="qcom,kona-mtp" ramoops=0xb0000000+0x400000
+BMLLM: alioth memory base=0x80000000 size=0x3bb00000
+BMLLM: alioth memory base=0xc0000000 size=0x1c0000000
+BMLLM: alioth stage2 reserved-memory nodes=22 (all excluded from heap)
+BMLLM: alioth cpu neon=true fp16=true dotprod=true i8mm=false sve=false pfr0=0x0000000011112222 isar0=0x0000100010211120 isar1=0x0000000000100001
+BMLLM: alioth dma-pool base=0x808a0000 size=0x8000
+BMLLM: alioth heap-extent base=0x80894000 size=0xc000
+BMLLM: alioth heap-extent base=0x808a8000 size=0x58000
+BMLLM: alioth heap-extent base=0x85e00000 size=0x400000
+BMLLM: alioth heap-extent base=0x8681c000 size=0xe4000
+BMLLM: alioth heap-extent base=0x92700000 size=0x9900000
+BMLLM: alioth heap-extent base=0x9e400000 size=0x1c80000
+BMLLM: alioth heap-extent base=0xa15b0760 size=0xe84e8a0
+BMLLM: alioth heap-extent base=0xafecd11f size=0x132ee1
+BMLLM: alioth heap-extent base=0xb1400000 size=0xa700000
+BMLLM: alioth heap-extent base=0xc0000000 size=0x1c0000000
+BMLLM: alioth heap free=0x1e4b49780 total=0x1e4b49780 blocks=10 exclusions=27
+BMLLM: alioth gicv3 dist=0x17a00000+0x10000 redist=0x17a60000+0x100000
+BMLLM: alioth timer intid=27 cntfrq=19200000Hz (expected 19200000Hz on alioth)
+BMLLM: alioth psci method=Smc cpus_in_dtb=8
+BMLLM: failsafe reset_on_fatal=true deadline=120s wdt=armed (bite 13 s, pet 100 Hz)
+BMLLM: alioth smp secondaries DISABLED (default; bmllm.smp=on to enable)
+BMLLM: alioth core 0 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth smp online=1/8 workers=1
+BMLLM: usb-acm: enumerated (configured=1) events=63 event_errors=0 tx_dropped=0 rx_overflow=0 last_event=0x000010c6
+BMLLM: bmllm_main device=xiaomi-alioth env=physical-bare-metal cpus=1 clock_freq=19200000Hz
+BMLLM: bootargs: bmllm.stage=2 bmllm.mode=infer bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.failsafe=reset bmllm.wdt=on bmllm.deadline=120 (+72 other)
+BMLLM: mode=infer prompt="Once upon a time" tokens=64 label="Physical bare metal (unvalidated thermal)"
+BMLLM: PROMPT_TOKENS 1,9038,2501,263,931
+BMLLM: TEXT , there was a little girl named Lily. She loved to play outside and explore the world around her. One day, she went on a walk in the forest and saw a big, scary bear. She was scared and didn't know what to do.
+Suddenly, she heard a
+BMLLM: TOKENS 29892,727,471,263,2217,7826,4257,365,2354,29889,2296,18012,304,1708,5377,322,26987,278,3186,2820,902,29889,3118,2462,29892,1183,3512,373,263,6686,297,278,13569,322,4446,263,4802,29892,885,653,11460,29889,2296,471,885,1965,322,3282,29915,29873,1073,825,304,437,29889,13,29903,566,1145,368,29892,1183,6091,263
+BMLLM: MODEL name=embedded-model.gguf weights=18350208 kv_cache=1769472 scratch=465536 peak_alloc=5281962 live_alloc=5281962 workers=1 backend=aarch64-neon-dotprod-fp16
+BMLLM: TIMINGS label="Physical bare metal (unvalidated thermal)" prefill_tok_s=75.17 decode_tok_s=21.26 ttft_ms=66.659 prefill_ns=66513386 decode_ns=2964002083 decode_steps=63 generated=64 tokens=64
+BMLLM: TIMING_NOTE Physical bare metal (unvalidated thermal)
+BMLLM: INFER PASS
+BMLLM: alioth stage2 DONE; holding screen (hold Power 10-15 s to reset)
+BMLLM: holding; serial commands: 'reboot' | 'reboot bootloader'

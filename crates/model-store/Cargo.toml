@@ -1,0 +1,25 @@
+[package]
+name = "model-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Host-only `std::fs` directory adapter (`host::DirStore`).
+std = []
+
+[dependencies]
+platform-api.workspace = true
+storage-api = { path = "../storage-api" }
+benchmark.workspace = true
+compute.workspace = true
+model-format.workspace = true
+
+[dev-dependencies]
+inference-core.workspace = true
+tokenizer.workspace = true
+backend-scalar.workspace = true
+
+[lints]
+workspace = true

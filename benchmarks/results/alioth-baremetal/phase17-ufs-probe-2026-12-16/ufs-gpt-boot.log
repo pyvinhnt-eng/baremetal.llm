@@ -1,0 +1,216 @@
+BMLLM: usb-acm: INIT OK (DWC3 device mode; reusing ABL clock/PHY state; test VID:PID 1209:0001)
+
+BMLLM: alioth stage2 boot_el=1 image=0xa0080000..0xa4de0820 dtb=0xafdff000 size=844107
+BMLLM: alioth stage2 model="Qualcomm Technologies, Inc. xiaomi alioth" compatible="qcom,kona-mtp" ramoops=0xb0000000+0x400000
+BMLLM: alioth memory base=0x80000000 size=0x3bb00000
+BMLLM: alioth memory base=0xc0000000 size=0x1c0000000
+BMLLM: alioth stage2 reserved-memory nodes=22 (all excluded from heap)
+BMLLM: alioth cpu neon=true fp16=true dotprod=true i8mm=false sve=false pfr0=0x0000000011112222 isar0=0x0000100010211120 isar1=0x0000000000100001
+BMLLM: alioth dma-pool base=0x808a0000 size=0x8000
+BMLLM: alioth heap-extent base=0x80894000 size=0xc000
+BMLLM: alioth heap-extent base=0x808a8000 size=0x58000
+BMLLM: alioth heap-extent base=0x85e00000 size=0x400000
+BMLLM: alioth heap-extent base=0x8681c000 size=0xe4000
+BMLLM: alioth heap-extent base=0x92700000 size=0x8a46000
+BMLLM: alioth heap-extent base=0x9b148000 size=0xeb8000
+BMLLM: alioth heap-extent base=0x9e400000 size=0x1c80000
+BMLLM: alioth heap-extent base=0xa4de0820 size=0xb01e7e0
+BMLLM: alioth heap-extent base=0xafecd14b size=0x132eb5
+BMLLM: alioth heap-extent base=0xb1400000 size=0xa700000
+BMLLM: alioth heap-extent base=0xc0000000 size=0x1c0000000
+BMLLM: alioth heap free=0x1e1317690 total=0x1e1317690 blocks=11 exclusions=29
+BMLLM: alioth gicv3 dist=0x17a00000+0x10000 redist=0x17a60000+0x100000
+BMLLM: alioth timer intid=27 cntfrq=19200000Hz (expected 19200000Hz on alioth)
+BMLLM: alioth psci method=Smc cpus_in_dtb=8
+BMLLM: failsafe reset_on_fatal=true deadline=600s wdt=armed (bite 13 s, pet 100 Hz)
+BMLLM: alioth smp secondaries ENABLED (PSCI CPU_ON over Smc)
+BMLLM: alioth core 0 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 1 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 2 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 3 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 4 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 5 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 6 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 7 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth smp online=8/8 workers=8
+BMLLM: cpufreq silver cpu0-3 enable=1 lut_rows=17 MHz: 300 403 518 614 691 787 883 979 1075 1171 1248 1344 1420 1516 1612 1708 1804
+BMLLM: cpufreq gold cpu4-6 enable=1 lut_rows=18 MHz: 710 825 940 1056 1171 1286 1382 1478 1574 1670 1766 1862 1958 2054 2150 2246 2342 2419
+BMLLM: cpufreq prime cpu7 enable=1 lut_rows=21 MHz: 844 960 1075 1190 1305 1401 1516 1632 1747 1862 1977 2073 2169 2265 2361 2457 2553 2649 2745 2841 3187
+BMLLM: cpufreq L3 cache enable=1 lut_rows=14 MHz: 300 403 518 614 729 825 921 1017 1132 1228 1324 1420 1516 1612
+BMLLM: cpufreq handoff silver cpu0-3: requested idx 13 = 1516 MHz, running 1516 MHz
+BMLLM: cpufreq handoff gold cpu4-6: requested idx 0 = 710 MHz, running 710 MHz
+BMLLM: cpufreq handoff prime cpu7: requested idx 0 = 844 MHz, running 844 MHz
+BMLLM: cpufreq handoff L3 cache: requested idx 10 = 1324 MHz, running 1324 MHz
+BMLLM: cpufreq handoff hottest CPU sensor 36 C
+BMLLM: cpufreq set silver cpu0-3: requested idx 16 = 1804 MHz, running 1804 MHz
+BMLLM: cpufreq set gold cpu4-6: requested idx 17 = 2419 MHz, running 2419 MHz
+BMLLM: cpufreq set prime cpu7: requested idx 20 = 3187 MHz, running 2841 MHz
+BMLLM: cpufreq set L3 cache: requested idx 13 = 1612 MHz, running 1612 MHz
+BMLLM: cpufreq set hottest CPU sensor 37 C
+BMLLM: usb-step E1 events pending=12 bytes DSTS=0x0003d530 (handling next)
+BMLLM: usb-acm: enumerated (configured=1) events=374 event_errors=0 tx_dropped=0 rx_overflow=0 last_event=0x000010ca
+BMLLM: ufs-gpt: attached (request list 0x9b146000, read-only)
+BMLLM: ufs-gpt: lun 0 block=4096 blocks=61880320 (241720 MiB)
+BMLLM: ufs-gpt: lun 0 gpt source=Primary primary_problem=None entries=64
+BMLLM: ufs-gpt: lun 0 #0 switch first=6 blocks=2 (8 KiB)
+BMLLM: ufs-gpt: lun 0 #1 ssd first=8 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 0 #2 dbg first=16 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 0 #3 bk01 first=24 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 0 #4 bk02 first=32 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 0 #5 bk03 first=64 blocks=64 (256 KiB)
+BMLLM: ufs-gpt: lun 0 #6 bk04 first=128 blocks=128 (512 KiB)
+BMLLM: ufs-gpt: lun 0 #7 keystore first=256 blocks=128 (512 KiB)
+BMLLM: ufs-gpt: lun 0 #8 frp first=384 blocks=128 (512 KiB)
+BMLLM: ufs-gpt: lun 0 #9 countrycode first=512 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 0 #10 misc first=1024 blocks=1024 (4096 KiB)
+BMLLM: ufs-gpt: lun 0 #11 bk06 first=2048 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 0 #12 logfs first=4096 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 0 #13 ffu first=6144 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 0 #14 oops first=8192 blocks=4096 (16384 KiB)
+BMLLM: ufs-gpt: lun 0 #15 devinfo first=12288 blocks=4096 (16384 KiB)
+BMLLM: ufs-gpt: lun 0 #16 oem_misc1 first=16384 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 0 #17 metadata first=16640 blocks=4096 (16384 KiB)
+BMLLM: ufs-gpt: lun 0 #18 bk08 first=20736 blocks=3840 (15360 KiB)
+BMLLM: ufs-gpt: lun 0 #19 splash first=24576 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 0 #20 bk09 first=32768 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 0 #21 persist first=40960 blocks=16384 (65536 KiB)
+BMLLM: ufs-gpt: lun 0 #22 persistbak first=57344 blocks=16384 (65536 KiB)
+BMLLM: ufs-gpt: lun 0 #23 mtdblk first=73728 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 0 #24 logdump first=81920 blocks=16384 (65536 KiB)
+BMLLM: ufs-gpt: lun 0 #25 minidump first=98304 blocks=24576 (98304 KiB)
+BMLLM: ufs-gpt: lun 0 #26 rawdump first=122880 blocks=32768 (131072 KiB)
+BMLLM: ufs-gpt: lun 0 #27 exaid first=155648 blocks=98304 (393216 KiB)
+BMLLM: ufs-gpt: lun 0 #28 cust first=253952 blocks=262144 (1048576 KiB)
+BMLLM: ufs-gpt: lun 0 #29 super first=516096 blocks=2228224 (8912896 KiB)
+BMLLM: ufs-gpt: lun 0 #30 vbmeta_system_a first=2744320 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 0 #31 vbmeta_system_b first=2744352 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 0 #32 bk010 first=2744384 blocks=8128 (32512 KiB)
+BMLLM: ufs-gpt: lun 0 #33 rescue first=2752512 blocks=32768 (131072 KiB)
+BMLLM: ufs-gpt: lun 0 #34 userdata first=2785280 blocks=59095035 (236380140 KiB)
+BMLLM: ufs-gpt: lun 0 done reads=68
+BMLLM: ufs-gpt: lun 1 block=4096 blocks=4096 (16 MiB)
+BMLLM: ufs-gpt: lun 1 gpt source=Primary primary_problem=None entries=32
+BMLLM: ufs-gpt: lun 1 #0 xbl_a first=6 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 1 #1 xbl_config_a first=2054 blocks=2037 (8148 KiB)
+BMLLM: ufs-gpt: lun 1 done reads=35
+BMLLM: ufs-gpt: lun 2 block=4096 blocks=4096 (16 MiB)
+BMLLM: ufs-gpt: lun 2 gpt source=Primary primary_problem=None entries=32
+BMLLM: ufs-gpt: lun 2 #0 xbl_b first=6 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 2 #1 xbl_config_b first=2054 blocks=2037 (8148 KiB)
+BMLLM: ufs-gpt: lun 2 done reads=35
+BMLLM: ufs-gpt: lun 3 block=4096 blocks=8192 (32 MiB)
+BMLLM: ufs-gpt: lun 3 gpt source=Primary primary_problem=None entries=32
+BMLLM: ufs-gpt: lun 3 #0 ALIGN_TO_128K_1 first=6 blocks=26 (104 KiB)
+BMLLM: ufs-gpt: lun 3 #1 cdt first=32 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 3 #2 ddr first=64 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 3 #3 mdmddr first=576 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 3 done reads=35
+BMLLM: ufs-gpt: lun 4 block=4096 blocks=557056 (2176 MiB)
+BMLLM: ufs-gpt: lun 4 gpt source=Primary primary_problem=None entries=96
+BMLLM: ufs-gpt: lun 4 #0 aop_a first=6 blocks=128 (512 KiB)
+BMLLM: ufs-gpt: lun 4 #1 bk41_a first=134 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 4 #2 tz_a first=646 blocks=1024 (4096 KiB)
+BMLLM: ufs-gpt: lun 4 #3 hyp_a first=1670 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 4 #4 modem_a first=3718 blocks=114688 (458752 KiB)
+BMLLM: ufs-gpt: lun 4 #5 bluetooth_a first=118406 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 4 #6 mdtpsecapp_a first=118662 blocks=1024 (4096 KiB)
+BMLLM: ufs-gpt: lun 4 #7 mdtp_a first=119686 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 4 #8 abl_a first=127878 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 4 #9 dsp_a first=128390 blocks=16384 (65536 KiB)
+BMLLM: ufs-gpt: lun 4 #10 keymaster_a first=144774 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 4 #11 boot_a first=145030 blocks=49152 (196608 KiB)
+BMLLM: ufs-gpt: lun 4 #12 cmnlib_a first=194182 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 4 #13 cmnlib64_a first=194438 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 4 #14 devcfg_a first=194694 blocks=64 (256 KiB)
+BMLLM: ufs-gpt: lun 4 #15 qupfw_a first=194758 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 4 #16 vbmeta_a first=194790 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 4 #17 dtbo_a first=194822 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 4 #18 uefisecapp_a first=203014 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 4 #19 multiimgoem_a first=203526 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 4 #20 multiimgqti_a first=203534 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 4 #21 vm-linux_a first=203542 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 4 #22 featenabler_a first=211734 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 4 #23 imagefv_a first=211766 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 4 #24 vendor_boot_a first=212278 blocks=24576 (98304 KiB)
+BMLLM: ufs-gpt: lun 4 #25 aop_b first=236854 blocks=128 (512 KiB)
+BMLLM: ufs-gpt: lun 4 #26 bk41_b first=236982 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 4 #27 tz_b first=237494 blocks=1024 (4096 KiB)
+BMLLM: ufs-gpt: lun 4 #28 hyp_b first=238518 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 4 #29 modem_b first=240566 blocks=114688 (458752 KiB)
+BMLLM: ufs-gpt: lun 4 #30 bluetooth_b first=355254 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 4 #31 mdtpsecapp_b first=355510 blocks=1024 (4096 KiB)
+BMLLM: ufs-gpt: lun 4 #32 mdtp_b first=356534 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 4 #33 abl_b first=364726 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 4 #34 dsp_b first=365238 blocks=16384 (65536 KiB)
+BMLLM: ufs-gpt: lun 4 #35 keymaster_b first=381622 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 4 #36 boot_b first=381878 blocks=49152 (196608 KiB)
+BMLLM: ufs-gpt: lun 4 #37 cmnlib_b first=431030 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 4 #38 cmnlib64_b first=431286 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 4 #39 devcfg_b first=431542 blocks=64 (256 KiB)
+BMLLM: ufs-gpt: lun 4 #40 qupfw_b first=431606 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 4 #41 vbmeta_b first=431638 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 4 #42 dtbo_b first=431670 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 4 #43 uefisecapp_b first=439862 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 4 #44 multiimgoem_b first=440374 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 4 #45 multiimgqti_b first=440382 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 4 #46 vm-linux_b first=440390 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 4 #47 featenabler_b first=448582 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 4 #48 vendor_boot_b first=448614 blocks=24576 (98304 KiB)
+BMLLM: ufs-gpt: lun 4 #49 imagefv_b first=473190 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 4 #50 bk42 first=473702 blocks=64 (256 KiB)
+BMLLM: ufs-gpt: lun 4 #51 bk43 first=473766 blocks=928 (3712 KiB)
+BMLLM: ufs-gpt: lun 4 #52 bk44 first=474694 blocks=13312 (53248 KiB)
+BMLLM: ufs-gpt: lun 4 #53 dip first=488006 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 4 #54 apdp first=488262 blocks=64 (256 KiB)
+BMLLM: ufs-gpt: lun 4 #55 gsort first=488326 blocks=4096 (16384 KiB)
+BMLLM: ufs-gpt: lun 4 #56 msadp first=492422 blocks=64 (256 KiB)
+BMLLM: ufs-gpt: lun 4 #57 spunvm first=492486 blocks=8192 (32768 KiB)
+BMLLM: ufs-gpt: lun 4 #58 limits first=500678 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 4 #59 limits-cdsp first=500686 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 4 #60 storsec first=500694 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 4 #61 uefivarstore first=500726 blocks=128 (512 KiB)
+BMLLM: ufs-gpt: lun 4 #62 logo first=500854 blocks=16384 (65536 KiB)
+BMLLM: ufs-gpt: lun 4 #63 secdata first=517238 blocks=8 (32 KiB)
+BMLLM: ufs-gpt: lun 4 #64 vm-keystore first=517246 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 4 #65 vm-data first=517278 blocks=1024 (4096 KiB)
+BMLLM: ufs-gpt: lun 4 done reads=101
+BMLLM: ufs-gpt: lun 5 block=4096 blocks=16384 (64 MiB)
+BMLLM: ufs-gpt: lun 5 gpt source=Primary primary_problem=None entries=32
+BMLLM: ufs-gpt: lun 5 #0 ALIGN_TO_128K_2 first=6 blocks=26 (104 KiB)
+BMLLM: ufs-gpt: lun 5 #1 modemst1 first=32 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 5 #2 modemst2 first=544 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 5 #3 fsg first=1056 blocks=512 (2048 KiB)
+BMLLM: ufs-gpt: lun 5 #4 fsc first=1568 blocks=32 (128 KiB)
+BMLLM: ufs-gpt: lun 5 #5 bk51 first=1600 blocks=192 (768 KiB)
+BMLLM: ufs-gpt: lun 5 #6 mdm1m9kefs3 first=1792 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 5 #7 mdm1m9kefs1 first=3840 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 5 #8 mdm1m9kefs2 first=5888 blocks=2048 (8192 KiB)
+BMLLM: ufs-gpt: lun 5 #9 mdm1m9kefsc first=7936 blocks=256 (1024 KiB)
+BMLLM: ufs-gpt: lun 5 done reads=35
+BMLLM: ufs-gpt: lun 6 capacity Scsi { status: 2, sense_key: 5 }
+BMLLM: ufs-gpt: lun 7 capacity Scsi { status: 2, sense_key: 5 }
+BMLLM: alioth thermal sensor: TSENS0 CPU hottest 38 C
+BMLLM: cores online_mask=0xff main_core=7
+BMLLM: pool mask=0xf0 caller=core 7 workers=4
+BMLLM: bmllm_main device=xiaomi-alioth env=physical-bare-metal cpus=8 clock_freq=19200000Hz
+BMLLM: bootargs: bmllm.stage=2 bmllm.mode=tui bmllm.smp=on bmllm.cpufreq=max bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.failsafe=reset bmllm.wdt=on bmllm.deadline=600 bmllm.ufs=gpt (+71 other)
+BMLLM: TUI thermal allow_bounded_no_sensor=false
+BMLLM: mode=tui framebuffer=alioth input=usb-serial-diagnostic+ft3658u
+BMLLM: TUI fb-config 1080x2400
+BMLLM: TUI storage unavailable: no storage on alioth
+BMLLM: TUI model disk unavailable: no storage on alioth
+BMLLM: TUI MODEL boot id=embedded-model.gguf name=embedded-model.gguf source=embedded quant=F32,Q4_0 sha256=5ab8ee8147fac257c03e273399c0b7f095cb69f4157200afdfba22605268920e via=fallback
+BMLLM: TUI RESTORE storage=no_storage model=embedded-model.gguf model_restored=false conversation_id=none turns=0 conversations=0 theme=Phosphor Green
+BMLLM: TUI alioth fb 1080x2400 stride=4320 base=0x9c000000 size=0x2300000
+BMLLM: TUI safe-area insets l=48 t=110 r=48 b=90 app=984x2200
+BMLLM: TUI HOME RENDERED screen=system stats_ctx_limit=512
+BMLLM: TUI HIT system_overview 8 34 236 94
+BMLLM: TUI HIT system_diagnostics 252 34 236 94
+BMLLM: TUI HIT system_models 496 34 236 94
+BMLLM: TUI HIT system_storage 740 34 236 94
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: TUI touch unavailable: Unavailable
+BMLLM: TUI input backends: usb-serial-diagnostic (tap X Y | swipe X1 Y1 X2 Y2 | key TEXT | enter | ba

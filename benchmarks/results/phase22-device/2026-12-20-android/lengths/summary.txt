@@ -1,0 +1,6 @@
+smollm2-135m-q4_0 32 old 519.7 new 619.1 ratio 1.188 (1.181-1.296) equal True
+smollm2-135m-q4_0 128 old 505.2 new 608.1 ratio 1.203 (1.186-1.206) equal True
+smollm2-135m-q4_0 2048 old 150.9 new 290.0 ratio 1.919 (1.746-1.936) equal True
+qwen3.5-0.8b-q4_k_m 32 old 84.1 new 111.1 ratio 1.320 (1.319-1.331) equal True
+qwen3.5-0.8b-q4_k_m 128 old 82.7 new 110.3 ratio 1.334 (1.332-1.335) equal True
+qwen3.5-0.8b-q4_k_m 2048 old 58.3 new 76.4 ratio 1.229 (1.207-1.311) equal True

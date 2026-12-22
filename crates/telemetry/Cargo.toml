@@ -1,0 +1,26 @@
+[package]
+name = "telemetry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared, no_std metric definitions and bounded history for every baremetal.llm edition"
+
+[features]
+default = ["profiling"]
+# Compile-time profiler. Disable with --no-default-features to compile every
+# Profiler method to an empty inline no-op.
+profiling = []
+
+[dependencies]
+platform-api.workspace = true
+
+[dev-dependencies]
+platform-api.workspace = true
+compute.workspace = true
+inference-core.workspace = true
+model-format.workspace = true
+tokenizer.workspace = true
+backend-aarch64.workspace = true
+
+[lints]
+workspace = true

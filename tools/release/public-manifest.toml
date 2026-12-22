@@ -1,0 +1,206 @@
+# Public export policy for baremetal.llm.
+#
+# Default rule: every file tracked at the chosen commit is exported, except
+# files matching an [[exclude]] entry below. Each exclusion carries a reason
+# that is printed in dry-run reports and in the export documentation.
+#
+# Forbidden patterns protect credentials, signing material and agent scratch.
+# They are NOT silently excluded: if a matching path or a private-key block is
+# present at the chosen commit, the export fails and no snapshot is written.
+
+version = 1
+
+[options]
+# integrations/ounpu-* are the owner's own optional adapters for a dependency
+# that is not public yet. Set this to false to exclude all of integrations/;
+# documentation that references integrations/ is then affected (the dry-run
+# report records that warning).
+include_ounpu_integrations = true
+
+[[exclude]]
+pattern = "docs/audit/**"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase14/**"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase22/**"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase23.1/**"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase*/PLAN.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase*/REPORT*.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase*/HANDOFF.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase*/hardware-checklist.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase16/benchmark-integrity.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase16/reliability.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase16/tui.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase17/persistent-boot-proposal.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase17/tui-models.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase18/compatibility-matrix.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase18/provenance-phase18.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase20/openunifiednpu-audit.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase23/RELEASE-CHECKLIST.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase23/hardware-campaign.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase23/licensing.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase23/privacy-audit.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase23/security-review.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase23/thermal-rapidrise.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase23/verification-matrix.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase21/adreno-feasibility.md"
+reason = "internal feasibility study tied to the excluded qcom-ipc research crate"
+
+[[exclude]]
+pattern = "docs/phase21/dsp-transport.md"
+reason = "internal feasibility study tied to the excluded qcom-ipc research crate"
+
+[[exclude]]
+pattern = "docs/phase21/sm8250-dsp-feasibility.md"
+reason = "internal feasibility study tied to the excluded qcom-ipc research crate"
+
+[[exclude]]
+pattern = "crates/qcom-ipc/**"
+reason = "research crate whose wire layouts and protocol model follow GPL-2.0 Linux sources; held back from the public snapshot pending owner licensing review (F23-LIC-1); not used by any public build"
+
+# Agent scratch files should never be tracked. Presence at the commit is fatal.
+[[forbidden]]
+pattern = ".claude/"
+reason = "agent scratch directory"
+
+[[forbidden]]
+pattern = ".orca/"
+reason = "agent scratch directory"
+
+[[forbidden]]
+pattern = "AGENTS.md"
+reason = "agent instructions, not part of the public tree"
+
+[[forbidden]]
+pattern = "CLAUDE.md"
+reason = "agent instructions, not part of the public tree"
+
+[[forbidden]]
+pattern = "*.local.*"
+reason = "machine-local override"
+
+# Signing material, keystores and local SDK configuration.
+[[forbidden]]
+pattern = "keystore.properties"
+reason = "signing configuration"
+
+[[forbidden]]
+pattern = "*.jks"
+reason = "Java keystore"
+
+[[forbidden]]
+pattern = "*.keystore"
+reason = "keystore"
+
+[[forbidden]]
+pattern = "*.p12"
+reason = "PKCS#12 signing material"
+
+[[forbidden]]
+pattern = "local.properties"
+reason = "machine-local SDK path configuration"
+
+# Environment files.
+[[forbidden]]
+pattern = ".env"
+reason = "environment file with credentials or local settings"
+
+[[forbidden]]
+pattern = ".env.*"
+reason = "environment file with credentials or local settings"
+
+# Key material.
+[[forbidden]]
+pattern = "*.pem"
+reason = "key or certificate material"
+
+[[forbidden]]
+pattern = "*.key"
+reason = "key material"
+
+[[forbidden]]
+pattern = "*.ppk"
+reason = "PuTTY private key"
+
+[[forbidden]]
+pattern = "id_rsa*"
+reason = "SSH private key"
+
+[[forbidden]]
+pattern = "id_dsa*"
+reason = "SSH private key"
+
+[[forbidden]]
+pattern = "id_ecdsa*"
+reason = "SSH private key"
+
+[[forbidden]]
+pattern = "id_ed25519*"
+reason = "SSH private key"

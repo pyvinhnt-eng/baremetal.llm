@@ -1,0 +1,38 @@
+BMLLM: image base=0x40080000 end=0x44d586e0 boot_el=1
+BMLLM: hw dtb=0x48000000 size=1048576
+BMLLM: hw memory[0] base=0x40000000 size=0x80000000
+BMLLM: hw cpus=4 0x0 0x1 0x2 0x3 psci=Hvc enable_method=true
+BMLLM: hw gicv3 dist=0x8000000+0x10000 redist=0x80a0000+0xf60000
+BMLLM: hw timer intid=27 freq=62500000Hz
+BMLLM: hw uart pl011 base=0x9000000 size=0x1000
+BMLLM: hw stdout-path=/pl011@9000000
+BMLLM: hw serial0=/pl011@9000000
+BMLLM: hw fw_cfg base=0x9020000 size=0x18
+BMLLM: hw bootargs=bmllm.mode=infer bmllm.prompt=fox
+BMLLM: hw framebuffer none
+BMLLM: hw cpu_features neon=true fp16=true dotprod=true i8mm=false sve=false
+BMLLM: hw id_aa64pfr0=0x1100000011110012 id_aa64isar0=0x0000100010211120 id_aa64isar1=0x0000000000100001
+BMLLM: heap free=0x7b227920 total=0x7b227920 blocks=3
+BMLLM: smp online=4/4
+BMLLM: bmllm_main device=qemu-virt env=qemu-virt cpus=4 clock_freq=62500000Hz
+BMLLM: bootargs: bmllm.mode=infer bmllm.prompt=fox (+0 other)
+BMLLM: mode=infer prompt="The quick brown fox jumps over the lazy dog." tokens=64 label="Emulated (QEMU TCG) — not a hardware measurement"
+BMLLM: PROMPT_TOKENS 504,2365,6354,16438,27003,690,260,23790,2767,30
+BMLLM: TEXT 
+
+The quick brown fox jumps over the lazy dog.
+
+The quick brown fox jumps over the lazy dog.
+
+The quick brown fox jumps over the lazy dog.
+
+The quick brown fox jumps over the lazy dog.
+
+The quick brown fox jumps over the lazy dog.
+
+The quick
+BMLLM: TOKENS 198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365
+BMLLM: MODEL name=embedded-model.gguf weights=75785472 kv_cache=23592960 scratch=770048 peak_alloc=31862417 live_alloc=31862417 workers=4 backend=aarch64-neon-dotprod-fp16
+BMLLM: TIMINGS label="Emulated (QEMU TCG) — not a hardware measurement" prefill_tok_s=31.67 decode_tok_s=19.00 ttft_ms=316.132 prefill_ns=315760000 decode_ns=3315640048 decode_steps=63 generated=64 tokens=64
+BMLLM: TIMING_NOTE Emulated (QEMU TCG) — not a hardware measurement
+BMLLM: INFER PASS

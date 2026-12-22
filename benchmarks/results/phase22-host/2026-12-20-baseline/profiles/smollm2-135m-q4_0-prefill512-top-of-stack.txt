@@ -1,0 +1,22 @@
+Sort by top of stack, same collapsed (when >= 5):
+        backend_aarch64::neon::matmul_q4_0_sdot::h9a414a9797e3b28a  (in bmllm)        5459
+        std::sys::backtrace::__rust_begin_short_backtrace::hf5dff716bfb884bb  (in bmllm)        3762
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::attention_head::hc66953d23161d08a  (in bmllm)        3555
+        backend_aarch64::neon::softmax::hd244496dcde2d1cd  (in bmllm)        382
+        inference_core::matmul_pooled::_$u7b$$u7b$closure$u7d$$u7d$::hf1d236b1dc1a37b6  (in bmllm)        301
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::matvec::h9c07e4fc8b450101  (in bmllm)        241
+        inference_core::matmul_pooled::h54c984c6978eb870  (in bmllm)        216
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::silu_mul::he5d78eb9777f6a95  (in bmllm)        154
+        mach_absolute_time  (in libsystem_kernel.dylib)        153
+        _$LT$platform_hosted..ThreadPool$u20$as$u20$platform_api..WorkerPool$GT$::run::h830edf578e78a864  (in bmllm)        133
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::rmsnorm::h5996ba0bf3c6d448  (in bmllm)        51
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::quantize_row_q8_0::h24001a55ed24f489  (in bmllm)        48
+        inference_core::attention_pooled::_$u7b$$u7b$closure$u7d$$u7d$::h392bdfcee07b578c  (in bmllm)        31
+        compute::WeightMatrix::row::h99c994306bf41ea3  (in bmllm)        26
+        inference_core::attention_forward::haf7d7fb1f700c0c9  (in bmllm)        26
+        inference_core::math::sin_cos_f32::he587bfb65e23357d  (in bmllm)        19
+        _$LT$inference_core..LlamaLayerExecutor$u20$as$u20$exec_graph..exec..NodeExecutor$GT$::execute::h13f60a3d0f8126fd  (in bmllm)        15
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::axpy::h883878e68bc65c08  (in bmllm)        11
+        _platform_memmove  (in libsystem_platform.dylib)        6
+        inference_core::store_kv_rows::h71c870c43b9532ea  (in bmllm)        6
+

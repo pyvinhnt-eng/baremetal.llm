@@ -1,0 +1,920 @@
+//! Engine v2 contract tests over a tiny synthetic model: persistent
+//! conversation, bounded steps, cancel/reset and transactional reconfigure.
+
+use backend_aarch64::Aarch64;
+use backend_scalar::Scalar;
+use compute::Backend;
+use core::cell::Cell;
+use inference_core::chat::{self, ChatTemplate};
+use inference_core::{Model, SamplerConfig, Session, SessionOptions};
+use model_format::{Gguf, Limits};
+use platform_api::{Clock, CpuFeatures, InlinePool, WorkerPool};
+use tokenizer::Tokenizer;
+use tui::engine::{
+    CancelOutcome, CoreEngine, Engine, EngineStep, ReconfigError, ReconfigOutcome,
+    PREFILL_CHUNK_TOKENS,
+};
+
+// ------------------------------------------------------------- synthetic model
+
+fn push_str(out: &mut Vec<u8>, s: &str) {
+    out.extend_from_slice(&(s.len() as u64).to_le_bytes());
+    out.extend_from_slice(s.as_bytes());
+}
+fn kv_header(out: &mut Vec<u8>, key: &str, ty: u32) {
+    push_str(out, key);
+    out.extend_from_slice(&ty.to_le_bytes());
+}
+fn kv_str(out: &mut Vec<u8>, key: &str, val: &str) {
+    kv_header(out, key, 8);
+    push_str(out, val);
+}
+fn kv_u32(out: &mut Vec<u8>, key: &str, val: u32) {
+    kv_header(out, key, 4);
+    out.extend_from_slice(&val.to_le_bytes());
+}
+fn kv_f32(out: &mut Vec<u8>, key: &str, val: f32) {
+    kv_header(out, key, 6);
+    out.extend_from_slice(&val.to_le_bytes());
+}
+fn kv_bool(out: &mut Vec<u8>, key: &str, val: bool) {
+    kv_header(out, key, 7);
+    out.push(val as u8);
+}
+fn kv_str_array(out: &mut Vec<u8>, key: &str, vals: &[String]) {
+    kv_header(out, key, 9);
+    out.extend_from_slice(&8u32.to_le_bytes());
+    out.extend_from_slice(&(vals.len() as u64).to_le_bytes());
+    for v in vals {
+        push_str(out, v);
+    }
+}
+fn kv_f32_array(out: &mut Vec<u8>, key: &str, vals: &[f32]) {
+    kv_header(out, key, 9);
+    out.extend_from_slice(&6u32.to_le_bytes());
+    out.extend_from_slice(&(vals.len() as u64).to_le_bytes());
+    for v in vals {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+}
+fn kv_i32_array(out: &mut Vec<u8>, key: &str, vals: &[i32]) {
+    kv_header(out, key, 9);
+    out.extend_from_slice(&5u32.to_le_bytes());
+    out.extend_from_slice(&(vals.len() as u64).to_le_bytes());
+    for v in vals {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+}
+
+fn tiny_gguf() -> Vec<u8> {
+    let mut toks: Vec<String> = [
+        "a",
+        "<s>",
+        "</s>",
+        "\u{2581}",
+        "\u{2581}h",
+        "\u{2581}he",
+        "\u{2581}hel",
+        "\u{2581}hell",
+        "\u{2581}hello",
+    ]
+    .iter()
+    .map(|s| String::from(*s))
+    .collect();
+    let mut kinds = vec![1i32, 3, 3, 1, 1, 1, 1, 1, 1];
+    let mut scores = vec![0.0f32, 0.0, 0.0, -1.0, -2.0, -2.0, -2.0, -2.0, -1.5];
+    for b in 0..=255u16 {
+        toks.push(format!("<0x{:02X}>", b));
+        kinds.push(6);
+        scores.push(0.0);
+    }
+    let vocab = toks.len();
+
+    let mut kv = Vec::new();
+    kv_str(&mut kv, "general.architecture", "llama");
+    kv_str(&mut kv, "tokenizer.ggml.model", "llama");
+    kv_str_array(&mut kv, "tokenizer.ggml.tokens", &toks);
+    kv_f32_array(&mut kv, "tokenizer.ggml.scores", &scores);
+    kv_i32_array(&mut kv, "tokenizer.ggml.token_type", &kinds);
+    kv_u32(&mut kv, "tokenizer.ggml.bos_token_id", 1);
+    kv_u32(&mut kv, "tokenizer.ggml.eos_token_id", 2);
+    kv_u32(&mut kv, "tokenizer.ggml.unknown_token_id", 0);
+    kv_bool(&mut kv, "tokenizer.ggml.add_bos_token", false);
+    kv_u32(&mut kv, "llama.embedding_length", 2);
+    kv_u32(&mut kv, "llama.feed_forward_length", 4);
+    kv_u32(&mut kv, "llama.block_count", 1);
+    kv_u32(&mut kv, "llama.attention.head_count", 1);
+    kv_u32(&mut kv, "llama.attention.head_count_kv", 1);
+    kv_u32(&mut kv, "llama.context_length", 128);
+    kv_f32(&mut kv, "llama.attention.layer_norm_rms_epsilon", 1e-5);
+    kv_u32(&mut kv, "llama.rope.dimension_count", 2);
+
+    struct T {
+        name: &'static str,
+        dims: [u64; 2],
+        n_dims: u32,
+        fill: f32,
+    }
+    let tensors = [
+        T {
+            name: "token_embd.weight",
+            dims: [2, vocab as u64],
+            n_dims: 2,
+            fill: 0.02,
+        },
+        T {
+            name: "output_norm.weight",
+            dims: [2, 0],
+            n_dims: 1,
+            fill: 1.0,
+        },
+        T {
+            name: "blk.0.attn_norm.weight",
+            dims: [2, 0],
+            n_dims: 1,
+            fill: 1.0,
+        },
+        T {
+            name: "blk.0.attn_q.weight",
+            dims: [2, 2],
+            n_dims: 2,
+            fill: 0.03,
+        },
+        T {
+            name: "blk.0.attn_k.weight",
+            dims: [2, 2],
+            n_dims: 2,
+            fill: 0.03,
+        },
+        T {
+            name: "blk.0.attn_v.weight",
+            dims: [2, 2],
+            n_dims: 2,
+            fill: 0.03,
+        },
+        T {
+            name: "blk.0.attn_output.weight",
+            dims: [2, 2],
+            n_dims: 2,
+            fill: 0.03,
+        },
+        T {
+            name: "blk.0.ffn_norm.weight",
+            dims: [2, 0],
+            n_dims: 1,
+            fill: 1.0,
+        },
+        T {
+            name: "blk.0.ffn_gate.weight",
+            dims: [2, 4],
+            n_dims: 2,
+            fill: 0.03,
+        },
+        T {
+            name: "blk.0.ffn_up.weight",
+            dims: [2, 4],
+            n_dims: 2,
+            fill: 0.03,
+        },
+        T {
+            name: "blk.0.ffn_down.weight",
+            dims: [4, 2],
+            n_dims: 2,
+            fill: 0.03,
+        },
+    ];
+
+    let mut out = Vec::new();
+    out.extend_from_slice(b"GGUF");
+    out.extend_from_slice(&3u32.to_le_bytes());
+    out.extend_from_slice(&(tensors.len() as u64).to_le_bytes());
+    out.extend_from_slice(&17u64.to_le_bytes());
+    out.extend_from_slice(&kv);
+
+    let mut offset = 0u64;
+    let mut sizes = Vec::new();
+    for t in &tensors {
+        push_str(&mut out, t.name);
+        out.extend_from_slice(&t.n_dims.to_le_bytes());
+        for d in t.dims.iter().take(t.n_dims as usize) {
+            out.extend_from_slice(&d.to_le_bytes());
+        }
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(&offset.to_le_bytes());
+        let elems: u64 = t.dims.iter().take(t.n_dims as usize).product();
+        let bytes = elems * 4;
+        sizes.push((elems, bytes, t.fill));
+        offset = (offset + bytes).next_multiple_of(32);
+    }
+    while out.len() % 32 != 0 {
+        out.push(0);
+    }
+    for (elems, bytes, fill) in sizes {
+        for _ in 0..elems {
+            out.extend_from_slice(&fill.to_le_bytes());
+        }
+        let pad = (bytes as usize).next_multiple_of(32) - bytes as usize;
+        out.extend(std::iter::repeat_n(0u8, pad));
+    }
+    out
+}
+
+struct Fixture {
+    model: &'static Model<'static>,
+}
+
+fn new_tokenizer() -> Tokenizer {
+    let bytes: &'static [u8] = Box::leak(tiny_gguf().into_boxed_slice());
+    let gguf = Gguf::parse(bytes, &Limits::default()).unwrap();
+    Tokenizer::from_gguf(&gguf).unwrap()
+}
+
+fn fixture() -> Fixture {
+    let bytes: &'static [u8] = Box::leak(tiny_gguf().into_boxed_slice());
+    let gguf = Gguf::parse(bytes, &Limits::default()).unwrap();
+    let model = Model::load(&gguf).unwrap();
+    drop(gguf);
+    let model: &'static Model<'static> = Box::leak(Box::new(model));
+    Fixture { model }
+}
+
+struct TestClock(Cell<u64>);
+impl TestClock {
+    fn new() -> Self {
+        Self(Cell::new(1_000_000))
+    }
+}
+impl Clock for TestClock {
+    fn now_ns(&self) -> u64 {
+        let v = self.0.get();
+        self.0.set(v + 25_000);
+        v
+    }
+}
+
+struct TestPool {
+    workers: usize,
+}
+impl WorkerPool for TestPool {
+    fn workers(&self) -> usize {
+        self.workers
+    }
+    fn run(&self, n_tasks: usize, f: &(dyn Fn(usize) + Sync)) {
+        for i in 0..n_tasks {
+            f(i);
+        }
+    }
+}
+
+static SCALAR: Scalar = Scalar;
+static AARCH64: Aarch64 = Aarch64::new(CpuFeatures {
+    neon: false,
+    fp16: false,
+    dotprod: false,
+    i8mm: false,
+    sve: false,
+});
+static INLINE: InlinePool = InlinePool;
+static POOL4: TestPool = TestPool { workers: 4 };
+
+fn backends() -> [&'static dyn Backend; 2] {
+    [&SCALAR, &AARCH64]
+}
+
+fn engine_with(
+    fx: &Fixture,
+    pool: &'static dyn WorkerPool,
+    context_len: usize,
+    max_new_tokens: usize,
+    max_bytes: u64,
+) -> CoreEngine<TestClock> {
+    let backends = backends();
+    CoreEngine::new(
+        fx.model,
+        new_tokenizer(),
+        &backends,
+        0,
+        pool,
+        SessionOptions {
+            kv_type: inference_core::KvType::F32,
+            context_len,
+            max_bytes,
+        },
+        SamplerConfig::GREEDY,
+        None,
+        max_new_tokens,
+        TestClock::new(),
+    )
+    .unwrap()
+}
+
+fn drive_to_done<C: Clock>(engine: &mut CoreEngine<C>) -> usize {
+    let mut steps = 0usize;
+    loop {
+        steps += 1;
+        assert!(steps < 10_000, "generation did not finish");
+        match engine.step(steps as u64 * 1_000_000) {
+            EngineStep::Done | EngineStep::Idle => return steps,
+            EngineStep::Error(e) => panic!("unexpected engine error: {e:?}"),
+            EngineStep::Progress | EngineStep::Token(_) => {}
+        }
+    }
+}
+
+#[test]
+fn reconfigure_validation_rejects_bad_values_without_changes() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &POOL4, 32, 8, u64::MAX);
+    let base = engine.config().unwrap();
+    assert_eq!(engine.backends(), &["scalar", "aarch64-scalar"]);
+    assert_eq!(base.workers, 4);
+    assert_eq!(base.backend, 0);
+    assert_eq!(base.context_len, 32);
+    assert_eq!(base.max_new_tokens, 8);
+    assert_eq!(engine.chat_template(), "raw");
+
+    let cases: [(EngineConfigBuilder, ReconfigError); 9] = [
+        (
+            |c| c.backend = 2,
+            ReconfigError::Invalid("unknown backend index"),
+        ),
+        (
+            |c| c.context_len = 0,
+            ReconfigError::Invalid("context_len must be > 0"),
+        ),
+        (
+            |c| c.context_len = 129,
+            ReconfigError::ExceedsModelLimit("context_len"),
+        ),
+        (
+            |c| c.workers = 0,
+            ReconfigError::Invalid("workers must be in 1..=pool workers"),
+        ),
+        (
+            |c| c.workers = 5,
+            ReconfigError::Invalid("workers must be in 1..=pool workers"),
+        ),
+        (
+            |c| c.max_new_tokens = 0,
+            ReconfigError::Invalid("max_new_tokens must be in 1..=context_len"),
+        ),
+        (
+            |c| c.max_new_tokens = 33,
+            ReconfigError::Invalid("max_new_tokens must be in 1..=context_len"),
+        ),
+        (
+            |c| c.sampler.temperature = -1.0,
+            ReconfigError::Invalid("temperature must be finite and >= 0"),
+        ),
+        (
+            |c| c.sampler.top_p = 1.5,
+            ReconfigError::Invalid("top_p must be in (0, 1]"),
+        ),
+    ];
+    for (edit, want) in cases {
+        let mut next = base;
+        edit(&mut next);
+        assert_eq!(engine.reconfigure(&next), Err(want));
+        assert_eq!(engine.config(), Some(base));
+    }
+    // NaN / zero top_p / infinity sampler values are rejected too.
+    for bad in [
+        SamplerConfig {
+            temperature: f32::NAN,
+            top_k: 0,
+            top_p: 1.0,
+            seed: 0,
+        },
+        SamplerConfig {
+            temperature: f32::INFINITY,
+            top_k: 0,
+            top_p: 1.0,
+            seed: 0,
+        },
+        SamplerConfig {
+            temperature: 0.0,
+            top_k: 0,
+            top_p: 0.0,
+            seed: 0,
+        },
+        SamplerConfig {
+            temperature: 0.0,
+            top_k: 0,
+            top_p: f32::NAN,
+            seed: 0,
+        },
+    ] {
+        let mut next = base;
+        next.sampler = bad;
+        assert!(matches!(
+            engine.reconfigure(&next),
+            Err(ReconfigError::Invalid(_))
+        ));
+        assert_eq!(engine.config(), Some(base));
+    }
+}
+
+type EngineConfigBuilder = fn(&mut tui::engine::EngineConfig);
+
+#[test]
+fn sampler_and_limit_only_changes_are_applied_without_rebuild() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &POOL4, 32, 8, u64::MAX);
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    let boundary = engine.stats().context_used;
+    assert!(boundary > 0);
+
+    let mut next = engine.config().unwrap();
+    next.max_new_tokens = 16;
+    next.sampler = SamplerConfig {
+        temperature: 0.7,
+        top_k: 5,
+        top_p: 0.9,
+        seed: 42,
+    };
+    assert_eq!(engine.reconfigure(&next), Ok(ReconfigOutcome::Applied));
+    assert_eq!(engine.config(), Some(next));
+    assert_eq!(engine.stats().context_used, boundary);
+    // Next turn still works with persistent context.
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    assert!(engine.stats().context_used > boundary);
+}
+
+#[test]
+fn reconfigure_rebuilds_session_restores_history_and_switches_backend() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &POOL4, 32, 8, u64::MAX);
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    let boundary = engine.stats().context_used;
+    assert!(boundary > 0);
+    let baseline = engine.stats();
+
+    // Workers limit change rebuilds the session and replays history.
+    let mut next = engine.config().unwrap();
+    next.workers = 2;
+    assert_eq!(
+        engine.reconfigure(&next),
+        Ok(ReconfigOutcome::SessionRebuilt {
+            history_restored: true
+        })
+    );
+    assert_eq!(engine.config().unwrap().workers, 2);
+    assert_eq!(engine.stats().context_used, boundary);
+    assert_eq!(engine.stats().kv_cache_bytes, baseline.kv_cache_bytes);
+    let mut m = telemetry::InferenceMetrics::default();
+    engine.metrics(&mut m);
+    assert_eq!(m.active_workers, 2);
+
+    // Backend switch rebuilds with the other backend.
+    let mut next = engine.config().unwrap();
+    next.backend = 1;
+    assert_eq!(
+        engine.reconfigure(&next),
+        Ok(ReconfigOutcome::SessionRebuilt {
+            history_restored: true
+        })
+    );
+    assert_eq!(engine.config().unwrap().backend, 1);
+    assert_eq!(engine.stats().context_used, boundary);
+
+    // Context growth rebuilds with larger KV and keeps history.
+    let old_kv = engine.stats().kv_cache_bytes;
+    let mut next = engine.config().unwrap();
+    next.context_len = 64;
+    next.max_new_tokens = 12;
+    assert_eq!(
+        engine.reconfigure(&next),
+        Ok(ReconfigOutcome::SessionRebuilt {
+            history_restored: true
+        })
+    );
+    assert_eq!(engine.config().unwrap().context_len, 64);
+    assert_eq!(engine.stats().context_used, boundary);
+    assert!(engine.stats().kv_cache_bytes.unwrap() > old_kv.unwrap());
+
+    // Shrinking to a context that still holds the history works.
+    let mut next = engine.config().unwrap();
+    next.context_len = (boundary + 8).min(128);
+    next.max_new_tokens = 4;
+    assert_eq!(
+        engine.reconfigure(&next),
+        Ok(ReconfigOutcome::SessionRebuilt {
+            history_restored: true
+        })
+    );
+    assert_eq!(engine.stats().context_used, boundary);
+
+    // Continued turn after rebuild works from restored history.
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    assert!(engine.stats().context_used > boundary);
+}
+
+#[test]
+fn reconfigure_rejects_would_discard_history_and_keeps_old_state() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &POOL4, 32, 8, u64::MAX);
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    let boundary = engine.stats().context_used;
+    let old_cfg = engine.config().unwrap();
+    assert!(boundary > 1);
+
+    let mut next = old_cfg;
+    next.context_len = boundary - 1;
+    next.max_new_tokens = 1;
+    assert_eq!(
+        engine.reconfigure(&next),
+        Err(ReconfigError::WouldDiscardHistory)
+    );
+    assert_eq!(engine.config(), Some(old_cfg));
+    assert_eq!(engine.stats().context_used, boundary);
+}
+
+#[test]
+fn reconfigure_out_of_memory_keeps_old_session() {
+    let fx = fixture();
+    let probe = Session::new(
+        fx.model,
+        SessionOptions {
+            kv_type: inference_core::KvType::F32,
+            context_len: 4,
+            max_bytes: u64::MAX,
+        },
+    )
+    .unwrap();
+    let mem = probe.memory();
+    let budget = mem.kv_cache_bytes + mem.scratch_bytes;
+    drop(probe);
+    let mut engine = engine_with(&fx, &POOL4, 4, 2, budget);
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    let boundary = engine.stats().context_used;
+    let old_cfg = engine.config().unwrap();
+
+    let mut next = old_cfg;
+    next.context_len = 16;
+    next.max_new_tokens = 4;
+    // Growing the KV cache past the fixed memory budget must fail cleanly.
+    assert_eq!(engine.reconfigure(&next), Err(ReconfigError::OutOfMemory));
+    assert_eq!(engine.config(), Some(old_cfg));
+    assert_eq!(engine.stats().context_used, boundary);
+    assert_eq!(engine.stats().context_limit, 4);
+}
+
+#[test]
+fn reconfigure_is_busy_during_prefill_and_decode() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &INLINE, 128, 4, u64::MAX);
+    // Long prompt crosses the prefill chunk boundary.
+    let long = "hello ".repeat(PREFILL_CHUNK_TOKENS + 4);
+    engine.start(&long, 0).unwrap();
+    let mut next = engine.config().unwrap();
+    next.context_len = 96;
+    assert_eq!(engine.reconfigure(&next), Err(ReconfigError::Busy));
+    // One bounded prefill step still leaves it busy.
+    assert_eq!(engine.step(1_000_000), EngineStep::Progress);
+    assert_eq!(engine.reconfigure(&next), Err(ReconfigError::Busy));
+    // Finish prefill and reach decode; still busy.
+    let mut guard = 0usize;
+    while engine.stats().generated_tokens == 0 {
+        guard += 1;
+        assert!(guard < 10_000);
+        let _ = engine.step((guard + 2) as u64 * 1_000_000);
+    }
+    assert_eq!(engine.reconfigure(&next), Err(ReconfigError::Busy));
+    engine.cancel();
+    assert!(matches!(
+        engine.reconfigure(&next),
+        Ok(ReconfigOutcome::SessionRebuilt { .. })
+    ));
+}
+
+#[test]
+fn consecutive_turns_preserve_kv_and_report_measured_metrics() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &POOL4, 64, 4, u64::MAX);
+    let mut m = telemetry::InferenceMetrics::default();
+    engine.metrics(&mut m);
+    assert_eq!(m.prefill_tok_s, None);
+    assert_eq!(m.decode_tok_s, None);
+    assert_eq!(m.ttft_ms, None);
+    assert_eq!(m.itl_p50_ms, None);
+    assert_eq!(m.itl_p95_ms, None);
+    assert_eq!(m.generated_tokens, 0);
+    assert_eq!(m.active_workers, 4);
+
+    engine.start("hello", 0).unwrap();
+    let mut first_text = String::new();
+    let mut tokens = 0usize;
+    let mut steps = 0usize;
+    loop {
+        steps += 1;
+        assert!(steps < 1000);
+        match engine.step(0) {
+            EngineStep::Token(t) => {
+                first_text.push_str(&t);
+                tokens += 1;
+            }
+            EngineStep::Progress => {}
+            EngineStep::Done => break,
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    assert_eq!(tokens, 4);
+    assert_eq!(first_text, "aaaa");
+    let first_history = engine.history_tokens().to_vec();
+    assert_eq!(first_history.len(), 5); // 1 user token + 4 generated
+    let first_used = engine.stats().context_used;
+    assert_eq!(first_used, first_history.len());
+    assert_eq!(engine.stats().generated_tokens, 4);
+
+    engine.metrics(&mut m);
+    assert!(m.prefill_tok_s.unwrap() > 0.0);
+    assert!(m.decode_tok_s.unwrap() > 0.0);
+    assert!(m.ttft_ms.unwrap() > 0.0);
+    assert!(m.itl_p50_ms.unwrap() > 0.0);
+    assert!(m.itl_p95_ms.unwrap() >= m.itl_p50_ms.unwrap());
+    assert_eq!(m.generated_tokens, 4);
+    assert_eq!(m.context_used as usize, first_used);
+    assert_eq!(m.context_limit, 64);
+    assert_eq!(m.active_workers, 4);
+
+    // Second turn appends to the same conversation; no per-prompt reset.
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    let second_history = engine.history_tokens().to_vec();
+    assert!(second_history.starts_with(&first_history));
+    assert!(second_history.len() > first_history.len());
+    assert!(engine.stats().context_used > first_used);
+    assert_eq!(engine.history_tokens(), second_history.as_slice());
+}
+
+#[test]
+fn cancel_mid_prefill_rolls_back_and_mid_decode_commits_partial() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &INLINE, 128, 4, u64::MAX);
+    let long = "hello ".repeat(PREFILL_CHUNK_TOKENS + 4);
+    engine.start(&long, 0).unwrap();
+    assert_eq!(engine.step(1), EngineStep::Progress);
+    assert_eq!(engine.stats().context_used, PREFILL_CHUNK_TOKENS);
+    engine.cancel();
+    assert_eq!(
+        engine.last_cancel_outcome(),
+        Some(CancelOutcome::RolledBack)
+    );
+    assert_eq!(engine.stats().context_used, 0);
+    assert!(engine.history_tokens().is_empty());
+    // Engine is idle again and usable.
+    assert_eq!(engine.step(2), EngineStep::Idle);
+
+    // Complete a first turn to obtain a committed boundary.
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    let boundary = engine.stats().context_used;
+    assert!(boundary > 0);
+    let committed = engine.history_tokens().to_vec();
+
+    // Cancel during decode keeps the partial assistant turn the user sees.
+    engine.start("hello", 0).unwrap();
+    let mut guard = 0;
+    loop {
+        guard += 1;
+        assert!(guard < 100);
+        match engine.step(0) {
+            EngineStep::Token(_) => break,
+            EngineStep::Progress => {}
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    assert_eq!(engine.stats().generated_tokens, 1);
+    engine.cancel();
+    assert_eq!(
+        engine.last_cancel_outcome(),
+        Some(CancelOutcome::CommittedPartial {
+            assistant_tokens: 1
+        })
+    );
+    let partial = engine.history_tokens().to_vec();
+    // Raw template has no EOT: user token (8) + one generated token (0).
+    assert_eq!(partial.len(), boundary + 2);
+    assert!(partial.starts_with(&committed));
+    assert_eq!(&partial[boundary..], &[8, 0]);
+    assert_eq!(engine.stats().context_used, partial.len());
+
+    // Cancelling when idle is a no-op and keeps the partial turn committed.
+    engine.cancel();
+    assert_eq!(engine.stats().context_used, partial.len());
+    assert!(matches!(
+        engine.last_cancel_outcome(),
+        Some(CancelOutcome::CommittedPartial { .. })
+    ));
+    // A new turn continues from the committed partial history.
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    assert!(engine.stats().context_used > partial.len());
+    assert!(engine.history_tokens().starts_with(&partial));
+}
+
+#[test]
+fn cancel_mid_decode_rolls_back_when_end_token_does_not_fit() {
+    let fx = fixture();
+    let zephyr = "{{ '<|user|>\n' + c + eos }} {{ '<|assistant|>' }}";
+    let probe = new_tokenizer();
+    let user_len =
+        chat::user_turn_tokens(ChatTemplate::detect(Some(zephyr)), &probe, "hello", true).len();
+    let backends = backends();
+    // Exactly the user turn plus one assistant slot: the partial assistant
+    // token fits but the end-of-turn token cannot.
+    let mut engine = CoreEngine::new(
+        fx.model,
+        new_tokenizer(),
+        &backends,
+        0,
+        &INLINE,
+        SessionOptions {
+            kv_type: inference_core::KvType::F32,
+            context_len: user_len + 1,
+            max_bytes: u64::MAX,
+        },
+        SamplerConfig::GREEDY,
+        Some(zephyr),
+        1,
+        TestClock::new(),
+    )
+    .unwrap();
+    engine.start("hello", 0).unwrap();
+    assert!(matches!(engine.step(1), EngineStep::Token(_)));
+    assert_eq!(engine.stats().context_used, user_len);
+    engine.cancel();
+    assert_eq!(
+        engine.last_cancel_outcome(),
+        Some(CancelOutcome::RolledBack)
+    );
+    assert_eq!(engine.stats().context_used, 0);
+    assert!(engine.history_tokens().is_empty());
+}
+
+#[test]
+fn context_exhaustion_rolls_back_and_reports_error_then_reset_works() {
+    let fx = fixture();
+    // Exactly one token of context: prefill succeeds, finishing the turn
+    // cannot append the last sampled token and must roll back cleanly.
+    let mut engine = engine_with(&fx, &INLINE, 1, 1, u64::MAX);
+    engine.start("hello", 0).unwrap();
+    assert!(matches!(engine.step(1), EngineStep::Token(_)));
+    assert_eq!(engine.stats().context_used, 1);
+    assert_eq!(
+        engine.step(2),
+        EngineStep::Error(tui::engine::EngineError::ContextExhausted)
+    );
+    assert_eq!(engine.stats().context_used, 0);
+    assert!(engine.history_tokens().is_empty());
+    engine.reset();
+    assert_eq!(engine.stats().context_used, 0);
+    // Grow the context and continue normally.
+    let mut cfg = engine.config().unwrap();
+    cfg.context_len = 32;
+    cfg.max_new_tokens = 4;
+    let _ = engine.reconfigure(&cfg).unwrap();
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    assert!(engine.stats().context_used > 0);
+
+    // start() pre-check rejects a prompt that does not fit the remaining
+    // context without touching the conversation.
+    let mut tight = engine_with(&fx, &INLINE, 8, 4, u64::MAX);
+    tight.start("hello", 0).unwrap();
+    drive_to_done(&mut tight);
+    let boundary = tight.stats().context_used;
+    let history = tight.history_tokens().to_vec();
+    let err = tight.start("hello hello hello hello", 0).unwrap_err();
+    assert_eq!(err, tui::engine::EngineError::ContextExhausted);
+    assert_eq!(tight.stats().context_used, boundary);
+    assert_eq!(tight.history_tokens(), history.as_slice());
+    assert!(matches!(tight.step(0), EngineStep::Idle));
+}
+
+#[test]
+fn reset_clears_conversation_and_next_turn_matches_fresh_engine() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &INLINE, 64, 3, u64::MAX);
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    let turn1 = engine.history_tokens().to_vec();
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    assert!(engine.history_tokens().len() > turn1.len());
+    engine.reset();
+    assert_eq!(engine.stats().context_used, 0);
+    assert!(engine.history_tokens().is_empty());
+    assert_eq!(engine.stats().generated_tokens, 0);
+    assert_eq!(engine.config().unwrap().context_len, 64);
+
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    assert_eq!(engine.history_tokens(), turn1.as_slice());
+}
+
+#[test]
+fn sampling_change_between_turns_updates_config_and_applies() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &INLINE, 64, 4, u64::MAX);
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    let boundary = engine.stats().context_used;
+    let new_cfg = SamplerConfig {
+        temperature: 0.8,
+        top_k: 3,
+        top_p: 0.9,
+        seed: 7,
+    };
+    engine.set_sampler(&new_cfg);
+    assert_eq!(engine.config().unwrap().sampler, new_cfg);
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    assert!(engine.stats().context_used > boundary);
+    assert_eq!(engine.config().unwrap().sampler, new_cfg);
+    // A subsequent turn still works with the same sampler settings.
+    let boundary2 = engine.stats().context_used;
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    assert!(engine.stats().context_used > boundary2);
+}
+
+#[test]
+fn new_engine_over_replacement_model_starts_a_new_conversation() {
+    let fx1 = fixture();
+    let mut engine1 = engine_with(&fx1, &INLINE, 64, 2, u64::MAX);
+    engine1.start("hello", 0).unwrap();
+    drive_to_done(&mut engine1);
+    assert!(engine1.stats().context_used > 0);
+    assert!(!engine1.history_tokens().is_empty());
+
+    // Replacing the model means constructing a new engine (new conversation
+    // state); it must not inherit the old KV/history.
+    let fx2 = fixture();
+    let engine2 = engine_with(&fx2, &INLINE, 64, 2, u64::MAX);
+    assert_eq!(engine2.stats().context_used, 0);
+    assert!(engine2.history_tokens().is_empty());
+    assert_eq!(engine2.stats().generated_tokens, 0);
+    let mut engine2 = engine2;
+    engine2.start("hello", 0).unwrap();
+    drive_to_done(&mut engine2);
+    assert_eq!(engine2.history_tokens().len(), 3);
+}
+
+#[test]
+fn template_override_hook_replaces_metadata_default() {
+    let fx = fixture();
+    let backends = backends();
+    let engine = CoreEngine::new(
+        fx.model,
+        new_tokenizer(),
+        &backends,
+        0,
+        &INLINE,
+        SessionOptions {
+            kv_type: inference_core::KvType::F32,
+            context_len: 128,
+            max_bytes: u64::MAX,
+        },
+        SamplerConfig::GREEDY,
+        None,
+        2,
+        TestClock::new(),
+    )
+    .unwrap();
+    assert_eq!(engine.chat_template(), "raw");
+    let mut engine = engine.with_template_override(Some(
+        "{% for m in messages %}<|im_start|>{{ m.role }}\n{{ m.content }}<|im_end|>{% endfor %}",
+    ));
+    assert_eq!(engine.chat_template(), "chatml");
+    // The overridden template is actually used to format turns.
+    engine.start("hello", 0).unwrap();
+    drive_to_done(&mut engine);
+    assert!(engine.stats().generated_tokens == 2);
+    // Default metadata Zephyr detection (real TinyLlama shape) is unchanged.
+    let fx2 = fixture();
+    let zephyr = CoreEngine::new(
+        fx2.model,
+        new_tokenizer(),
+        &backends,
+        0,
+        &INLINE,
+        SessionOptions {
+            kv_type: inference_core::KvType::F32,
+            context_len: 128,
+            max_bytes: u64::MAX,
+        },
+        SamplerConfig::GREEDY,
+        Some("{{ '<|user|>\n' + c + eos }} {{ '<|assistant|>' }}"),
+        2,
+        TestClock::new(),
+    )
+    .unwrap();
+    assert_eq!(zephyr.chat_template(), "zephyr");
+}

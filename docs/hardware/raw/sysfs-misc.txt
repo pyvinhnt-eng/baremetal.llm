@@ -1,0 +1,23 @@
+=== meminfo (selected)
+MemTotal:        7777068 kB
+MemFree:           81932 kB
+MemAvailable:    3993748 kB
+=== block info
+sda model/rev/size: MT256GARAT4U31 MICRON 0102 495042560 sectors (512B)
+UDC: a600000.dwc3 state=configured function=g1 current_speed=high-speed
+=== typec port0
+===TYPEC
+port0
+port0-partner
+data_role=host [device]
+port_type=[dual] source sink
+power_operation_mode=usb_power_delivery
+power_role=source [sink]
+preferred_role=sink
+supported_accessory_modes=none
+uevent=DEVTYPE=typec_port
+TYPEC_PORT=port0
+usb_power_delivery_revision=3
+usb_typec_revision=1.3
+vconn_source=no
+===CPU_PART

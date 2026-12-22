@@ -1,0 +1,554 @@
+{
+  "schema": 1,
+  "files": {
+    "backends/aarch64/src/lib.rs": {
+      "counts": {
+        "unsafe_block": 36
+      },
+      "missing_safety": {}
+    },
+    "backends/aarch64/src/neon.rs": {
+      "counts": {
+        "asm": 15,
+        "unsafe_block": 251,
+        "unsafe_fn": 94
+      },
+      "missing_safety": {
+        "unsafe_block": 1,
+        "unsafe_fn": 16
+      }
+    },
+    "backends/aarch64/src/probe.rs": {
+      "counts": {
+        "asm": 7,
+        "raw_ptr": 1,
+        "unsafe_block": 8
+      },
+      "missing_safety": {}
+    },
+    "backends/aarch64/src/tests.rs": {
+      "counts": {
+        "unsafe_block": 4
+      },
+      "missing_safety": {}
+    },
+    "crates/benchmark/src/alloc_counter.rs": {
+      "counts": {
+        "unsafe_block": 4,
+        "unsafe_fn": 4,
+        "unsafe_impl": 1
+      },
+      "missing_safety": {
+        "unsafe_fn": 4
+      }
+    },
+    "crates/inference-core/src/lib.rs": {
+      "counts": {
+        "raw_ptr": 1,
+        "unsafe_block": 1
+      },
+      "missing_safety": {}
+    },
+    "crates/qcom-ipc/src/dma.rs": {
+      "counts": {
+        "raw_ptr": 3,
+        "unsafe_block": 3
+      },
+      "missing_safety": {
+        "unsafe_block": 2
+      }
+    },
+    "crates/tui/src/model_host.rs": {
+      "counts": {
+        "unsafe_fn": 1
+      },
+      "missing_safety": {}
+    },
+    "drivers/framebuffer/src/lib.rs": {
+      "counts": {
+        "raw_ptr": 1,
+        "unsafe_block": 10,
+        "unsafe_fn": 6,
+        "volatile": 4
+      },
+      "missing_safety": {}
+    },
+    "drivers/input/src/alioth.rs": {
+      "counts": {
+        "unsafe_block": 4,
+        "unsafe_fn": 1
+      },
+      "missing_safety": {}
+    },
+    "drivers/input/src/virtio_input.rs": {
+      "counts": {
+        "unsafe_block": 17,
+        "unsafe_fn": 4,
+        "volatile": 8
+      },
+      "missing_safety": {
+        "unsafe_block": 1,
+        "unsafe_fn": 3
+      }
+    },
+    "drivers/sm8250/src/epss.rs": {
+      "counts": {
+        "asm": 1,
+        "unsafe_block": 2,
+        "unsafe_fn": 1,
+        "volatile": 1
+      },
+      "missing_safety": {}
+    },
+    "drivers/sm8250/src/gcc.rs": {
+      "counts": {
+        "unsafe_block": 2,
+        "unsafe_fn": 2,
+        "volatile": 3
+      },
+      "missing_safety": {}
+    },
+    "drivers/sm8250/src/geni_spi.rs": {
+      "counts": {
+        "unsafe_block": 21,
+        "unsafe_fn": 4,
+        "volatile": 3
+      },
+      "missing_safety": {
+        "unsafe_block": 1,
+        "unsafe_fn": 2
+      }
+    },
+    "drivers/sm8250/src/tlmm.rs": {
+      "counts": {
+        "unsafe_block": 29,
+        "unsafe_fn": 22,
+        "volatile": 3
+      },
+      "missing_safety": {
+        "unsafe_fn": 2
+      }
+    },
+    "drivers/sm8250/src/tsens.rs": {
+      "counts": {
+        "unsafe_block": 5,
+        "unsafe_fn": 4,
+        "volatile": 2
+      },
+      "missing_safety": {}
+    },
+    "drivers/sm8250/src/ufs.rs": {
+      "counts": {
+        "raw_ptr": 4,
+        "unsafe_block": 4,
+        "unsafe_fn": 1
+      },
+      "missing_safety": {}
+    },
+    "drivers/sm8250/src/ufs_probe.rs": {
+      "counts": {
+        "unsafe_block": 1,
+        "unsafe_fn": 1,
+        "volatile": 1
+      },
+      "missing_safety": {}
+    },
+    "integrations/ounpu-android/jni/src/lib.rs": {
+      "counts": {
+        "ffi": 2
+      },
+      "missing_safety": {}
+    },
+    "integrations/ounpu-android/src/adapter.rs": {
+      "counts": {
+        "raw_ptr": 1,
+        "unsafe_block": 1
+      },
+      "missing_safety": {
+        "unsafe_block": 1
+      }
+    },
+    "integrations/ounpu-kernel/src/variant_bin.rs": {
+      "counts": {
+        "ffi": 1
+      },
+      "missing_safety": {}
+    },
+    "kernel/src/disk_mode.rs": {
+      "counts": {
+        "raw_ptr": 1,
+        "unsafe_block": 6
+      },
+      "missing_safety": {}
+    },
+    "kernel/src/exceptions.rs": {
+      "counts": {
+        "asm": 1,
+        "ffi": 4,
+        "unsafe_block": 2
+      },
+      "missing_safety": {}
+    },
+    "kernel/src/lib.rs": {
+      "counts": {
+        "asm": 3,
+        "ffi": 5,
+        "unsafe_block": 4,
+        "unsafe_impl": 1
+      },
+      "missing_safety": {
+        "asm": 1
+      }
+    },
+    "kernel/src/main.rs": {
+      "counts": {
+        "ffi": 1
+      },
+      "missing_safety": {}
+    },
+    "kernel/src/perf_probe.rs": {
+      "counts": {
+        "asm": 11,
+        "unsafe_block": 9,
+        "unsafe_fn": 2
+      },
+      "missing_safety": {
+        "unsafe_fn": 2
+      }
+    },
+    "kernel/src/selftests.rs": {
+      "counts": {
+        "asm": 1,
+        "ffi": 1,
+        "unsafe_block": 2
+      },
+      "missing_safety": {
+        "asm": 1
+      }
+    },
+    "kernel/src/stack_guard.rs": {
+      "counts": {
+        "ffi": 1,
+        "unsafe_block": 2,
+        "volatile": 2
+      },
+      "missing_safety": {}
+    },
+    "kernel/src/tui_mode.rs": {
+      "counts": {
+        "raw_ptr": 6,
+        "unsafe_block": 11
+      },
+      "missing_safety": {
+        "unsafe_block": 1
+      }
+    },
+    "platform/alioth/src/board.rs": {
+      "counts": {
+        "unsafe_block": 5,
+        "unsafe_fn": 1
+      },
+      "missing_safety": {}
+    },
+    "platform/alioth/src/boot.rs": {
+      "counts": {
+        "asm": 2,
+        "static_mut": 1,
+        "unsafe_block": 6
+      },
+      "missing_safety": {
+        "static_mut": 1
+      }
+    },
+    "platform/alioth/src/cpufreq.rs": {
+      "counts": {
+        "static_mut": 2,
+        "unsafe_block": 6,
+        "volatile": 2
+      },
+      "missing_safety": {
+        "static_mut": 2
+      }
+    },
+    "platform/alioth/src/facts.rs": {
+      "counts": {
+        "asm": 3,
+        "unsafe_block": 5,
+        "volatile": 1
+      },
+      "missing_safety": {}
+    },
+    "platform/alioth/src/failsafe.rs": {
+      "counts": {
+        "asm": 1,
+        "static_mut": 1,
+        "unsafe_block": 4,
+        "volatile": 1
+      },
+      "missing_safety": {
+        "static_mut": 1
+      }
+    },
+    "platform/alioth/src/memclk.rs": {
+      "counts": {
+        "unsafe_block": 4,
+        "volatile": 4
+      },
+      "missing_safety": {}
+    },
+    "platform/alioth/src/mmu.rs": {
+      "counts": {
+        "asm": 18,
+        "raw_ptr": 4,
+        "static_mut": 4,
+        "unsafe_block": 14
+      },
+      "missing_safety": {
+        "static_mut": 4
+      }
+    },
+    "platform/alioth/src/platform.rs": {
+      "counts": {
+        "asm": 3,
+        "raw_ptr": 1,
+        "unsafe_block": 5,
+        "volatile": 1
+      },
+      "missing_safety": {}
+    },
+    "platform/alioth/src/ramoops.rs": {
+      "counts": {
+        "asm": 3,
+        "unsafe_block": 3,
+        "unsafe_fn": 2,
+        "volatile": 2
+      },
+      "missing_safety": {}
+    },
+    "platform/alioth/src/screen.rs": {
+      "counts": {
+        "raw_ptr": 1,
+        "static_mut": 1,
+        "unsafe_block": 3,
+        "unsafe_fn": 1
+      },
+      "missing_safety": {
+        "static_mut": 1
+      }
+    },
+    "platform/alioth/src/stage1.rs": {
+      "counts": {
+        "asm": 3,
+        "raw_ptr": 2,
+        "unsafe_block": 5
+      },
+      "missing_safety": {}
+    },
+    "platform/alioth/src/touch.rs": {
+      "counts": {
+        "static_mut": 3,
+        "unsafe_block": 20,
+        "volatile": 4
+      },
+      "missing_safety": {
+        "static_mut": 3
+      }
+    },
+    "platform/alioth/src/uart.rs": {
+      "counts": {
+        "static_mut": 1,
+        "unsafe_block": 2
+      },
+      "missing_safety": {
+        "static_mut": 1
+      }
+    },
+    "platform/alioth/src/ufs_dsu.rs": {
+      "counts": {
+        "static_mut": 5,
+        "unsafe_block": 4
+      },
+      "missing_safety": {
+        "static_mut": 5
+      }
+    },
+    "platform/alioth/src/ufs_dump.rs": {
+      "counts": {
+        "static_mut": 2,
+        "unsafe_block": 1
+      },
+      "missing_safety": {
+        "static_mut": 2
+      }
+    },
+    "platform/alioth/src/ufs_gpt.rs": {
+      "counts": {
+        "asm": 3,
+        "static_mut": 2,
+        "unsafe_block": 7,
+        "volatile": 2
+      },
+      "missing_safety": {
+        "static_mut": 2
+      }
+    },
+    "platform/alioth/src/ufs_state.rs": {
+      "counts": {
+        "unsafe_block": 1,
+        "volatile": 1
+      },
+      "missing_safety": {}
+    },
+    "platform/alioth/src/usb/dwc3.rs": {
+      "counts": {
+        "unsafe_block": 6,
+        "volatile": 6
+      },
+      "missing_safety": {}
+    },
+    "platform/alioth/src/usb/mod.rs": {
+      "counts": {
+        "static_mut": 1,
+        "unsafe_block": 5,
+        "volatile": 2
+      },
+      "missing_safety": {
+        "static_mut": 1
+      }
+    },
+    "platform/alioth/src/watchdog.rs": {
+      "counts": {
+        "unsafe_block": 2,
+        "unsafe_fn": 3,
+        "volatile": 2
+      },
+      "missing_safety": {}
+    },
+    "platform/android/src/engine.rs": {
+      "counts": {
+        "raw_ptr": 1,
+        "unsafe_block": 4,
+        "unsafe_impl": 1
+      },
+      "missing_safety": {}
+    },
+    "platform/android/src/lib.rs": {
+      "counts": {
+        "ffi": 38
+      },
+      "missing_safety": {}
+    },
+    "platform/android/src/npu/ounpu_ffi.rs": {
+      "counts": {
+        "ffi": 25,
+        "raw_ptr": 3,
+        "unsafe_block": 20,
+        "unsafe_fn": 28
+      },
+      "missing_safety": {
+        "unsafe_fn": 28
+      }
+    },
+    "platform/hosted/src/lib.rs": {
+      "counts": {
+        "raw_ptr": 2,
+        "unsafe_block": 3,
+        "unsafe_impl": 4
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/cpu.rs": {
+      "counts": {
+        "asm": 6,
+        "unsafe_block": 6
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/fdt.rs": {
+      "counts": {
+        "raw_ptr": 1,
+        "unsafe_block": 2,
+        "unsafe_fn": 1
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/gic.rs": {
+      "counts": {
+        "asm": 14,
+        "unsafe_block": 12,
+        "volatile": 4
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/heap.rs": {
+      "counts": {
+        "raw_ptr": 2,
+        "unsafe_block": 6,
+        "unsafe_fn": 4,
+        "unsafe_impl": 2
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/lib.rs": {
+      "counts": {
+        "asm": 3,
+        "raw_ptr": 1,
+        "unsafe_block": 4
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/mmu.rs": {
+      "counts": {
+        "asm": 24,
+        "raw_ptr": 4,
+        "static_mut": 4,
+        "unsafe_block": 18
+      },
+      "missing_safety": {
+        "static_mut": 4
+      }
+    },
+    "platform/qemu-virt/src/psci.rs": {
+      "counts": {
+        "asm": 2,
+        "unsafe_block": 2
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/timer.rs": {
+      "counts": {
+        "asm": 5,
+        "unsafe_block": 5
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/uart.rs": {
+      "counts": {
+        "unsafe_block": 3,
+        "volatile": 5
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/virtio_blk.rs": {
+      "counts": {
+        "unsafe_block": 9,
+        "unsafe_fn": 2,
+        "volatile": 10
+      },
+      "missing_safety": {}
+    },
+    "platform/qemu-virt/src/worker.rs": {
+      "counts": {
+        "asm": 2,
+        "ffi": 3,
+        "raw_ptr": 1,
+        "static_mut": 1,
+        "unsafe_block": 5,
+        "unsafe_impl": 2
+      },
+      "missing_safety": {
+        "static_mut": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+== membench run 1
+membench read_1core_gb_s=21.62
+membench read_pool_gb_s=24.95
+membench latency_ns=144.60
+membench read_1core_gb_s=21.70
+thread 'main' (13511) panicked at /rustc/e408947bfd200af42db322daf0fadfe7e26d3bd1/library/std/src/io/stdio.rs:1165:9:
+failed printing to stdout: Broken pipe (os error 32)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+== membench run 2
+Aborted 
+membench read_1core_gb_s=21.65
+membench read_pool_gb_s=25.20
+membench latency_ns=144.60
+membench read_1core_gb_s=21.67
+thread 'main' (13536) panicked at /rustc/e408947bfd200af42db322daf0fadfe7e26d3bd1/library/std/src/io/stdio.rs:1165:9:
+failed printing to stdout: Broken pipe (os error 32)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+Aborted 
+== qwen run 1
+prefill: 83.50 tok/s (4 tokens in 47.906 ms)
+decode: 45.69 tok/s (63 tokens in 1378.793 ms)
+== qwen run 2
+prefill: 97.37 tok/s (4 tokens in 41.078 ms)
+decode: 45.83 tok/s (63 tokens in 1374.685 ms)
+== qwen run 3
+prefill: 87.56 tok/s (4 tokens in 45.683 ms)
+decode: 45.41 tok/s (63 tokens in 1387.310 ms)
+== samples: ddrbw ddrlat latfloor llccbw llcclat cpu7
+      9 6881 7980 3879 14236 15258 2745600
+      2 6881 7980 10437 14236 15258 2745600
+      1 6881 7980 3879 14236 2288 2745600
+      1 6881 7980 10437 14236 2288 2745600
+      1 6881 762 3879 14236 2288 2745600
+      1 6881 6881 3879 14236 14236 1190400
+      1 6881 10437 3879 14236 15258 2745600
+      1 6881 10437 10437 14236 2288 2745600
+      1 5931 10437 10437 14236 15258 2745600
+      1 2597 762 3879 14236 15258 2745600
+      1 2597 3879 762 14236 4577 844800

@@ -1,0 +1,33 @@
+BMLLM: image base=0x40080000 end=0x45adb6e0 boot_el=1
+BMLLM: hw dtb=0x48000000 size=1048576
+BMLLM: hw memory[0] base=0x40000000 size=0x80000000
+BMLLM: hw cpus=4 0x0 0x1 0x2 0x3 psci=Hvc enable_method=true
+BMLLM: hw gicv3 dist=0x8000000+0x10000 redist=0x80a0000+0xf60000
+BMLLM: hw timer intid=27 freq=62500000Hz
+BMLLM: hw uart pl011 base=0x9000000 size=0x1000
+BMLLM: hw stdout-path=/pl011@9000000
+BMLLM: hw serial0=/pl011@9000000
+BMLLM: hw fw_cfg base=0x9020000 size=0x18
+BMLLM: hw bootargs=bmllm.mode=chat bmllm.temp=0 bmllm.ctx=1024
+BMLLM: hw framebuffer none
+BMLLM: hw cpu_features neon=true fp16=true dotprod=true i8mm=false sve=false
+BMLLM: hw id_aa64pfr0=0x1100000011110012 id_aa64isar0=0x0000100010211120 id_aa64isar1=0x0000000000100001
+BMLLM: heap free=0x7a4a4920 total=0x7a4a4920 blocks=3
+BMLLM: smp online=4/4
+BMLLM: bmllm_main device=qemu-virt env=qemu-virt cpus=4 clock_freq=62500000Hz
+BMLLM: bootargs: bmllm.mode=chat bmllm.temp=0 bmllm.ctx=1024 (+0 other)
+BMLLM: CHAT ready model="SmolLM2 135M Instruct" template=chatml ctx=1024 temp=0 workers=4
+== baremetal.llm chat ==
+type a message; /reset clears
+you> What is the capital of France?
+bot> The capital of France is Paris.
+BMLLM: CHAT turn prompt=16 reply=8 stop=eot prefill_tok_s=38.91 decode_tok_s=19.32 ttft_ms=411.621 ctx=24/1024
+you> And of Germany?
+bot> The capital of Germany is Berlin.
+BMLLM: CHAT turn prompt=13 reply=8 stop=eot prefill_tok_s=34.86 decode_tok_s=18.27 ttft_ms=373.139 ctx=45/1024
+you> /reset
+BMLLM: CHAT reset
+you> Write a haiku about a phone running without an operating system.
+bot> "The phone runs without an operating system, yet it is alive, a silent, yet a living, a silent, yet a living."
+BMLLM: CHAT turn prompt=22 reply=29 stop=eot prefill_tok_s=36.61 decode_tok_s=16.82 ttft_ms=601.095 ctx=51/1024
+you> 

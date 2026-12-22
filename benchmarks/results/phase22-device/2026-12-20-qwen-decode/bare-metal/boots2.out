@@ -1,0 +1,24 @@
+== new-km run 3 start_hottest_mc=39760 battery_dC=360 17:44:29
+09:46:19 phone back in Android (t+96s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=22
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=22
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=43000
+BMLLM: THERMAL summary mode=bench last=51900 min=43000 max=51900 samples=39 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":24016115572,"fs_mount_ns":56167135,"model_discovery_ns":null,"model_load_ns":20491119531,"model_load_bytes":5
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0xb7330596)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"cdda4bba321ce051f15a0cec8299ac86fe6f16ce","build_id":"0.1.0+gcdda4bba321c-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=52 C throttle_steps=0 ticks=6014 checks=121 no_reading=0
+== newr-km run 2 start_hottest_mc=39900 battery_dC=360 17:48:12
+09:50:05 phone back in Android (t+98s)
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=21
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=21
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=43800
+BMLLM: THERMAL summary mode=bench last=55400 min=42600 max=55800 samples=42 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=615409893
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":23900218072,"fs_mount_ns":399611406,"model_discovery_ns":null,"model_load_ns":20556641823,"model_load_bytes":
+BMLLM: BENCH result_export=true status=sent via serial (10237 bytes, crc32=0x35aee356)
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"cdda4bba321ce051f15a0cec8299ac86fe6f16ce","build_id":"0.1.0+gcdda4bba321c-release","compiler":"rus
+BMLLM: BENCH PASS
+BMLLM: cpufreq summary peak=56 C throttle_steps=0 ticks=6267 checks=126 no_reading=0

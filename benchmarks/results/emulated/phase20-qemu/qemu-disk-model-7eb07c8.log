@@ -1,0 +1,46 @@
+BMLLM: image base=0x40080000 end=0x416ac940 boot_el=1
+BMLLM: hw dtb=0x48000000 size=1048576
+BMLLM: hw memory[0] base=0x40000000 size=0x80000000
+BMLLM: hw cpus=4 0x0 0x1 0x2 0x3 psci=Hvc enable_method=true
+BMLLM: hw gicv3 dist=0x8000000+0x10000 redist=0x80a0000+0xf60000
+BMLLM: hw timer intid=27 freq=62500000Hz
+BMLLM: hw uart pl011 base=0x9000000 size=0x1000
+BMLLM: hw stdout-path=/pl011@9000000
+BMLLM: hw serial0=/pl011@9000000
+BMLLM: hw fw_cfg base=0x9020000 size=0x18
+BMLLM: hw bootargs=bmllm.mode=infer bmllm.thermal=allow-nosensor bmllm.prompt=fox bmllm.model=models/smollm2.gguf
+BMLLM: hw framebuffer none
+BMLLM: hw cpu_features neon=true fp16=true dotprod=true i8mm=false sve=false
+BMLLM: hw id_aa64pfr0=0x1100000011110012 id_aa64isar0=0x0000100010211120 id_aa64isar1=0x0000000000100001
+BMLLM: heap free=0x7e8d36c0 total=0x7e8d36c0 blocks=3
+BMLLM: smp online=4/4
+BMLLM: bmllm_main device=qemu-virt env=qemu-virt cpus=4 clock_freq=62500000Hz
+BMLLM: bootargs: bmllm.mode=infer bmllm.thermal=allow-nosensor bmllm.prompt=fox bmllm.model=models/smollm2.gguf (+0 other)
+BMLLM: mode=infer prompt="The quick brown fox jumps over the lazy dog." tokens=64 label="Emulated (QEMU TCG) — not a hardware measurement"
+BMLLM: STORAGE fs=fat32 source=virtio-blk read_only=false device_bytes=134217728
+BMLLM: MODEL_SOURCE file path=models/smollm2.gguf bytes=77570592 integrity=verified sha256=49c84fe2890d8ddeefd3ad21d1034eb1dfc0a1da533a48f0218ad0818c198bd1 est_total=249014328 est_weights=77721247 est_kv=94371840 est_runtime=841776 est_tokenizer=8614889 est_temporary=355712 est_reserve=67108864
+BMLLM: MODEL_LOAD path=models/smollm2.gguf bytes=77570592 ms=1555 mib_s=47.5 mount_ms=2 read_verify_ms=1553 integrity=verified
+BMLLM: REPACK q4_0x4 tensors=211 bytes=75644928 ms=223
+BMLLM: PROMPT_TOKENS 504,2365,6354,16438,27003,690,260,23790,2767,30
+BMLLM: THERMAL ok mode=infer state=Warning reason=NoSensorBounded no_sensor_policy=allow-bounded temp=N/A
+BMLLM: TEXT 
+
+The quick brown fox jumps over the lazy dog.
+
+The quick brown fox jumps over the lazy dog.
+
+The quick brown fox jumps over the lazy dog.
+
+The quick brown fox jumps over the lazy dog.
+
+The quick brown fox jumps over the lazy dog.
+
+The quick
+BMLLM: THERMAL summary mode=infer last=N/A min=N/A max=N/A samples=0 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: TOKENS 198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365,6354,16438,27003,690,260,23790,2767,30,198,198,504,2365
+BMLLM: MODEL name=models/smollm2.gguf weights=75785472 kv_cache=23592960 scratch=792624 peak_alloc=105135420 live_alloc=105135141 workers=4 backend=aarch64-neon-dotprod-fp16
+BMLLM: TIMINGS label="Emulated (QEMU TCG) — not a hardware measurement" prefill_tok_s=36.22 decode_tok_s=22.20 ttft_ms=276.509 prefill_ns=276106000 decode_ns=2838435008 decode_steps=63 generated=64 tokens=64
+BMLLM: TIMING_NOTE Emulated (QEMU TCG) — not a hardware measurement
+memory_ledger: weights=140544 B repacked-weights=75644928 B tokenizer=3002955 B kv-cache=23592960 B scratch=792624 B live=103174011 B peak=103174011 B heap_free=2017623312 B largest_free_block=2012217344 B free_blocks=41 lost_bytes=0 B fragmentation=0.3%
+BMLLM: PROFILE mode=infer label="Emulated (QEMU TCG) — not a hardware measurement" {"enabled":true,"compiled_in":true,"boot_ns":7648000,"fs_mount_ns":2054992,"model_discovery_ns":null,"model_load_ns":1906432000,"model_load_bytes":77570592,"storage_bytes_per_s":49926717.38075397,"tokenization_ns":1746000,"tokenization_tokens":10,"prefill_ns":276106000,"prefill_tokens":10,"prompt_tok_s":36.2179742562639,"ttft_ns":276509008,"ttft_ms":276.509008,"decode_ns":2838435008,"decode_tokens":63,"decode_tok_s":22.195329405971023,"layer_ns":[93097008,87696992,87424048,88247984,90317008,90398000,95111008,86074000,86657984,85758016,88038960,91507056,92600976,89543024,91453952,91199040,87823984,86158992,87370976,86014064,85812928,85413968,86082032,85301024,86230976,86099056,87781008,91362960,91194976,544364096],"layer_calls":[64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64],"peak_heap_bytes":105135420,"kv_cache_bytes":23592960,"kv_cache_used_tokens":73,"kv_cache_capacity_tokens":512,"kv_cache_used_permille":142,"alloc_failures":0}
+BMLLM: INFER PASS

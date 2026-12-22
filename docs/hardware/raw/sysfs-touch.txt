@@ -1,0 +1,27 @@
+/sys/bus/spi/devices/spi1.0: DRIVER=fts_ts OF_FULLNAME=/soc/spi@990000/focaltech@0 OF_COMPATIBLE_0=focaltech,fts MODALIAS=spi:fts
+/proc/bus/input/devices: Name="fts_ts" Sysfs=/devices/platform/soc/990000.spi/spi_master/spi1/spi1.0/input/input2 Handlers=event2
+/proc/interrupts: 395: ... msmgpio 39 Edge fts_ts
+fts_fw_version=1d
+fts_driver_info:
+Driver Ver:Focaltech V3.2 20200422
+Resolution:(0,0)~(8640,19200)
+Max Touchs:10
+reset gpio:1133,int gpio:1139,irq:395
+IC ID:0x5652
+BUS:SPI,mode:0,max_freq:6000000
+fts_boot_mode=tp is in boot mode
+fts_irq=irq_depth:0
+fts_lockdown_info=0x48,0x38,0x32,0x05,0x75,0x11,0x31,0x00
+fts_upgrade_bin: not readable (Operation not permitted)
+fts_dump_reg:
+Power Mode:0x01
+FW Ver:0x1d
+LCD Initcode Ver:0x00
+Param Ver:0x00
+Param status:0x00
+Vendor ID:0x8d
+Gesture Mode:0x00
+charge stat:0x00
+INT count:0x01
+ESD count:0x85
+firmware file search under /vendor (name contains fts/focal): only /vendor/lib/libacdb-fts.so

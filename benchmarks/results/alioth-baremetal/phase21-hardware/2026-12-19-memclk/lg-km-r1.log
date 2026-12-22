@@ -1,0 +1,239 @@
+BMLLM: usb-acm: INIT OK (DWC3 device mode; reusing ABL clock/PHY state; test VID:PID 1209:0001)
+
+BMLLM: alioth stage2 boot_el=1 image=0xa0080000..0xa174db00 dtb=0xafdff000 size=844183
+BMLLM: alioth stage2 model="Qualcomm Technologies, Inc. xiaomi alioth" compatible="qcom,kona-mtp" ramoops=0xb0000000+0x400000
+BMLLM: alioth memory base=0x80000000 size=0x3bb00000
+BMLLM: alioth memory base=0xc0000000 size=0x1c0000000
+BMLLM: alioth stage2 reserved-memory nodes=22 (all excluded from heap)
+BMLLM: alioth cpu neon=true fp16=true dotprod=true i8mm=false sve=false pfr0=0x0000000011112222 isar0=0x0000100010211120 isar1=0x0000000000100001
+BMLLM: alioth dma-pool base=0x808a0000 size=0x8000
+BMLLM: alioth heap-extent base=0x80894000 size=0xc000
+BMLLM: alioth heap-extent base=0x808a8000 size=0x58000
+BMLLM: alioth heap-extent base=0x85e00000 size=0x400000
+BMLLM: alioth heap-extent base=0x8681c000 size=0xe4000
+BMLLM: alioth heap-extent base=0x92700000 size=0x8a4d000
+BMLLM: alioth heap-extent base=0x9b14f000 size=0xeb1000
+BMLLM: alioth heap-extent base=0x9e400000 size=0x1c80000
+BMLLM: alioth heap-extent base=0xa174db00 size=0xe6b1500
+BMLLM: alioth heap-extent base=0xafecd197 size=0x132e69
+BMLLM: alioth heap-extent base=0xb1400000 size=0xa700000
+BMLLM: alioth heap-extent base=0xc0000000 size=0x1c0000000
+BMLLM: alioth heap free=0x1e49aa360 total=0x1e49aa360 blocks=11 exclusions=29
+BMLLM: alioth gicv3 dist=0x17a00000+0x10000 redist=0x17a60000+0x100000
+BMLLM: alioth timer intid=27 cntfrq=19200000Hz (expected 19200000Hz on alioth)
+BMLLM: alioth psci method=Smc cpus_in_dtb=8
+BMLLM: failsafe reset_on_fatal=true deadline=690s wdt=armed (bite 13 s, pet 100 Hz)
+BMLLM: alioth smp secondaries ENABLED (PSCI CPU_ON over Smc)
+BMLLM: alioth core 0 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 1 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 2 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 3 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 4 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 5 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 6 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 7 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth smp online=8/8 workers=8
+BMLLM: cpufreq silver cpu0-3 enable=1 lut_rows=17 MHz: 300 403 518 614 691 787 883 979 1075 1171 1248 1344 1420 1516 1612 1708 1804
+BMLLM: cpufreq gold cpu4-6 enable=1 lut_rows=18 MHz: 710 825 940 1056 1171 1286 1382 1478 1574 1670 1766 1862 1958 2054 2150 2246 2342 2419
+BMLLM: cpufreq prime cpu7 enable=1 lut_rows=21 MHz: 844 960 1075 1190 1305 1401 1516 1632 1747 1862 1977 2073 2169 2265 2361 2457 2553 2649 2745 2841 3187
+BMLLM: cpufreq L3 cache enable=1 lut_rows=14 MHz: 300 403 518 614 729 825 921 1017 1132 1228 1324 1420 1516 1612
+BMLLM: cpufreq handoff silver cpu0-3: requested idx 13 = 1516 MHz, running 1516 MHz
+BMLLM: cpufreq handoff gold cpu4-6: requested idx 0 = 710 MHz, running 710 MHz
+BMLLM: cpufreq handoff prime cpu7: requested idx 0 = 844 MHz, running 844 MHz
+BMLLM: cpufreq handoff L3 cache: requested idx 10 = 1324 MHz, running 1324 MHz
+BMLLM: cpufreq handoff hottest CPU sensor 42 C
+BMLLM: cpufreq set silver cpu0-3: requested idx 0 = 300 MHz, running 288 MHz
+BMLLM: cpufreq set gold cpu4-6: requested idx 0 = 710 MHz, running 710 MHz
+BMLLM: cpufreq set prime cpu7: requested idx 0 = 844 MHz, running 844 MHz
+BMLLM: cpufreq set L3 cache: requested idx 0 = 300 MHz, running 300 MHz
+BMLLM: cpufreq set hottest CPU sensor 42 C
+BMLLM: memclk MC0 Bcm { addr: 50000, unit: 2932e0, width: 10, vcd: 0 }
+BMLLM: memclk ACV Bcm { addr: 5007c, unit: 1, width: 0, vcd: b }
+BMLLM: memclk SH0 Bcm { addr: 50004, unit: 3d0900, width: 40, vcd: 1 }
+BMLLM: memclk SH4 Bcm { addr: 50014, unit: 3d0900, width: 40, vcd: 1 }
+BMLLM: memclk votes MC0=12397 ACV=8 SH0=16000 SH4=8000
+BMLLM: memclk request 2092 MHz Ok(())
+BMLLM: usb-acm: enumerated (configured=1) events=75 event_errors=0 tx_dropped=0 rx_overflow=0 last_event=0x0000c040
+BMLLM: alioth thermal sensor: TSENS0 CPU hottest 42 C
+BMLLM: cores online_mask=0xff main_core=7
+BMLLM: pool mask=0xf0 caller=core 7 workers=4
+BMLLM: bmllm_main device=xiaomi-alioth env=physical-bare-metal cpus=8 clock_freq=19200000Hz
+BMLLM: bootargs: bmllm.stage=2 bmllm.smp=on bmllm.cpufreq=10 bmllm.ramp=on bmllm.memclk=2092 bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.failsafe=reset bmllm.wdt=on bmllm.deadline=690 bmllm.mode=soak bmllm.soak=600 bmllm.model=models/qwen3.5-0.8b-q4_k_m.gguf (+69 other)
+BMLLM: ufs: attached (request list 0x9b14d000, read-only)
+BMLLM: dsu: system_gsi 700 MiB in 72 extents (maps seen 1), read-only
+BMLLM: STORAGE fs=fat32 source=dsu read_only=true sectors=1433600
+BMLLM: MODEL_SOURCE file path=models/qwen3.5-0.8b-q4_k_m.gguf bytes=547308096 integrity=verified sha256=b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c est_total=735645583 est_weights=547544927 est_kv=70533120 est_runtime=3558700 est_tokenizer=46541092 est_temporary=358880 est_reserve=67108864
+BMLLM: MODEL_LOAD path=models/qwen3.5-0.8b-q4_k_m.gguf bytes=547308096 ms=15167 mib_s=34.4 mount_ms=198 read_verify_ms=14969 integrity=verified
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=24
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=24
+BMLLM: SOAK start seconds=600 workers=4 tokens/iter=64
+BMLLM: THERMAL ok mode=soak state=Ok reason=StartOk no_sensor_policy=refuse temp=46100
+BMLLM: SOAK t=6.4s iter=1 decode_tok_s=10.1 mismatches=0 guard_temp=48C temp=49C MHz=518/940/1075 L3=518 throttle_steps=0
+BMLLM: SOAK t=12.2s iter=2 decode_tok_s=11.2 mismatches=0 guard_temp=50C temp=50C MHz=614/1056/1190 L3=614 throttle_steps=0
+BMLLM: SOAK t=17.0s iter=3 decode_tok_s=13.5 mismatches=0 guard_temp=53C temp=54C MHz=787/1286/1401 L3=825 throttle_steps=0
+BMLLM: SOAK t=21.7s iter=4 decode_tok_s=13.8 mismatches=0 guard_temp=51C temp=51C MHz=614/1056/1190 L3=614 throttle_steps=0
+BMLLM: SOAK t=26.2s iter=5 decode_tok_s=14.2 mismatches=0 guard_temp=55C temp=55C MHz=883/1382/1516 L3=921 throttle_steps=0
+BMLLM: SOAK t=30.4s iter=6 decode_tok_s=15.3 mismatches=0 guard_temp=53C temp=53C MHz=614/1056/1190 L3=614 throttle_steps=0
+BMLLM: SOAK t=34.8s iter=7 decode_tok_s=14.6 mismatches=0 guard_temp=56C temp=56C MHz=979/1478/1632 L3=1017 throttle_steps=0
+BMLLM: SOAK t=38.9s iter=8 decode_tok_s=15.6 mismatches=0 guard_temp=54C temp=55C MHz=787/1286/1401 L3=825 throttle_steps=0
+BMLLM: SOAK t=43.0s iter=9 decode_tok_s=15.9 mismatches=0 guard_temp=57C temp=57C MHz=979/1478/1632 L3=1017 throttle_steps=0
+BMLLM: SOAK t=46.7s iter=10 decode_tok_s=17.5 mismatches=0 guard_temp=59C temp=57C MHz=787/1286/1401 L3=825 throttle_steps=0
+BMLLM: SOAK t=50.7s iter=11 decode_tok_s=16.3 mismatches=0 guard_temp=58C temp=60C MHz=1075/1574/1747 L3=1132 throttle_steps=0
+BMLLM: SOAK t=54.3s iter=12 decode_tok_s=17.9 mismatches=0 guard_temp=59C temp=58C MHz=883/1382/1516 L3=921 throttle_steps=0
+BMLLM: SOAK t=58.0s iter=13 decode_tok_s=17.4 mismatches=0 guard_temp=60C temp=61C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=61.4s iter=14 decode_tok_s=18.6 mismatches=0 guard_temp=62C temp=62C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=64.9s iter=15 decode_tok_s=18.6 mismatches=0 guard_temp=62C temp=62C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=68.4s iter=16 decode_tok_s=18.6 mismatches=0 guard_temp=62C temp=62C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=71.8s iter=17 decode_tok_s=18.6 mismatches=0 guard_temp=62C temp=62C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=75.3s iter=18 decode_tok_s=18.6 mismatches=0 guard_temp=62C temp=62C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=78.8s iter=19 decode_tok_s=18.6 mismatches=0 guard_temp=62C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=82.2s iter=20 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=85.7s iter=21 decode_tok_s=18.6 mismatches=0 guard_temp=62C temp=62C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=89.2s iter=22 decode_tok_s=18.6 mismatches=0 guard_temp=62C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=92.6s iter=23 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=96.1s iter=24 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=62C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=99.6s iter=25 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=103.1s iter=26 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=62C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=106.5s iter=27 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=110.0s iter=28 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=113.5s iter=29 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=116.9s iter=30 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=120.4s iter=31 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=123.9s iter=32 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=127.3s iter=33 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=130.8s iter=34 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=134.3s iter=35 decode_tok_s=18.6 mismatches=0 guard_temp=63C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=137.7s iter=36 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=141.2s iter=37 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=144.7s iter=38 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=148.1s iter=39 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=151.6s iter=40 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=155.1s iter=41 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=63C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=158.5s iter=42 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=162.0s iter=43 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=165.5s iter=44 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=168.9s iter=45 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=172.4s iter=46 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=175.9s iter=47 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=179.3s iter=48 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=182.8s iter=49 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=186.3s iter=50 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=189.8s iter=51 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=193.2s iter=52 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=196.7s iter=53 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=200.2s iter=54 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=203.6s iter=55 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=207.1s iter=56 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=210.6s iter=57 decode_tok_s=18.6 mismatches=0 guard_temp=64C temp=64C MHz=1171/1670/1862 L3=1228 throttle_steps=0
+BMLLM: SOAK t=214.7s iter=58 decode_tok_s=15.6 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=218.5s iter=59 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=222.4s iter=60 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=226.3s iter=61 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=230.1s iter=62 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=234.0s iter=63 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=237.9s iter=64 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=241.7s iter=65 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=245.6s iter=66 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=249.5s iter=67 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=253.4s iter=68 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=257.2s iter=69 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=261.1s iter=70 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=265.0s iter=71 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=268.8s iter=72 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=272.7s iter=73 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=276.6s iter=74 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=280.4s iter=75 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=284.3s iter=76 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=288.2s iter=77 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=292.1s iter=78 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=295.9s iter=79 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=299.8s iter=80 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=303.7s iter=81 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=307.5s iter=82 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=311.4s iter=83 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=315.3s iter=84 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=319.1s iter=85 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=323.0s iter=86 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=326.9s iter=87 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=330.8s iter=88 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=334.6s iter=89 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=338.5s iter=90 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=342.4s iter=91 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=346.2s iter=92 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=350.1s iter=93 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=354.0s iter=94 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=357.8s iter=95 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=361.7s iter=96 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=365.6s iter=97 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=369.5s iter=98 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=373.3s iter=99 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=377.2s iter=100 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=381.1s iter=101 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=384.9s iter=102 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=388.8s iter=103 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=392.7s iter=104 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=396.5s iter=105 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=400.4s iter=106 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=404.3s iter=107 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=408.1s iter=108 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=412.0s iter=109 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=415.9s iter=110 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=419.8s iter=111 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=423.6s iter=112 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=427.5s iter=113 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=431.4s iter=114 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=435.2s iter=115 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=439.1s iter=116 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=443.0s iter=117 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=446.8s iter=118 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=450.7s iter=119 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=454.6s iter=120 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=458.5s iter=121 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=462.3s iter=122 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=466.2s iter=123 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=470.1s iter=124 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=473.9s iter=125 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=477.8s iter=126 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=481.7s iter=127 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=485.5s iter=128 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=489.4s iter=129 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=493.3s iter=130 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=497.2s iter=131 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=501.0s iter=132 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=504.9s iter=133 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=508.8s iter=134 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=512.6s iter=135 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=516.5s iter=136 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=520.4s iter=137 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=524.2s iter=138 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=528.1s iter=139 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=60C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=532.0s iter=140 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=535.9s iter=141 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=539.7s iter=142 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=543.6s iter=143 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=62C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=547.5s iter=144 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=551.3s iter=145 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=62C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=555.2s iter=146 decode_tok_s=16.7 mismatches=0 guard_temp=60C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=559.1s iter=147 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=562.9s iter=148 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=566.8s iter=149 decode_tok_s=16.6 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=570.7s iter=150 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=574.6s iter=151 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=578.4s iter=152 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=62C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=582.3s iter=153 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=62C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=586.2s iter=154 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=590.0s iter=155 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=61C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=593.9s iter=156 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=62C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=597.8s iter=157 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=62C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: SOAK t=601.6s iter=158 decode_tok_s=16.7 mismatches=0 guard_temp=61C temp=62C MHz=979/1478/1632 L3=1017 throttle_steps=8
+BMLLM: THERMAL summary mode=soak last=61600 min=46100 max=65100 samples=595 invalid=0 throttle_events=1 termination=RunEnded
+BMLLM: SOAK done iters=158 decode_tok_s best=18.6 worst=10.1 mismatches=0
+BMLLM: SOAK PASS
+BMLLM: alioth stage2 DONE; holding screen (hold Power 10-15 s to reset)
+BMLLM: cpufreq summary peak=65 C throttle_steps=8 ticks=61759 checks=1236 no_reading=0
+BMLLM: cpufreq end silver cpu0-3: requested idx 7 = 979 MHz, running 979 MHz
+BMLLM: cpufreq end gold cpu4-6: requested idx 7 = 1478 MHz, running 1478 MHz
+BMLLM: cpufreq end prime cpu7: requested idx 7 = 1632 MHz, running 1632 MHz
+BMLLM: cpufreq end L3 cache: requested idx 7 = 1017 MHz, running 1017 MHz
+BMLLM: cpufreq end hottest CPU sensor 61 C
+BMLLM: holding; serial commands: 'reboot' | 'reboot bootloader'

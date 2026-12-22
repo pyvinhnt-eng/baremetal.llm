@@ -1,0 +1,40 @@
+[package]
+name = "platform-hosted"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+default-run = "bmllm"
+
+[[bin]]
+name = "bmllm"
+path = "src/main.rs"
+
+[[bin]]
+name = "paged-bench"
+path = "src/paged_cli.rs"
+
+[features]
+default = []
+# Run the full 64-token TinyLlama parity in debug `cargo test` too (slow).
+large-model-full-parity = []
+
+[dev-dependencies]
+tui.workspace = true
+
+[dependencies]
+platform-api.workspace = true
+compute.workspace = true
+model-format.workspace = true
+model-store = { workspace = true, features = ["std"] }
+paged-weights = { workspace = true }
+storage-api = { path = "../../crates/storage-api" }
+tokenizer.workspace = true
+inference-core.workspace = true
+benchmark.workspace = true
+backend-scalar.workspace = true
+backend-aarch64.workspace = true
+telemetry.workspace = true
+persist.workspace = true
+
+[lints]
+workspace = true

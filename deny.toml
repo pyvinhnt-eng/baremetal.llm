@@ -1,0 +1,53 @@
+# Supply-chain policy for baremetal.llm (Phase 23I).
+# Applies to the root workspace and, with --manifest-path, platform/android.
+# Both workspaces ship under Apache-2.0; the allow-list contains only the
+# licences actually required by their resolved dependency trees.
+
+[advisories]
+version = 2
+# Fail on vulnerabilities and unmaintained/yanked advisories; no blanket
+# ignores. Any exception must be reviewed and documented in
+# docs/phase23/licensing.md.
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+# Allow-list compatible with Apache-2.0 binary and source distribution.
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "Unicode-3.0",
+]
+# Reject licences that are not explicitly allowed rather than guessing.
+confidence-threshold = 0.8
+# The shared config covers both workspaces; platform/android needs
+# Unicode-3.0 while the root graph does not encounter it.
+unused-allowed-license = "allow"
+# Crates without a licence field are always rejected.
+
+[bans]
+# Duplicate versions are reported as warnings, not failures (spec I.1).
+multiple-versions = "warn"
+# Path/workspace dependencies omit version requirements by design; allow
+# wildcards for these internal crates (no registry crates use wildcards).
+wildcards = "allow"
+highlight = "all"
+# Allow the local workspace crates; no external crates are banned.
+allow = []
+deny = []
+skip = []
+skip-tree = []
+
+[sources]
+# Only crates.io is allowed. In particular the private OpenUnifiedNPU Git
+# source used by integrations/ must not be accepted here.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+[graph]
+targets = []
+all-features = false
+no-default-features = false

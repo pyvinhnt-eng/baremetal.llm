@@ -1,0 +1,16 @@
+[package]
+name = "input-drivers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+touch-transform = { path = "../../crates/touch-transform" }
+platform-api.workspace = true
+sm8250 = { path = "../sm8250" }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tui.workspace = true

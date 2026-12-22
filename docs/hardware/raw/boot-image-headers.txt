@@ -1,0 +1,41 @@
+Read-only first 4096 bytes of /dev/block/by-name/boot_a and vendor_boot_a (slot _a, Android 17 custom build).
+
+boot_a:
+  magic = ANDROID!
+  header_version = 3 (offset 0x28)
+  header_size = 1580 (0x62c)
+  kernel_size = 49231896 (0x02ef3818) bytes
+  ramdisk_size = 44832479 (0x02ac16df) bytes
+  os_version = 0x220001a9 (Android 13? field encoded; kernel/ramdisk are custom ROM)
+  cmdline = empty
+  Header v3 layout has no load addresses or DTB; kernel follows a page-aligned header, ramdisk after kernel.
+
+vendor_boot_a:
+  magic = VNDRBOOT
+  header_version = 3
+  page_size = 4096
+  kernel_addr = 0x00008000
+  ramdisk_addr = 0x01000000
+  vendor_ramdisk_size = 20348011 (0x01367c6b)
+  tags_addr = 0x00000100
+  name = (empty)
+  header_size = 2112
+  dtb_size = 1425070 (0x0015beae)
+  dtb_addr = 0x01f00000
+  cmdline (header, 348 bytes):
+    androidboot.hardware=qcom androidboot.console=ttyMSM0 androidboot.memcg=1 lpm_levels.sleep_disabled=1 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=a600000.dwc3 swiotlb=2048 loop.max_part=7 cgroup.memory=nokmem,nosocket reboot=panic_warm androidboot.fstab_suffix=qcom androidboot.init_fatal_reboot_target=recovery kpti=off
+
+Live FDT (merged DTB read at /sys/firmware/fdt):
+  size = 843107 bytes, version 17, boot_cpu=0
+  root qcom,msm-id = <0x164 0x20001>  (356, 0x20001 = SM8250 v2.1)
+  root qcom,board-id = <0x2c 0x00>   (44, 0)
+  model = "Qualcomm Technologies, Inc. xiaomi alioth"
+  compatible = "qcom,kona-mtp", "qcom,kona", "qcom,mtp"
+
+Proven custom boot images from other alioth projects:
+  steamosforalioth (flash path): header v0, page_size 4096, kernel_addr 0x00008000, ramdisk_addr 0x01000000,
+    second_addr 0x00f00000, tags_addr 0x00000100; kernel = gzip(raw Image) ++ single DTB; dtbo erased.
+  HakiOS alioth (fastboot boot path): header v1, page_size 2048, base 0x10000000 => kernel_addr 0x10008000,
+    ramdisk_addr 0x11000000, tags_addr 0x10000100; kernel = gzip(BootShim + UEFI FD + payload) ++ DTB.
+  UniXNU alioth (fastboot boot path): header v1, page_size 2048, base 0x10000000, kernel_offset 0x8000,
+    ramdisk_offset 0x16000000, tags_offset 0x00000100; kernel = gzip(BootShim + UEFI FD) ++ DTB.

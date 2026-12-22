@@ -1,0 +1,9 @@
+And what is the capital of Japan?
+BMLLM: THERMAL ok mode=chat state=Ok reason=StartOk no_sensor_policy=refuse temp=43400
+bot> The capital of Japan is **Tokyo**.
+
+It is the second-largest city in the world and the largest city in Asia.
+BMLLM: THERMAL summary mode=chat last=47300 min=43400 max=47700 samples=8 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: CHAT turn prompt=20 reply=27 stop=eot prefill_tok_s=13.03 decode_tok_s=12.74 ttft_ms=1536.327 ctx=93/1024
+BMLLM: PROFILE mode=chat label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":39630810208,"fs_mount_ns":340981760990,"model_discovery_ns":340981760990,"model_load_ns":341529427239,"model_load_bytes":447418944,"storage_bytes_per_s":1312149.1973675434,"tokenization_ns":280313,"tokenization_tokens":20,"prefill_ns":2980257917,"prefill_tokens":39,"prompt_tok_s":13.086115727614054,"ttft_ns":1536326563,"ttft_ms":1536.326563,"decode_ns":4062755261,"decode_tokens":52,"decode_tok_s":12.799195782027196,"layer_ns":[237112651,237432761,237249792,148646667,237429116,237398906,237269006,148279429,237506933,237473281,237324634,148031870,237191821,237257187,237503546,148562346,237530204,237423755,237851510,147798801,237244949,237202913,237648750,2018936725],"layer_calls":[91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91],"peak_heap_bytes":514064994,"kv_cache_bytes":45367296,"kv_cache_used_tokens":93,"kv_cache_capacity_tokens":1024,"kv_cache_used_permille":90,"alloc_failures":0}
+you> 

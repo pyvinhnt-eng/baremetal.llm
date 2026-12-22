@@ -1,0 +1,84 @@
+[package]
+name = "baremetal-llm-fuzz"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+block-device = { path = "../crates/block-device" }
+fs-exfat = { path = "../crates/fs-exfat" }
+fs-fat32 = { path = "../crates/fs-fat32" }
+gpt = { path = "../crates/gpt" }
+inference-core = { path = "../crates/inference-core" }
+model-format = { path = "../crates/model-format" }
+model-store = { path = "../crates/model-store" }
+benchcmp = { path = "../tools/benchcmp" }
+storage-api = { path = "../crates/storage-api" }
+tokenizer = { path = "../crates/tokenizer" }
+
+[[bin]]
+name = "gguf_parse"
+path = "fuzz_targets/gguf_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fat32_mount"
+path = "fuzz_targets/fat32_mount.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "exfat_mount"
+path = "fuzz_targets/exfat_mount.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gpt_parse"
+path = "fuzz_targets/gpt_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tokenizer_encode"
+path = "fuzz_targets/tokenizer_encode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gguf_split"
+path = "fuzz_targets/gguf_split.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "model_admission"
+path = "fuzz_targets/model_admission.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bench_record"
+path = "fuzz_targets/bench_record.rs"
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = true
+
+# Keep this crate out of the root workspace so stable builds are unaffected.
+[workspace]

@@ -1,0 +1,9 @@
+qwen3.5-0.8b-q4_0.gguf
+README.md
+smollm2-135m-f16.gguf
+pre 1 load=5.61 prefill_ms=2333 decode_tokens=None per_call_ms=21.0 final=PASS
+post 1 load=5.33 prefill_ms=2747 decode_tokens=None per_call_ms=25.1 final=PASS
+pre 2 load=5.45 prefill_ms=3032 decode_tokens=None per_call_ms=26.0 final=PASS
+post 2 load=5.45 prefill_ms=3041 decode_tokens=None per_call_ms=27.7 final=PASS
+
+[exited with code 0]

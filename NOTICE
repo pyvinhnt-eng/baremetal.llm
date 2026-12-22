@@ -1,0 +1,11 @@
+baremetal.llm
+Copyright 2026 The baremetal.llm contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes third-party material; see docs/provenance.md for the
+complete list, pinned sources and licence notices, including:
+- Spleen bitmap font 2.1.0 (BSD-2-Clause), docs/licenses/SPLEEN-LICENSE.txt
+- Fusion Pixel Font 12px Mono 2026.11.10 (SIL OFL 1.1), used only by the
+  optional `cjk` cargo feature; docs/licenses/FUSION-PIXEL-OFL.txt
+Model weights are NOT distributed with this repository; see models/README.md.

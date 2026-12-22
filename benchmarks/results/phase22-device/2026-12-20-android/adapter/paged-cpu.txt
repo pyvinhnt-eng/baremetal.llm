@@ -1,0 +1,7 @@
+
+running 1 test
+real resident vs paged tokens=[471, 263, 2217, 8023] paged=[471, 263, 2217, 8023] provider_evictions=192
+test host_tests::real_model_resident_and_paged_sessions_produce_identical_tokens ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.14s
+

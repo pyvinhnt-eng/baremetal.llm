@@ -1,0 +1,24 @@
+[package]
+name = "inference-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+platform-api.workspace = true
+backend-api.workspace = true
+compute.workspace = true
+exec-graph.workspace = true
+model-format.workspace = true
+tokenizer.workspace = true
+paged-weights.workspace = true
+
+[dev-dependencies]
+backend-scalar.workspace = true
+storage-api = { path = "../storage-api" }
+backend-aarch64.workspace = true
+mock-accel = { path = "../../backends/mock-accel" }
+telemetry.workspace = true
+
+[lints]
+workspace = true

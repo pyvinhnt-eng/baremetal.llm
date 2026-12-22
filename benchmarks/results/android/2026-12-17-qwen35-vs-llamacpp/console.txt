@@ -1,0 +1,21 @@
+  AC powered: true
+  USB powered: false
+  level: 100
+  temperature: 355
+  Capacity level: 5
+== bmllm w4 temp 33700
+bench: hosted-android (aarch64-neon-dotprod-fp16), evidence=host-development
+prefill: median 464.037 ms (68.96 tok/s)
+ttft: median 464.426 ms
+decode: median 29.651 ms/tok (33.73 tok/s), p95 30.050 ms, MAD 0.190 ms, n=189
+== llama.cpp t4 temp 34100
+| qwen35 0.8B Q4_0               | 416.24 MiB |   772.85 M | CPU        |       4 |            pp32 |        214.44 ± 0.43 |
+| qwen35 0.8B Q4_0               | 416.24 MiB |   772.85 M | CPU        |       4 |            tg64 |         46.16 ± 0.07 |
+== bmllm w1 temp 34100
+bench: hosted-android (aarch64-neon-dotprod-fp16), evidence=host-development
+prefill: median 747.037 ms (42.84 tok/s)
+ttft: median 747.412 ms
+decode: median 78.357 ms/tok (12.76 tok/s), p95 78.955 ms, MAD 0.173 ms, n=189
+== llama.cpp t1 temp 34500
+| qwen35 0.8B Q4_0               | 416.24 MiB |   772.85 M | CPU        |       1 |            pp32 |         69.46 ± 0.07 |
+| qwen35 0.8B Q4_0               | 416.24 MiB |   772.85 M | CPU        |       1 |            tg64 |         24.72 ± 0.03 |

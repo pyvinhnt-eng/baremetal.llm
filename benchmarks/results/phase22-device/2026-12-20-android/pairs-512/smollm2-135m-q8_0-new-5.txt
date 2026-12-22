@@ -1,0 +1,5 @@
+bench: hosted-android (aarch64-neon-dotprod-fp16), evidence=host-development
+prefill: median 1217.947 ms (420.38 tok/s)
+ttft: median 1218.123 ms
+decode: median 12.815 ms/tok (78.03 tok/s), p95 13.914 ms, MAD 0.430 ms, n=126
+runs: 2 measured (+1 warm-up), cancelled=false, failure=none

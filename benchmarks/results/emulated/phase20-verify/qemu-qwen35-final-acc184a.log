@@ -1,0 +1,34 @@
+BMLLM: image base=0x40080000 end=0x416b2940 boot_el=1
+BMLLM: hw dtb=0x48000000 size=1048576
+BMLLM: hw memory[0] base=0x40000000 size=0x100000000
+BMLLM: hw cpus=4 0x0 0x1 0x2 0x3 psci=Hvc enable_method=true
+BMLLM: hw gicv3 dist=0x8000000+0x10000 redist=0x80a0000+0xf60000
+BMLLM: hw timer intid=27 freq=62500000Hz
+BMLLM: hw uart pl011 base=0x9000000 size=0x1000
+BMLLM: hw stdout-path=/pl011@9000000
+BMLLM: hw serial0=/pl011@9000000
+BMLLM: hw fw_cfg base=0x9020000 size=0x18
+BMLLM: hw bootargs=bmllm.mode=infer bmllm.thermal=allow-nosensor bmllm.prompt=fox bmllm.model=models/qwen.gguf
+BMLLM: hw framebuffer none
+BMLLM: hw cpu_features neon=true fp16=true dotprod=true i8mm=false sve=false
+BMLLM: hw id_aa64pfr0=0x1100000011110012 id_aa64isar0=0x0000100010211120 id_aa64isar1=0x0000000000100001
+BMLLM: heap free=0xfe8cd6c0 total=0xfe8cd6c0 blocks=3
+BMLLM: smp online=4/4
+BMLLM: bmllm_main device=qemu-virt env=qemu-virt cpus=4 clock_freq=62500000Hz
+BMLLM: bootargs: bmllm.mode=infer bmllm.thermal=allow-nosensor bmllm.prompt=fox bmllm.model=models/qwen.gguf (+0 other)
+BMLLM: mode=infer prompt="The quick brown fox jumps over the lazy dog." tokens=64 label="Emulated (QEMU TCG) — not a hardware measurement"
+BMLLM: STORAGE fs=fat32 source=virtio-blk read_only=false device_bytes=629145600
+BMLLM: MODEL_SOURCE file path=models/qwen.gguf bytes=447418944 integrity=verified sha256=c538dee0f2f34c2beaa765001d9a385ab20d47f9ac0841c6740312c72270e1e3 est_total=634415599 est_weights=447655775 est_kv=70533120 est_runtime=2217868 est_tokenizer=46541092 est_temporary=358880 est_reserve=67108864
+BMLLM: MODEL_LOAD path=models/qwen.gguf bytes=447418944 ms=12168 mib_s=35.1 mount_ms=2 read_verify_ms=12166 integrity=verified
+BMLLM: REPACK q4_0x4 tensors=159 bytes=434442240 ms=1459
+BMLLM: PROMPT_TOKENS 760,3841,13477,37550,33075,888,279,15217,5388,13
+BMLLM: THERMAL ok mode=infer state=Warning reason=NoSensorBounded no_sensor_policy=allow-bounded temp=N/A
+BMLLM: TEXT 
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog
+BMLLM: THERMAL STOP reason=TimeBudget temp=N/A state=Warning mode=infer
+BMLLM: THERMAL summary mode=infer last=N/A min=N/A max=N/A samples=0 invalid=0 throttle_events=0 termination=TimeBudget
+BMLLM: INFER FAIL: thermal stop
+BMLLM: PROFILE mode=infer label="Emulated (QEMU TCG) — not a hardware measurement" {"enabled":true,"compiled_in":true,"boot_ns":7396992,"fs_mount_ns":2307008,"model_discovery_ns":null,"model_load_ns":14775864000,"model_load_bytes":447418944,"storage_bytes_per_s":36775969.36002659,"tokenization_ns":2313008,"tokenization_tokens":10,"prefill_ns":2913785008,"prefill_tokens":10,"prompt_tok_s":3.4319621978094825,"ttft_ns":2916237008,"ttft_ms":2916.237008,"decode_ns":null,"decode_tokens":null,"decode_tok_s":null,"layer_ns":[1163502992,1139134000,1124852976,601796000,1140539056,1121648944,1096903088,585814960,1119134000,1094168944,1089501056,587709968,1127313008,1101314016,1079126992,586409968,1117368016,1080792992,1067269024,575283040,1094663968,1062937984,1110134016,7143998016],"layer_calls":[44,44,44,44,44,44,44,44,44,44,44,44,44,44,44,44,44,44,44,44,44,44,44,44],"peak_heap_bytes":null,"kv_cache_bytes":null,"kv_cache_used_tokens":null,"kv_cache_capacity_tokens":null,"kv_cache_used_permille":null,"alloc_failures":0}

@@ -1,0 +1,23 @@
+What is the capital of France?
+bot> The capital of France is Paris.
+BMLLM: CHAT turn prompt=16 reply=8 stop=eot prefill_tok_s=118.32 decode_tok_s=48.07 ttft_ms=135.543 ctx=24/2048
+you> And of Germany?
+bot> The capital of Germany is Berlin.
+BMLLM: CHAT turn prompt=13 reply=8 stop=eot prefill_tok_s=91.01 decode_tok_s=43.27 ttft_ms=143.160 ctx=45/2048
+you> /reset
+BMLLM: CHAT reset
+you> Write a haiku about a phone running without an operating system.
+bot> The phone, a silent wonder,
+A world without a computer,
+A world without a computer,
+A world without a phone.
+BMLLM: CHAT turn prompt=22 reply=29 stop=eot prefill_tok_s=106.79 decode_tok_s=45.03 ttft_ms=206.322 ctx=51/2048
+you> Explain what a CPU cache is in two sentences.
+bot> A CPU cache, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory, a small, but crucial, component of a computer's internal memory,
+BMLLM: CHAT turn prompt=19 reply=256 stop=limit prefill_tok_s=70.11 decode_tok_s=24.71 ttft_ms=271.312 ctx=327/2048
+you> Give me three tips for staying focused.
+bot> 1. Know your priorities.
+2. Know your time.
+3. Know your environment.
+BMLLM: CHAT turn prompt=17 reply=21 stop=eot prefill_tok_s=24.05 decode_tok_s=17.82 ttft_ms=707.254 ctx=365/2048
+you> 

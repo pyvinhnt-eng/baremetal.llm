@@ -1,0 +1,18 @@
+[package]
+name = "exec-graph"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unified execution graph IR and fixed-size execution state (Phase 20 20E E2)"
+
+[dependencies]
+backend-api.workspace = true
+compute.workspace = true
+platform-api.workspace = true
+telemetry.workspace = true
+
+[dev-dependencies]
+backend-scalar.workspace = true
+
+[lints]
+workspace = true

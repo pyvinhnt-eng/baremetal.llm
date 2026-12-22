@@ -1,0 +1,352 @@
+# Extracted key facts from live FDT: adb exec-out su -c "cat /sys/firmware/fdt" (843,107 bytes), decoded with dtc.
+# Line numbers refer to the decoded dts; raw fdt.dts is not committed.
+
+## Root / board IDs (lines 4-10)
+model = "Qualcomm Technologies, Inc. xiaomi alioth";
+compatible = "qcom,kona-mtp", "qcom,kona", "qcom,mtp";
+qcom,msm-id = <0x164 0x20001>;
+interrupt-parent = <0x01>;
+#address-cells = <0x02>;
+#size-cells = <0x02>;
+qcom,board-id = <0x2c 0x00>;
+
+## memory (lines 11-16)
+
+memory {
+ddr_device_type = <0x08>;
+device_type = "memory";
+reg = <0x00 0x80000000 0x00 0x3bb00000 0x00 0xc0000000 0x01 0xc0000000>;
+};
+
+
+## chosen bootargs (line 35290; redacted identifiers)
+bootargs = "rcupdate.rcu_expedited=1 rcu_nocbs=0-7 kpti=off androidboot.hardware=qcom androidboot.console=ttyMSM0 androidboot.memcg=1 lpm_levels.sleep_disabled=1 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=a600000.dwc3 swiotlb=2048 loop.max_part=7 cgroup.memory=nokmem,nosocket reboot=panic_warm androidboot.fstab_suffix=qcom androidboot.init_fatal_reboot_target=recovery kpti=off  androidboot.verifiedbootstate=orange androidboot.keymaster=1  androidboot.bootdevice=1d84000.ufshc androidboot.fstab_suffix=default androidboot.boot_devices=soc/1d84000.ufshc androidboot.serialno=<redacted> androidboot.secureboot=1 androidboot.hwversion=9.19.0 androidboot.cpuid=<redacted> androidboot.hwc=GLOBAL androidboot.hwlevel=MP androidboot.product.hardware.sku=pro androidboot.baseband=mdm msm_drm.dsi_display0=qcom,mdss_dsi_k11a_38_08_0a_dsc_cmd: androidboot.oled_wp=<redacted> androidboot.slot_suffix=_a rootwait ro init=/init androidboot.dtbo_idx=0 androidboot.dtb_idx=0 androidboot.force_normal_boot=1 androidboot.ramdump=disable block2mtd.block2mtd=/dev/block/sda15,2097152 mtdoops.mtddev=0 mtdoops.record_size=2097152 mtdoops.dump_oops=0 printk.always_kmsg_dump=1 androidboot.dp=0x0 androidboot.cert=M2012K11AG";
+
+## psci
+psci {
+compatible = "arm,psci-1.0";
+method = "smc";
+};
+
+chosen {
+
+## CPUs and cpu-map (lines 38-332, selected properties)
+CPU0: cpu@0 {
+compatible = "qcom,kryo";
+reg = <0x00 0x00>;
+enable-method = "psci";
+cpu-release-addr = <0x00 0x90000000>;
+qcom,freq-domain = <0x03 0x00 0x04>;
+capacity-dmips-mhz = <0x400>;
+CPU1: cpu@100 {
+compatible = "qcom,kryo";
+reg = <0x00 0x100>;
+enable-method = "psci";
+cpu-release-addr = <0x00 0x90000000>;
+qcom,freq-domain = <0x03 0x00 0x04>;
+capacity-dmips-mhz = <0x400>;
+CPU2: cpu@200 {
+compatible = "qcom,kryo";
+reg = <0x00 0x200>;
+enable-method = "psci";
+cpu-release-addr = <0x00 0x90000000>;
+qcom,freq-domain = <0x03 0x00 0x04>;
+capacity-dmips-mhz = <0x400>;
+CPU3: cpu@300 {
+compatible = "qcom,kryo";
+reg = <0x00 0x300>;
+enable-method = "psci";
+cpu-release-addr = <0x00 0x90000000>;
+qcom,freq-domain = <0x03 0x00 0x04>;
+capacity-dmips-mhz = <0x400>;
+CPU4: cpu@400 {
+compatible = "qcom,kryo";
+reg = <0x00 0x400>;
+enable-method = "psci";
+cpu-release-addr = <0x00 0x90000000>;
+qcom,freq-domain = <0x03 0x01 0x04>;
+capacity-dmips-mhz = <0x766>;
+CPU5: cpu@500 {
+compatible = "qcom,kryo";
+reg = <0x00 0x500>;
+enable-method = "psci";
+cpu-release-addr = <0x00 0x90000000>;
+qcom,freq-domain = <0x03 0x01 0x04>;
+capacity-dmips-mhz = <0x766>;
+CPU6: cpu@600 {
+compatible = "qcom,kryo";
+reg = <0x00 0x600>;
+enable-method = "psci";
+cpu-release-addr = <0x00 0x90000000>;
+qcom,freq-domain = <0x03 0x01 0x04>;
+capacity-dmips-mhz = <0x766>;
+CPU7: cpu@700 {
+compatible = "qcom,kryo";
+reg = <0x00 0x700>;
+enable-method = "psci";
+cpu-release-addr = <0x00 0x90000000>;
+qcom,freq-domain = <0x03 0x02 0x04>;
+capacity-dmips-mhz = <0x766>;
+cluster0 {
+cpu = <0x0c>;
+cpu = <0x0d>;
+cpu = <0x0e>;
+cpu = <0x0f>;
+cluster1 {
+cpu = <0x10>;
+cpu = <0x11>;
+cpu = <0x12>;
+cluster2 {
+cpu = <0x13>;
+
+## GICv3 (lines 2765-2776)
+intc: interrupt-controller@17a00000 {
+compatible = "arm,gic-v3";
+#interrupt-cells = <0x03>;
+interrupt-controller;
+#redistributor-regions = <0x01>;
+redistributor-stride = <0x00 0x20000>;
+reg = <0x17a00000 0x10000 0x17a60000 0x100000>;
+interrupts = <0x01 0x09 0x04>;
+phandle = <0x01>;
+};
+
+qcom,chd_silver {
+
+## arch timer (lines 2816-2823)
+arch_timer: timer {
+compatible = "arm,armv8-timer";
+interrupts = <0x01 0x0d 0xff08 0x01 0x0e 0xff08 0x01 0x0b 0xff08 0x01 0x0c 0xff08>;
+clock-frequency = <0x124f800>;
+phandle = <0x2a1>;
+};
+
+memtimer: timer@17c20000 {
+#address-cells = <0x01>;
+
+## watchdog (lines 2803-2814)
+wdog: qcom,wdt@17c10000 {
+compatible = "qcom,msm-watchdog";
+reg = <0x17c10000 0x1000>;
+reg-names = "wdt-base";
+interrupts = <0x00 0x00 0x04 0x00 0x01 0x04>;
+qcom,bark-time = <0x4e20>;
+qcom,pet-time = <0x3a98>;
+qcom,wakeup-enable;
+qcom,ipi-ping;
+phandle = <0x2a0>;
+};
+
+arch_timer: timer {
+
+## reserved-memory nodes (name, reg, no-map/compatible)
+hyp_mem: hyp_region@80000000: no-map; reg = <0x00 0x80000000 0x00 0x600000>;
+xbl_aop_mem: xbl_aop_region@80700000: no-map; reg = <0x00 0x80600000 0x00 0x260000>;
+cmd_db: reserved-memory@80860000: reg = <0x00 0x80860000 0x00 0x20000>; compatible = "qcom,cmd-db"; no-map;
+reserved_xbl_uefi_log: res_xbl_uefi_log_region@80880000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x80880000 0x00 0x14000>;
+smem_mem: smem_region@80900000: no-map; reg = <0x00 0x80900000 0x00 0x200000>;
+removed_mem: removed_region@80b00000: no-map; reg = <0x00 0x80b00000 0x00 0x5300000>;
+pil_camera_mem: pil_camera_region@86200000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x86200000 0x00 0x500000>;
+pil_wlan_fw_mem: pil_wlan_fw_region@86700000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x86700000 0x00 0x100000>;
+pil_ipa_fw_mem: pil_ipa_fw_region@86800000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x86800000 0x00 0x10000>;
+pil_ipa_gsi_mem: pil_ipa_gsi_region@86810000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x86810000 0x00 0xa000>;
+pil_gpu_mem: pil_gpu_region@8681a000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x8681a000 0x00 0x2000>;
+pil_npu_mem: pil_npu_region@86900000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x86900000 0x00 0x500000>;
+pil_video_mem: pil_video_region@86e00000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x86e00000 0x00 0x500000>;
+pil_cvp_mem: pil_cvp_region@87300000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x87300000 0x00 0x500000>;
+pil_cdsp_mem: pil_cdsp_region@87800000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x87800000 0x00 0x1400000>;
+pil_slpi_mem: pil_slpi_region@88c00000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x88c00000 0x00 0x2f00000>;
+pil_adsp_mem: pil_adsp_region@8bb00000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x8bb00000 0x00 0x2500000>;
+pil_spss_mem: pil_spss_region@8e000000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x8e000000 0x00 0x100000>;
+cdsp_secure_heap: cdsp_secure_heap@8e100000: compatible = "removed-dma-pool"; no-map; reg = <0x00 0x8e100000 0x00 0x4600000>;
+adsp_mem: adsp_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0xc00000>;
+sdsp_mem: sdsp_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0x800000>;
+cdsp_mem: cdsp_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0x400000>;
+cont_splash_memory: cont_splash_region@9c000000: reg = <0x00 0x9c000000 0x00 0x2300000>; label = "cont_splash_region";
+disp_rdump_memory: disp_rdump_region@9c000000: reg = <0x00 0xb0400000 0x00 0x1000000>; label = "disp_rdump_region"; compatible = "removed-dma-pool"; no-map;
+dfps_data_memory: dfps_data_region@9e300000: reg = <0x00 0x9e300000 0x00 0x100000>; label = "dfps_data_region";
+dump_mem: mem_dump_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0x2800000>;
+sp_mem: sp_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0x1000000>;
+user_contig_mem: user_contig_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0x1000000>;
+qseecom_mem: qseecom_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0x1400000>;
+qseecom_ta_mem: qseecom_ta_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0x1000000>;
+secure_display_memory: secure_display_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0xa400000>;
+cnss_wlan_mem: cnss_wlan_region: compatible = "shared-dma-pool"; reusable; size = <0x00 0x1400000>;
+linux,cma: compatible = "shared-dma-pool"; reusable; size = <0x00 0x2000000>;
+mailbox_mem: mailbox_region: compatible = "shared-dma-pool"; no-map; size = <0x00 0x20000>;
+
+## cont_splash_region (exact)
+cont_splash_memory: cont_splash_region@9c000000 {
+reg = <0x00 0x9c000000 0x00 0x2300000>;
+label = "cont_splash_region";
+phandle = <0x52b>;
+};
+
+
+## display controllers
+mdss_mdp: qcom,mdss_mdp@ae00000 {
+  compatible = "qcom,sde-kms";
+  reg = <0xae00000 0x84208 0xaeb0000 0x2008 0xaeac000 0x214 0xae8f000 0x2c 0xaf50000 0x38>;
+  reg-names = "mdp_phys", "vbif_phys", "regdma_phys", "sid_phys", "swfuse_phys";
+  clocks = <0x15 0x18 0x15 0x19 0x15 0x1a 0x6b 0x00 0x6b 0x2a 0x6b 0x36 0x6b 0x2c 0x6b 0x32>;
+  clock-names = "gcc_iface", "gcc_bus", "gcc_nrt_bus", "iface_clk", "core_clk", "vsync_clk", "lut_clk", "rot_clk";
+mdss_dsi0: qcom,mdss_dsi_ctrl0@ae94000 {
+  compatible = "qcom,dsi-ctrl-hw-v2.4";
+  reg = <0xae94000 0x400 0xaf08000 0x04 0xae6b800 0x300>;
+  reg-names = "dsi_ctrl", "disp_cc_base", "mdp_intf_base";
+  clocks = <0x6b 0x02 0x6b 0x03 0x6b 0x05 0x6b 0x2e 0x6b 0x2f 0x6b 0x26>;
+  clock-names = "byte_clk", "byte_clk_rcg", "byte_intf_clk", "pixel_clk", "pixel_clk_rcg", "esc_clk";
+  reg = <0x00>;
+mdss_dsi_phy0: qcom,mdss_dsi_phy0@ae94400 {
+  compatible = "qcom,dsi-phy-v4.1";
+  reg = <0xae94400 0x7c0 0xae94200 0x100>;
+  reg-names = "dsi_phy", "dyn_refresh_base";
+  reg = <0x00>;
+mdss_dsi0_pll: qcom,mdss_dsi_pll@ae94900 {
+  compatible = "qcom,mdss_dsi_pll_7nm_v4_1";
+  reg = <0xae94900 0x260 0xae94400 0x800 0xaf03000 0x08 0xae94200 0x100>;
+  reg-names = "pll_base", "phy_base", "gdsc_base", "dynamic_pll_base";
+  clocks = <0x6b 0x00>;
+  clock-names = "iface_clk";
+# (mdss_dsi1_pll reg 0xae96900 omitted)
+
+## panel k11a_38_08_0a key properties (lines 24074-24312)
+  qcom,mdss-dsi-panel-name = "xiaomi 38 08 0a cmd mode dsc dsi panel";
+  qcom,mdss-dsi-panel-type = "dsi_cmd_mode";
+  qcom,mdss-dsi-bpp = <0x18>;
+  qcom,dsi-ctrl-num = <0x00>;
+  qcom,dsi-phy-num = <0x00>;
+  qcom,mdss-dsi-traffic-mode = "burst_mode";
+  qcom,mdss-dsi-reset-sequence = <0x00 0x0c 0x01 0x0a>;
+  qcom,mdss-pan-physical-width-dimension = <0x46>;
+  qcom,mdss-pan-physical-height-dimension = <0x9b>;
+  qcom,panel-supply-entries = <0x54d>;
+  qcom,mdss-dsi-bl-pmic-control-type = "bl_ctrl_dcs";
+  qcom,mdss-dsi-bl-min-level = <0x01>;
+  qcom,mdss-dsi-bl-max-level = <0xfff>;
+  qcom,mdss-brightness-max-level = <0xfff>;
+  qcom,mdss-brightness-init-level = <0x218>;
+  qcom,platform-te-gpio = <0x65 0x42 0x00>;
+  qcom,platform-reset-gpio = <0x65 0x0c 0x00>;
+
+## touch: spi@990000 and focaltech@0 (lines 28984-29030)
+  compatible = "qcom,spi-geni";
+  reg = <0x990000 0x4000>;
+  pinctrl-0 = <0x1da 0x5c1>;
+  pinctrl-1 = <0x1db 0x5c2>;
+  interrupts = <0x00 0x25d 0x04>;
+  spi-max-frequency = <0x2faf080>;
+  status = "ok";
+  focaltech@0 {
+  status = "ok";
+  compatible = "focaltech,fts";
+  spi-max-frequency = <0x5b8d80>;
+  interrupts = <0x27 0x2008>;
+  pinctrl-0 = <0x355>;
+  pinctrl-1 = <0x356 0x357>;
+  vdd-supply = <0x2e1>;
+  vcc_i2c-supply = <0x2d8>;
+  focaltech,reset-gpio = <0x65 0x21 0x00>;
+  focaltech,irq-gpio = <0x65 0x27 0x2008>;
+  focaltech,max-touch-number = <0x0a>;
+  focaltech,display-coords = <0x00 0x00 0x21c0 0x4b00>;
+  compatible = "qcom,spi-geni";
+  pinctrl-0 = <0x1dc>;
+  pinctrl-1 = <0x1dd>;
+
+## touch pinmux and regulators
+pmx_ts_active {
+pmx_ts_int_suspend {
+pmx_ts_reset_suspend {
+ts_cs_active {
+ts_cs_suspend {
+qupv3_se4_spi_pins: qupv3_se4_spi_pins {
+pm8150a_l10: L10C: regulator-pm8150a-l10 {
+  regulator-name = "pm8150a_l10";
+  regulator-min-microvolt = <0x2dc6c0>;
+  regulator-max-microvolt = <0x328980>;
+pm8150a_l1: L1C: regulator-pm8150a-l1 {
+  regulator-name = "pm8150a_l1";
+  regulator-min-microvolt = <0x1b7740>;
+  regulator-max-microvolt = <0x1b7740>;
+
+## USB (lines 18552-18600)
+  compatible = "qcom,dwc-usb3-msm";
+  reg = <0xa600000 0x100000>;
+  compatible = "snps,dwc3";
+  reg = <0xa600000 0xd93c>;
+  interrupts = <0x00 0x85 0x04>;
+  usb-phy = <0x185 0x445>;
+  maximum-speed = "high-speed";
+  dr_mode = "drd";
+
+## UFS host (lines 5824-5845)
+  compatible = "qcom,ufshc";
+  reg = <0x1d84000 0x3000 0x1d90000 0x8000>;
+  reg-names = "ufs_mem", "ufs_ice";
+  interrupts = <0x00 0x109 0x04>;
+  phys = <0x77>;
+  lanes-per-direction = <0x02>;
+  status = "ok";
+  vcc-supply = <0x2d4>;
+
+## GPU / kgsl
+msm_gpu: qcom,kgsl-3d0@3d00000 {
+  compatible = "qcom,kgsl-3d0", "qcom,kgsl-3d";
+  reg = <0x3d00000 0x40000 0x3d61000 0x800 0x3de0000 0x10000 0x3d8b000 0x2000 0x6900000 0x80000>;
+  interrupts = <0x00 0x12c 0x04>;
+
+## FastRPC / DSP / NPU loader nodes
+qcom,turing@8300000 {
+  compatible = "qcom,pil-tz-generic";
+  reg = <0x8300000 0x100000>;
+  qcom,pas-id = <0x12>;
+  qcom,smem-id = <0x259>;
+  qcom,sysmon-id = <0x07>;
+  qcom,ssctl-instance-id = <0x17>;
+  qcom,firmware-name = "cdsp";
+  memory-region = <0x99>;
+  compatible = "qcom,pil-tz-generic";
+  reg = <0xaab0000 0x2000>;
+  qcom,pas-id = <0x09>;
+  qcom,firmware-name = "venus";
+  memory-region = <0x9d>;
+  compatible = "qcom,pil-tz-generic";
+  reg = <0x188101c 0x04 0x1881024 0x04 0x1881028 0x04 0x188103c 0x04 0x1882014 0x04>;
+  qcom,pas-id = <0x0e>;
+  qcom,firmware-name = "spss";
+  memory-region = <0x89>;
+qcom,npu@9800000 {
+  compatible = "qcom,pil-tz-generic";
+  reg = <0x9800000 0x800000>;
+  qcom,pas-id = <0x17>;
+  qcom,firmware-name = "npu";
+  memory-region = <0x9f>;
+  memory-region = <0xa3>;
+  compatible = "qcom,msm-fastrpc-compute";
+  qcom,fastrpc-adsp-audio-pdr;
+  qcom,fastrpc-adsp-sensors-pdr;
+  qcom,secure-domains = <0x07>;
+  label = "cdsprpc-smd";
+  label = "cdsprpc-smd";
+  label = "cdsprpc-smd";
+  label = "cdsprpc-smd";
+msm_fastrpc: qcom,msm_fastrpc {
+  compatible = "qcom,msm-fastrpc-compute";
+  qcom,fastrpc-adsp-audio-pdr;
+  qcom,fastrpc-adsp-sensors-pdr;
+  qcom,secure-domains = <0x07>;
+  label = "cdsprpc-smd";
+  label = "cdsprpc-smd";
+  label = "cdsprpc-smd";
+  label = "cdsprpc-smd";
+  label = "cdsprpc-smd";
+  label = "cdsprpc-smd";
+  label = "cdsprpc-smd";
+
+## thermal-zones
+Android exposes 93 thermal_zone* devices under /sys/class/thermal.
+
+## Board embedded battery profiles
+qcom,battery-type = "K11A_FMT_4520mah";
+qcom,battery-type = "K11A_GY_4520mah";

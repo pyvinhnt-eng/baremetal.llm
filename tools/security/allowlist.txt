@@ -1,0 +1,23 @@
+# Allowlist for tools/security/scan-repo.sh
+# One entry per line: category<TAB>path-glob<TAB>reason
+# Values themselves must never be listed here; only categories, path globs and
+# a short, non-sensitive reason.
+
+# Standard Android emulator console serials: generic, not a personal device id.
+adb-serial	benchmarks/results/android-emulator/2026-12-15/meta/device-info-smollm2-135m-q4_0-aarch64.json	generic Android emulator serial, not a physical device identifier
+adb-serial	benchmarks/results/android-emulator/2026-12-15/meta/manifest-smollm2-135m-q4_0-aarch64.json	generic Android emulator serial, not a physical device identifier
+adb-serial	docs/android.md	generic Android emulator serial in usage example, not a physical device identifier
+adb-serial	docs/benchmark-report.md	generic Android emulator serial in benchmark environment description
+adb-serial	docs/screenshots/phase14/android-emulator/README.md	generic Android emulator serial in emulator instructions
+
+
+# Acceptable non-device findings.
+email	docs/phase21/k-quants.md	AI co-author no-reply address in historical commit trailer, not a personal address
+gitleaks:generic-api-key	tools/models/fetch.sh	false positive on model file download path strings, no credential
+gitleaks:generic-api-key	tools/bench/phase22.py	false positive on environment variable name tuple, no credential
+agent-layout-path	tools/security/sanitize-evidence.py	rule definitions for the agent-layout sanitiser, not real paths
+agent-layout-path	tools/security/tests/test_sanitize.py	synthetic test fixtures for the agent-layout sanitiser
+hardware-unit-id	tools/security/tests/test_sanitize.py	synthetic hardware-id fixtures for the sanitiser tests
+email	tools/release/tests/test-stage-source-exclude.sh	reserved .invalid placeholder identity for a scratch git repo in the test
+gitleaks:generic-api-key	tools/release/tests/test-build-release-args.sh	fake marker values used to prove signing secrets never reach xtrace output
+store-password	tools/release/tests/test-export.sh	planted fake secret proving the verifier ignores an export-supplied allowlist

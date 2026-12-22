@@ -1,0 +1,9 @@
+INSTRUMENTATION_RESULT: failed=cancelMidDecodeCommitsPartialAndContinues — AssertionError: cancel should land after at least one decoded token; cancelMidPrefillRollsBackAndContinues — AssertionError: expected:<33> but was:<43>; cancelledPartialUiTokensMatchCommittedAssistantTokens — ComparisonFailure: expected:<[committed_partial]> but was:<[rolled_back]>; multiTurnReusesKvCache — ComparisonFailure: expected a raw-continuation test model (stories260K) expected:<[raw]> but was:<[chatml]>; newConversationResetsContext — AssertionError: expected:<12> but was:<22>
+INSTRUMENTATION_RESULT: ok=false
+INSTRUMENTATION_RESULT: passed=exportVerificationRequiresExactBytes,lifecycleBackendSwitchSupported,lifecycleCancelEndsGenerationBeforeNextTurn,lifecycleEveryBackendGenerates,lifecycleLoadPrefillGenerate,lifecycleMemoryReturnsAfterTwentyCycles,lifecycleProvenanceNamesRealBackend,lifecycleRepeatedSessions,lifecycleStopDuringPrefill,lifecycleUnsupportedBackendRefusedWithReason,longGenerationExceeds512Tokens,nativeMetricsReportsSharedTelemetry,settingsValidationRejectsInvalidCombinations
+INSTRUMENTATION_RESULT: skipped=chatPrefillTiming — timing run only with -e timing 1; lifecycleModelSwitch — no second model: pass -e model2 PATH
+INSTRUMENTATION_RESULT: tests_failed=5
+INSTRUMENTATION_RESULT: tests_passed=13
+INSTRUMENTATION_RESULT: tests_run=20
+INSTRUMENTATION_RESULT: tests_skipped=2
+INSTRUMENTATION_CODE: 0

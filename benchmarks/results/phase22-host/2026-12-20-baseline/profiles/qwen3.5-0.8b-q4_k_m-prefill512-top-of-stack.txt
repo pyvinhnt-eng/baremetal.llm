@@ -1,0 +1,30 @@
+Sort by top of stack, same collapsed (when >= 5):
+        backend_aarch64::neon::matmul_q4_k::hcdd1a49fcd09e826  (in bmllm)        6074
+        backend_aarch64::neon::matmul_q6_k::h39c7af56528590e8  (in bmllm)        3565
+        std::sys::backtrace::__rust_begin_short_backtrace::hf5dff716bfb884bb  (in bmllm)        1680
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::delta_net_step::h898aa71c4d42dfb5  (in bmllm)        1232
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::attention_head::hc66953d23161d08a  (in bmllm)        709
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::matvec::h9c07e4fc8b450101  (in bmllm)        463
+        inference_core::matmul_pooled::_$u7b$$u7b$closure$u7d$$u7d$::hf1d236b1dc1a37b6  (in bmllm)        220
+        inference_core::matmul_pooled::h54c984c6978eb870  (in bmllm)        173
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::conv_silu::hd391a1915d7746e3  (in bmllm)        148
+        _$LT$platform_hosted..ThreadPool$u20$as$u20$platform_api..WorkerPool$GT$::run::h830edf578e78a864  (in bmllm)        92
+        mach_absolute_time  (in libsystem_kernel.dylib)        87
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::silu_mul::he5d78eb9777f6a95  (in bmllm)        76
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::quantize_row_q8_k::hda86c00863a05bed  (in bmllm)        75
+        _$LT$inference_core..qwen35..QwenRecurrentExecutor$u20$as$u20$exec_graph..exec..NodeExecutor$GT$::execute::hcbae0e0dcbb52001  (in bmllm)        64
+        inference_core::qwen35::QwenRecurrentExecutor::exec_conv_silu::_$u7b$$u7b$closure$u7d$$u7d$::hae987d4c5d18aca5  (in bmllm)        45
+        inference_core::qwen35::QwenRecurrentExecutor::exec_l2_norm::_$u7b$$u7b$closure$u7d$$u7d$::h65dc0cd1b4e9a862  (in bmllm)        34
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::rmsnorm::h5996ba0bf3c6d448  (in bmllm)        24
+        inference_core::qwen35::QwenRecurrentExecutor::exec_delta_net_step::_$u7b$$u7b$closure$u7d$$u7d$::h53241559e091d3e8  (in bmllm)        22
+        inference_core::qwen35::QwenRecurrentExecutor::exec_gated_silu::_$u7b$$u7b$closure$u7d$$u7d$::heb6a6c7363802af2  (in bmllm)        22
+        _platform_memmove  (in libsystem_platform.dylib)        17
+        backend_aarch64::neon::softmax::hd244496dcde2d1cd  (in bmllm)        12
+        compute::WeightMatrix::row::h99c994306bf41ea3  (in bmllm)        12
+        inference_core::qwen35::QwenAttentionExecutor::exec_sigmoid_mul::_$u7b$$u7b$closure$u7d$$u7d$::hdb9b7a75f092faf4  (in bmllm)        11
+        inference_core::qwen35::qwen_attention_layer::_$u7b$$u7b$closure$u7d$$u7d$::h40c61687496b8cc1  (in bmllm)        11
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::axpy::h883878e68bc65c08  (in bmllm)        8
+        inference_core::qwen35::qwen_attention_layer::hcf2ff0b4c4aeed31  (in bmllm)        7
+        _$LT$backend_aarch64..Aarch64$u20$as$u20$compute..Backend$GT$::matmul::hcc0f1088c95b98d3  (in bmllm)        5
+        __psynch_cvwait  (in libsystem_kernel.dylib)        5
+

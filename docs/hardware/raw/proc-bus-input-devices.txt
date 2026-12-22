@@ -1,0 +1,102 @@
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="xiaomi-touch"
+P: Phys=xiaomi-touch/input0
+S: Sysfs=/devices/virtual/input/input0
+U: Uniq=
+H: Handlers=event0 cpufreq 
+B: PROP=0
+B: EV=3
+B: KEY=80000 1 0 0 0 0
+
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="qpnp_pon"
+P: Phys=qpnp_pon/input0
+S: Sysfs=/devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.qcom,spmi:qcom,pm8150@0:qcom,power-on@800/input/input1
+U: Uniq=
+H: Handlers=event1 cpufreq 
+B: PROP=0
+B: EV=3
+B: KEY=14000000000000 0
+
+I: Bus=001c Vendor=0000 Product=0000 Version=0000
+N: Name="fts_ts"
+P: Phys=
+S: Sysfs=/devices/platform/soc/990000.spi/spi_master/spi1/spi1.0/input/input2
+U: Uniq=
+H: Handlers=event2 kgsl cpufreq 
+B: PROP=2
+B: EV=b
+B: KEY=400000400 0 0 8000 10168000000000 4d04081460000
+B: ABS=260800000000000
+
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="uinput-goodix"
+P: Phys=
+S: Sysfs=/devices/virtual/input/input3
+U: Uniq=
+H: Handlers=event3 cpufreq 
+B: PROP=0
+B: EV=3
+B: KEY=3100000 40000800 1c16c000000000 0
+
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="aw8697_haptic"
+P: Phys=
+S: Sysfs=/devices/platform/soc/a8c000.i2c/i2c-2/2-005a/input/input4
+U: Uniq=
+H: Handlers=event4 
+B: PROP=0
+B: EV=200001
+B: FF=120070000 0
+
+I: Bus=0019 Vendor=0001 Product=0001 Version=0100
+N: Name="gpio-keys"
+P: Phys=gpio-keys/input0
+S: Sysfs=/devices/platform/soc/soc:gpio_keys/input/input5
+U: Uniq=
+H: Handlers=event5 cpufreq 
+B: PROP=0
+B: EV=3
+B: KEY=8000000000000 0
+
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="kona-mtp-snd-card Headset Jack"
+P: Phys=ALSA
+S: Sysfs=/devices/platform/soc/soc:qcom,msm-audio-apr/soc:qcom,msm-audio-apr:qcom,q6core-audio/soc:qcom,msm-audio-apr:qcom,q6core-audio:sound/sound/card0/input6
+U: Uniq=
+H: Handlers=event6 
+B: PROP=0
+B: EV=21
+B: SW=d4
+
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="kona-mtp-snd-card Button Jack"
+P: Phys=ALSA
+S: Sysfs=/devices/platform/soc/soc:qcom,msm-audio-apr/soc:qcom,msm-audio-apr:qcom,q6core-audio/soc:qcom,msm-audio-apr:qcom,q6core-audio:sound/sound/card0/input7
+U: Uniq=
+H: Handlers=event7 cpufreq 
+B: PROP=0
+B: EV=3
+B: KEY=3e 400000000 0 0 0
+
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="kona-mtp-snd-card USB_3_5 Jack"
+P: Phys=ALSA
+S: Sysfs=/devices/platform/soc/soc:qcom,msm-audio-apr/soc:qcom,msm-audio-apr:qcom,q6core-audio/soc:qcom,msm-audio-apr:qcom,q6core-audio:sound/sound/card0/input8
+U: Uniq=
+H: Handlers=event8 
+B: PROP=0
+B: EV=21
+B: SW=14
+
+I: Bus=0006 Vendor=0666 Product=0888 Version=0000
+N: Name="uinput-fpc"
+P: Phys=
+S: Sysfs=/devices/virtual/input/input9
+U: Uniq=
+H: Handlers=event9 cpufreq 
+B: PROP=0
+B: EV=b
+B: KEY=168000000000 0
+B: ABS=4
+

@@ -1,0 +1,14 @@
+[package]
+name = "paged-weights"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Bounded out-of-core GGUF weight provider: header descriptors, row-range frames, pinning and cancellation"
+
+[dependencies]
+storage-api = { path = "../storage-api" }
+compute.workspace = true
+model-format.workspace = true
+
+[lints]
+workspace = true

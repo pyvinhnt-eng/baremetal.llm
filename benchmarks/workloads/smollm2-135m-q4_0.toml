@@ -1,0 +1,46 @@
+# Phase 18G comparable workload configuration (one config, all runners).
+# Model: SmolLM2-135M Q4_0 (llama.cpp pinned conversion, Apache-2.0).
+# Prompt token ids are the frozen benchmark corpus tokenized with this model's
+# tokenizer, repeated/truncated to 128 tokens with BOS first
+# (benchmark::prompt::build_prompt). Every runner must run these exact token
+# ids; the compare tool refuses records whose model sha, quant, prompt tokens,
+# context length or generated-token count differ.
+schema_version = 1
+name = "smollm2-135m-q4_0"
+
+[model]
+file = "models/smollm2-135m-q4_0.gguf"
+sha256 = "49c84fe2890d8ddeefd3ad21d1034eb1dfc0a1da533a48f0218ad0818c198bd1"
+quantization = "f32,q4_0"
+architecture = "llama"
+
+[workload]
+prompt_tokens = [6403, 1980, 253, 655, 665, 436, 253, 1165, 33059, 335, 253, 42585, 5432, 30, 5081, 9053, 260, 40061, 30324, 260, 5692, 24224, 284, 1150, 260, 17559, 588, 338, 13768, 856, 1042, 480, 970, 1478, 738, 260, 3605, 913, 30, 378, 701, 281, 260, 6560, 12274, 260, 40061, 975, 260, 1420, 2093, 6344, 28, 908, 645, 12862, 31656, 260, 8393, 284, 5249, 4993, 260, 4433, 30, 1963, 4339, 5738, 253, 1805, 8180, 6612, 351, 253, 8725, 9741, 284, 3413, 260, 40061, 638, 260, 17559, 4147, 30, 909, 4342, 874, 260, 20933, 18173, 28, 260, 2577, 47800, 284, 260, 986, 18606, 338, 4642, 260, 1109, 7247, 30, 2306, 17443, 5054, 284, 4150, 897, 2202, 281, 253, 20797, 30, 1848, 3163, 260, 2251, 2163, 6184, 670, 4325, 856, 2915, 28, 284]
+context_len = 2048
+output_tokens = 32
+workers = 4
+# Affinity requested from every runner. `platform-default` means: Android
+# hosted threads follow the OS scheduler (recorded as unavailable in
+# provenance); bare-metal kernel uses its default main-core + pool mask.
+affinity = "platform-default"
+# "warm": model already resident after a warm-up load/repetition; "cold" is an
+# allowed value for a runner that explicitly evicts caches before the timed
+# runs. Compare refuses warm vs cold mismatches.
+load_mode = "warm"
+# 2 measured repetitions keep the whole run inside the fail-closed no-sensor
+# thermal envelope (30 s) on 4-core QEMU TCG, so host and QEMU run the same
+# comparable workload config. A device window can raise this in a new config.
+warmup_runs = 1
+measured_runs = 2
+stop_at_eos = false
+ui_enabled = false
+
+[sampler]
+temperature = 0.0
+top_k = 0
+top_p = 1.0
+seed = 0
+
+[preconditions]
+thermal = "device cool to touch; start thermal/battery temperature recorded per run; 10 s cooldown between runners"
+battery = ">= 50 percent and not charging during the run, or stable USB power with level recorded"

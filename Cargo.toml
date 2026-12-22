@@ -1,0 +1,83 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/platform-api",
+    "crates/touch-transform",
+    "crates/usb-acm",
+    "crates/compute",
+    "crates/backend-api",
+    "crates/exec-graph",
+    "crates/model-format",
+    "crates/tokenizer",
+    "crates/inference-core",
+    "crates/benchmark",
+    "crates/telemetry",
+    "crates/tui",
+    "backends/scalar",
+    "backends/aarch64",
+    "backends/mock-accel",
+    "platform/hosted",
+    "drivers/framebuffer",
+    "tools/benchcmp",
+    "tools/mkdisk",
+    "drivers/input",
+    "drivers/sm8250",
+    "crates/block-device",
+    "crates/storage-api",
+    "crates/gpt",
+    "crates/model-store",
+    "crates/paged-weights",
+    "crates/fs-fat32",
+    "crates/fs-exfat",
+    "crates/fs-mount",
+    "crates/persist",
+    "tests/reliability",
+]
+# The freestanding kernel and the Android JNI library are built per-target and
+# are excluded from host `cargo test --workspace`. OUNPU-using integration
+# adapters are separate workspaces under `integrations/` (C21-2).
+# `crates/qcom-ipc` is a separate research workspace: its wire layouts and
+# protocol model follow GPL-2.0 Linux sources, so it stays out of the public
+# snapshot until the owner's licensing review (F23-LIC-1, Phase 23.1).
+exclude = ["kernel", "platform/android", "integrations", "fuzz", "crates/qcom-ipc"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.94"
+repository = "https://github.com/quanliew28/baremetal.llm"
+
+[workspace.dependencies]
+platform-api = { path = "crates/platform-api" }
+compute = { path = "crates/compute" }
+backend-api = { path = "crates/backend-api" }
+exec-graph = { path = "crates/exec-graph" }
+model-format = { path = "crates/model-format" }
+tokenizer = { path = "crates/tokenizer" }
+inference-core = { path = "crates/inference-core" }
+benchmark = { path = "crates/benchmark" }
+model-store = { path = "crates/model-store" }
+paged-weights = { path = "crates/paged-weights" }
+telemetry = { path = "crates/telemetry" }
+tui = { path = "crates/tui" }
+persist = { path = "crates/persist" }
+backend-scalar = { path = "backends/scalar" }
+backend-aarch64 = { path = "backends/aarch64" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+panic = "abort"
+debug = 1
+
+[profile.dev]
+panic = "abort"

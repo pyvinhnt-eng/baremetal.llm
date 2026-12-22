@@ -1,0 +1,16 @@
+/sys/module/ramoops/parameters/:
+console_size=2097152
+dump_oops=1
+ecc=0
+ftrace_size=0
+mem_address=2952790016 (0xB0000000)
+mem_size=4194304 (4 MiB)
+mem_type=0
+pmsg_size=2097152
+record_size=0
+/sys/devices/platform/ramoops.0/driver -> ramoops
+/sys/fs/pstore/ empty at read time (mounted pstore)
+/proc/iomem: b0000000-b03fffff : reserved
+/proc/mtd: mtd0: 01000000 00200000 "block2mtd: /dev/block/sda15"
+cmdline: ramoops_memreserve=4M block2mtd.block2mtd=/dev/block/sda15,2097152 mtdoops.mtddev=0 mtdoops.record_size=2097152 mtdoops.dump_oops=0 printk.always_kmsg_dump=1
+Live FDT has no /reserved-memory/ramoops node.

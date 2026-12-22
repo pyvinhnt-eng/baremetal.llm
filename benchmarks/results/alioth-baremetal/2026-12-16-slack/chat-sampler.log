@@ -1,0 +1,19 @@
+What is the capital of France?
+bot> The capital of France is Paris.
+BMLLM: CHAT turn prompt=16 reply=8 stop=eot prefill_tok_s=436.16 decode_tok_s=176.68 ttft_ms=36.976 ctx=24/2048
+you> And of Germany?
+bot> The capital of Germany is Berlin.
+BMLLM: CHAT turn prompt=13 reply=8 stop=eot prefill_tok_s=418.33 decode_tok_s=170.83 ttft_ms=31.372 ctx=45/2048
+you> Explain what a CPU cache is in two sentences.
+bot> A CPU cache, also known as a cache, is a small, fast, and fast-to-use memory that caches the results of previous instructions so that the CPU can access the most recently used data.
+BMLLM: CHAT turn prompt=19 reply=44 stop=eot prefill_tok_s=382.76 decode_tok_s=165.52 ttft_ms=49.913 ctx=108/2048
+you> Give me three tips for staying focused.
+bot> 1. Set your alarm 15 minutes before your work session.
+2. Take a few deep breaths before you start your work session.
+3. Use a timer or a timer on your computer or phone to keep yourself focused.
+BMLLM: CHAT turn prompt=17 reply=49 stop=eot prefill_tok_s=351.24 decode_tok_s=150.04 ttft_ms=48.667 ctx=174/2048
+you> Write a short poem about the sea.
+bot> 1. The sea, a boundless, unending, endless,
+2. A vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast, vast
+BMLLM: CHAT turn prompt=17 reply=256 stop=limit prefill_tok_s=319.53 decode_tok_s=138.65 ttft_ms=53.486 ctx=448/2048
+you> 

@@ -1,0 +1,72 @@
+BMLLM: usb-acm: INIT OK (DWC3 device mode; reusing ABL clock/PHY state; test VID:PID 1209:0001)
+
+BMLLM: alioth stage2 boot_el=1 image=0xa0080000..0xa4da0820 dtb=0xafdff000 size=844107
+BMLLM: alioth stage2 model="Qualcomm Technologies, Inc. xiaomi alioth" compatible="qcom,kona-mtp" ramoops=0xb0000000+0x400000
+BMLLM: alioth memory base=0x80000000 size=0x3bb00000
+BMLLM: alioth memory base=0xc0000000 size=0x1c0000000
+BMLLM: alioth stage2 reserved-memory nodes=22 (all excluded from heap)
+BMLLM: alioth cpu neon=true fp16=true dotprod=true i8mm=false sve=false pfr0=0x0000000011112222 isar0=0x0000100010211120 isar1=0x0000000000100001
+BMLLM: alioth dma-pool base=0x808a0000 size=0x8000
+BMLLM: alioth heap-extent base=0x80894000 size=0xc000
+BMLLM: alioth heap-extent base=0x808a8000 size=0x58000
+BMLLM: alioth heap-extent base=0x85e00000 size=0x400000
+BMLLM: alioth heap-extent base=0x8681c000 size=0xe4000
+BMLLM: alioth heap-extent base=0x92700000 size=0x9900000
+BMLLM: alioth heap-extent base=0x9e400000 size=0x1c80000
+BMLLM: alioth heap-extent base=0xa4da0820 size=0xb05e7e0
+BMLLM: alioth heap-extent base=0xafecd14b size=0x132eb5
+BMLLM: alioth heap-extent base=0xb1400000 size=0xa700000
+BMLLM: alioth heap-extent base=0xc0000000 size=0x1c0000000
+BMLLM: alioth heap free=0x1e1359690 total=0x1e1359690 blocks=10 exclusions=27
+BMLLM: alioth gicv3 dist=0x17a00000+0x10000 redist=0x17a60000+0x100000
+BMLLM: alioth timer intid=27 cntfrq=19200000Hz (expected 19200000Hz on alioth)
+BMLLM: alioth psci method=Smc cpus_in_dtb=8
+BMLLM: failsafe reset_on_fatal=true deadline=600s wdt=armed (bite 13 s, pet 100 Hz)
+BMLLM: alioth smp secondaries ENABLED (PSCI CPU_ON over Smc)
+BMLLM: alioth core 0 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 1 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 2 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 3 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 4 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 5 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 6 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 7 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth smp online=8/8 workers=8
+BMLLM: cpufreq silver cpu0-3 enable=1 lut_rows=17 MHz: 300 403 518 614 691 787 883 979 1075 1171 1248 1344 1420 1516 1612 1708 1804
+BMLLM: cpufreq gold cpu4-6 enable=1 lut_rows=18 MHz: 710 825 940 1056 1171 1286 1382 1478 1574 1670 1766 1862 1958 2054 2150 2246 2342 2419
+BMLLM: cpufreq prime cpu7 enable=1 lut_rows=21 MHz: 844 960 1075 1190 1305 1401 1516 1632 1747 1862 1977 2073 2169 2265 2361 2457 2553 2649 2745 2841 3187
+BMLLM: cpufreq L3 cache enable=1 lut_rows=14 MHz: 300 403 518 614 729 825 921 1017 1132 1228 1324 1420 1516 1612
+BMLLM: cpufreq handoff silver cpu0-3: requested idx 13 = 1516 MHz, running 1516 MHz
+BMLLM: cpufreq handoff gold cpu4-6: requested idx 0 = 710 MHz, running 710 MHz
+BMLLM: cpufreq handoff prime cpu7: requested idx 0 = 844 MHz, running 844 MHz
+BMLLM: cpufreq handoff L3 cache: requested idx 10 = 1324 MHz, running 1324 MHz
+BMLLM: cpufreq handoff hottest CPU sensor 40 C
+BMLLM: cpufreq set silver cpu0-3: requested idx 16 = 1804 MHz, running 1804 MHz
+BMLLM: cpufreq set gold cpu4-6: requested idx 17 = 2419 MHz, running 2419 MHz
+BMLLM: cpufreq set prime cpu7: requested idx 20 = 3187 MHz, running 2841 MHz
+BMLLM: cpufreq set L3 cache: requested idx 13 = 1612 MHz, running 1612 MHz
+BMLLM: cpufreq set hottest CPU sensor 40 C
+BMLLM: touch on (UNVALIDATED hardware writes: SE4 clock votes, touch pins, reset GPIO)
+BMLLM: touch clocks Ok(()): vote=0x041043c0 m_ahb_halt=0x00000000 s_ahb_halt=0x80000002 se4_halt=0x00004220 rcg_cmd=0x00000000 rcg_cfg=0x00100000 se4_clocked=true off=Se4ClockOff { m_ahb_vote: false, s_ahb_vote: false, se4_vote: false, m_ahb_halted: false, s_ahb_halted: false, se4_halted: false, rcg_root_off: false }
+BMLLM: touch init ended in Failed(Timeout); continuing without touch (display/USB unaffected)
+BMLLM: usb-step E1 events pending=4 bytes DSTS=0x00037638 (handling next)
+BMLLM: usb-acm: enumerated (configured=1) events=203 event_errors=0 tx_dropped=0 rx_overflow=0 last_event=0x000010ca
+BMLLM: alioth thermal sensor: TSENS0 CPU hottest 41 C
+BMLLM: cores online_mask=0xff main_core=7
+BMLLM: pool mask=0xf0 caller=core 7 workers=4
+BMLLM: bmllm_main device=xiaomi-alioth env=physical-bare-metal cpus=8 clock_freq=19200000Hz
+BMLLM: bootargs: bmllm.stage=2 bmllm.mode=tui bmllm.smp=on bmllm.cpufreq=max bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.failsafe=reset bmllm.wdt=on bmllm.deadline=600 bmllm.touch=on (+71 other)
+BMLLM: TUI thermal allow_bounded_no_sensor=false
+BMLLM: mode=tui framebuffer=alioth input=usb-serial-diagnostic+ft3658u
+BMLLM: TUI fb-config 1080x2400
+BMLLM: TUI alioth fb 1080x2400 stride=4320 base=0x9c000000 size=0x2300000
+BMLLM: TUI safe-area insets l=48 t=110 r=48 b=90 app=984x2200
+BMLLM: TUI HOME RENDERED screen=system stats_ctx_limit=512
+BMLLM: TUI HIT system_overview 8 34 480 94
+BMLLM: TUI HIT system_diagnostics 496 34 480 94
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: TUI touch unavailable: Failed(Timeout)
+BMLLM: TUI input backends: usb-serial-diagnostic (tap X Y | swipe X1 Y1 X2 Y2 | key TEXT | enter | backspace | cancel | back | up | down | status | reboot [bootloader]); touch: ft3658u-unavailable

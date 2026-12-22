@@ -1,0 +1,18 @@
+[package]
+name = "fs-mount"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+block-device = { path = "../block-device" }
+storage-api = { path = "../storage-api" }
+fs-fat32 = { path = "../fs-fat32" }
+fs-exfat = { path = "../fs-exfat" }
+
+[dev-dependencies]
+mkdisk = { path = "../../tools/mkdisk" }
+
+[lints]
+workspace = true

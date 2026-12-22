@@ -1,0 +1,93 @@
+
+running 12 tests
+test host_tests::fence_log_is_bounded_release_fence_retires_ids_and_quarantine_rejects ... ok
+test host_tests::layer0_projection_oracle_matches_adapter_and_explains_cpu_activation_rounding ... oracle prompt_tokens=1 node=attn_q rows=576 cols=576 adapter_vs_f64=1.751109608e-6 cpu_vs_f64=5.785313621e-2 cpu_vs_q8_oracle=6.733007467e-7 check_max_tol_ratio=2.729758827e-3
+oracle prompt_tokens=1 node=attn_k rows=192 cols=576 adapter_vs_f64=1.043941438e-6 cpu_vs_f64=5.861464143e-2 cpu_vs_q8_oracle=3.880431905e-7 check_max_tol_ratio=2.315296576e-3
+oracle prompt_tokens=1 node=attn_v rows=192 cols=576 adapter_vs_f64=5.893666000e-8 cpu_vs_f64=4.551871214e-3 cpu_vs_q8_oracle=2.331728410e-8 check_max_tol_ratio=1.488411997e-3
+oracle prompt_tokens=1 node=attn_output rows=576 cols=576 adapter_vs_f64=2.478964234e-7 cpu_vs_f64=9.680320509e-4 cpu_vs_q8_oracle=1.162643457e-7 check_max_tol_ratio=2.002645899e-3
+oracle prompt_tokens=1 node=ffn_gate rows=1536 cols=576 adapter_vs_f64=9.213506473e-7 cpu_vs_f64=2.233509347e-2 cpu_vs_q8_oracle=4.161629477e-7 check_max_tol_ratio=2.837234585e-3
+oracle prompt_tokens=1 node=ffn_up rows=1536 cols=576 adapter_vs_f64=9.410298958e-7 cpu_vs_f64=2.413076535e-2 cpu_vs_q8_oracle=2.473425411e-7 check_max_tol_ratio=2.962324676e-3
+oracle prompt_tokens=1 node=ffn_down rows=576 cols=1536 adapter_vs_f64=9.659650459e-6 cpu_vs_f64=1.229093894e-1 cpu_vs_q8_oracle=7.355774869e-6 check_max_tol_ratio=8.018670907e-4
+oracle summary prompt_tokens=1: max adapter_vs_f64=9.659650459e-6 max cpu_vs_f64=1.229093894e-1 max cpu_vs_q8_oracle=7.355774869e-6
+oracle prompt_tokens=5 node=attn_q rows=576 cols=576 adapter_vs_f64=2.417180440e-6 cpu_vs_f64=5.785313621e-2 cpu_vs_q8_oracle=1.025025995e-6 check_max_tol_ratio=4.640709615e-3
+oracle prompt_tokens=5 node=attn_k rows=192 cols=576 adapter_vs_f64=1.874495524e-6 cpu_vs_f64=5.861464143e-2 cpu_vs_q8_oracle=7.512389857e-7 check_max_tol_ratio=3.610249730e-3
+oracle prompt_tokens=5 node=attn_v rows=192 cols=576 adapter_vs_f64=5.893666000e-8 cpu_vs_f64=5.111583509e-3 cpu_vs_q8_oracle=3.757440936e-8 check_max_tol_ratio=1.940216508e-3
+oracle prompt_tokens=5 node=attn_output rows=576 cols=576 adapter_vs_f64=2.772660253e-7 cpu_vs_f64=3.390990896e-3 cpu_vs_q8_oracle=1.637217792e-7 check_max_tol_ratio=2.191756664e-3
+oracle prompt_tokens=5 node=ffn_gate rows=1536 cols=576 adapter_vs_f64=1.921289140e-6 cpu_vs_f64=2.569056489e-2 cpu_vs_q8_oracle=5.019355740e-7 check_max_tol_ratio=5.908884707e-3
+oracle prompt_tokens=5 node=ffn_up rows=1536 cols=576 adapter_vs_f64=1.543633971e-6 cpu_vs_f64=2.797154710e-2 cpu_vs_q8_oracle=3.803315849e-7 check_max_tol_ratio=4.028042075e-3
+oracle prompt_tokens=5 node=ffn_down rows=576 cols=1536 adapter_vs_f64=1.831738518e-5 cpu_vs_f64=1.249006316e-1 cpu_vs_q8_oracle=9.989336831e-6 check_max_tol_ratio=1.985836685e-3
+oracle summary prompt_tokens=5: max adapter_vs_f64=1.831738518e-5 max cpu_vs_f64=1.249006316e-1 max cpu_vs_q8_oracle=9.989336831e-6
+ok
+test host_tests::ounpu_errors_and_contract_violations_map_to_typed_backend_errors ... ok
+test host_tests::ounpu_matches_f32_activation_cpu_oracle_32_tokens ... f32_activation_oracle step=0 max_abs_logit_diff=3.638744354e-3 tokens_match=true
+f32_activation_oracle step=1 max_abs_logit_diff=1.068115234e-4 tokens_match=true
+f32_activation_oracle step=2 max_abs_logit_diff=9.536743164e-5 tokens_match=true
+f32_activation_oracle step=3 max_abs_logit_diff=7.241964340e-5 tokens_match=true
+f32_activation_oracle step=4 max_abs_logit_diff=4.253387451e-4 tokens_match=true
+f32_activation_oracle step=5 max_abs_logit_diff=8.773803711e-5 tokens_match=true
+f32_activation_oracle step=6 max_abs_logit_diff=8.296966553e-5 tokens_match=true
+f32_activation_oracle step=7 max_abs_logit_diff=1.258850098e-4 tokens_match=true
+f32_activation_oracle step=8 max_abs_logit_diff=1.010894775e-4 tokens_match=true
+f32_activation_oracle step=9 max_abs_logit_diff=5.769729614e-5 tokens_match=true
+f32_activation_oracle step=10 max_abs_logit_diff=8.654594421e-5 tokens_match=true
+f32_activation_oracle step=11 max_abs_logit_diff=9.346008301e-5 tokens_match=true
+f32_activation_oracle step=12 max_abs_logit_diff=9.965896606e-5 tokens_match=true
+f32_activation_oracle step=13 max_abs_logit_diff=6.866455078e-5 tokens_match=true
+f32_activation_oracle step=14 max_abs_logit_diff=8.082389832e-5 tokens_match=true
+f32_activation_oracle step=15 max_abs_logit_diff=6.484985352e-5 tokens_match=true
+f32_activation_oracle step=16 max_abs_logit_diff=6.961822510e-5 tokens_match=true
+f32_activation_oracle step=17 max_abs_logit_diff=8.821487427e-5 tokens_match=true
+f32_activation_oracle step=18 max_abs_logit_diff=8.773803711e-5 tokens_match=true
+f32_activation_oracle step=19 max_abs_logit_diff=1.060962677e-4 tokens_match=true
+f32_activation_oracle step=20 max_abs_logit_diff=9.751319885e-5 tokens_match=true
+f32_activation_oracle step=21 max_abs_logit_diff=8.773803711e-5 tokens_match=true
+f32_activation_oracle step=22 max_abs_logit_diff=6.675720215e-5 tokens_match=true
+f32_activation_oracle step=23 max_abs_logit_diff=6.949901581e-5 tokens_match=true
+f32_activation_oracle step=24 max_abs_logit_diff=6.008148193e-5 tokens_match=true
+f32_activation_oracle step=25 max_abs_logit_diff=8.821487427e-5 tokens_match=true
+f32_activation_oracle step=26 max_abs_logit_diff=6.675720215e-5 tokens_match=true
+f32_activation_oracle step=27 max_abs_logit_diff=1.201629639e-4 tokens_match=true
+f32_activation_oracle step=28 max_abs_logit_diff=1.087188721e-4 tokens_match=true
+f32_activation_oracle step=29 max_abs_logit_diff=6.675720215e-5 tokens_match=true
+f32_activation_oracle step=30 max_abs_logit_diff=1.031458378e-4 tokens_match=true
+f32_activation_oracle step=31 max_abs_logit_diff=9.012222290e-5 tokens_match=true
+f32_activation_oracle summary: matched_tokens=32/32 max_abs_logit_diff=3.638744354e-3
+ok
+test host_tests::paged_region_requests_refused_and_paged_session_runs_cpu_with_report_reason ... ok
+test host_tests::prepared_bound_matches_ounpu_device_prepare_bound_and_output_passes_check_matmul_q8_0 ... adapter q8 shape 2x64x6: bound=18816 max_abs_err=2.335757017e-6 max_tol_ratio=9.894142988e-3 kernel=Some("vk-glsl-gemv-q8_0-f32/1")
+ok
+test host_tests::real_model_q8_weight_output_passes_ounpu_check_matmul_q8_0 ... real weight blk.0.attn_q 576x576: bound=836352 max_abs_err=9.825040479e-7 max_tol_ratio=9.051889267e-4
+ok
+test host_tests::smollm2_q8_0_calibrate_oracle_step_error ... ignored, measurement: run with --release --ignored
+test host_tests::smollm2_q8_0_detach_memory_and_failure_rollback ... ok
+test host_tests::smollm2_q8_0_held_out_prompts_stay_within_the_oracle_bound ... teacher prompt="The human heart pumps blood through" step=0 token=260 max_abs_logit_diff=6.398119926e-1 top1_match=true margin_cpu=9.661617279e-1 margin_accel=8.018913269e-1 kl_cpu_to_accel=6.839705748e-3 nll_diff_accel_minus_cpu=1.173204296e-1 accel_vs_f32_oracle=4.863739014e-5 cpu_vs_f32_oracle=6.398389339e-1
+teacher DISAGREEMENT prompt="The human heart pumps blood through" step=7 cpu_top1=17302 cpu_token=17302 accel_top1=4666 margin_cpu=2.235984802e-2 margin_accel=8.640861511e-2 max_abs_logit_diff=7.461938858e-1 twice_diff=1.492387772e0
+teacher summary prompt="The human heart pumps blood through" prompt_tokens=7 steps=32 top1_agreements=31/32 disagreements=1 max_abs_logit_diff=8.845386505e-1 max_accel_vs_f32_oracle=8.106231689e-5 max_cpu_vs_f32_oracle=8.845491409e-1 mean_accel_vs_f32_oracle=4.993751645e-5 mean_cpu_vs_f32_oracle=6.204115823e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=7/32  first_divergence=Some((7, 17302, 4666)) (labelled: free-running vs teacher-forced)
+teacher summary prompt="for (int i = 0; i < 10; i++) {" prompt_tokens=19 steps=32 top1_agreements=32/32 disagreements=0 max_abs_logit_diff=1.053694725e0 max_accel_vs_f32_oracle=8.010864258e-5 max_cpu_vs_f32_oracle=1.053679466e0 mean_accel_vs_f32_oracle=5.411356688e-5 mean_cpu_vs_f32_oracle=6.683067200e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=32/32  first_divergence=None (labelled: free-running vs teacher-forced)
+teacher DISAGREEMENT prompt="My favourite season is autumn because" step=5 cpu_top1=260 cpu_token=260 accel_top1=713 margin_cpu=7.286643982e-2 margin_accel=1.060905457e-1 max_abs_logit_diff=8.140825033e-1 twice_diff=1.628165007e0
+teacher DISAGREEMENT prompt="My favourite season is autumn because" step=15 cpu_top1=1956 cpu_token=1956 accel_top1=359 margin_cpu=3.596115112e-2 margin_accel=6.192207336e-2 max_abs_logit_diff=4.980773926e-1 twice_diff=9.961547852e-1
+teacher DISAGREEMENT prompt="My favourite season is autumn because" step=23 cpu_top1=504 cpu_token=504 accel_top1=57 margin_cpu=8.994674683e-2 margin_accel=1.251220703e-2 max_abs_logit_diff=5.690040588e-1 twice_diff=1.138008118e0
+teacher summary prompt="My favourite season is autumn because" prompt_tokens=7 steps=32 top1_agreements=29/32 disagreements=3 max_abs_logit_diff=9.729561806e-1 max_accel_vs_f32_oracle=1.084804535e-4 max_cpu_vs_f32_oracle=9.729375839e-1 mean_accel_vs_f32_oracle=4.601851106e-5 mean_cpu_vs_f32_oracle=5.988691570e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=5/32  first_divergence=Some((5, 260, 713)) (labelled: free-running vs teacher-forced)
+teacher DISAGREEMENT prompt="The square root of 144 is" step=1 cpu_top1=34 cpu_token=34 accel_top1=33 margin_cpu=2.846145630e-2 margin_accel=8.321762085e-2 max_abs_logit_diff=8.389310837e-1 twice_diff=1.677862167e0
+teacher summary prompt="The square root of 144 is" prompt_tokens=10 steps=32 top1_agreements=31/32 disagreements=1 max_abs_logit_diff=2.430991888e0 max_accel_vs_f32_oracle=1.792907715e-4 max_cpu_vs_f32_oracle=2.431156635e0 mean_accel_vs_f32_oracle=8.068839088e-5 mean_cpu_vs_f32_oracle=9.884939026e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=1/32  first_divergence=Some((1, 34, 33)) (labelled: free-running vs teacher-forced)
+teacher DISAGREEMENT prompt="Breaking news: scientists have discovered" step=21 cpu_top1=3365 cpu_token=3365 accel_top1=1217 margin_cpu=8.431434631e-3 margin_accel=6.157684326e-2 max_abs_logit_diff=3.642396927e-1 twice_diff=7.284793854e-1
+teacher summary prompt="Breaking news: scientists have discovered" prompt_tokens=8 steps=32 top1_agreements=31/32 disagreements=1 max_abs_logit_diff=1.743568420e0 max_accel_vs_f32_oracle=1.583099365e-4 max_cpu_vs_f32_oracle=1.743446350e0 mean_accel_vs_f32_oracle=5.605071783e-5 mean_cpu_vs_f32_oracle=6.542953327e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=21/32  first_divergence=Some((21, 3365, 1217)) (labelled: free-running vs teacher-forced)
+teacher DISAGREEMENT prompt="A triangle has three sides and" step=9 cpu_top1=9844 cpu_token=9844 accel_top1=11495 margin_cpu=5.349922180e-2 margin_accel=1.604804993e-1 max_abs_logit_diff=7.373375893e-1 twice_diff=1.474675179e0
+teacher summary prompt="A triangle has three sides and" prompt_tokens=7 steps=32 top1_agreements=31/32 disagreements=1 max_abs_logit_diff=1.000722885e0 max_accel_vs_f32_oracle=8.921325207e-5 max_cpu_vs_f32_oracle=1.000698090e0 mean_accel_vs_f32_oracle=5.468865857e-5 mean_cpu_vs_f32_oracle=6.642633630e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=9/32  first_divergence=Some((9, 9844, 11495)) (labelled: free-running vs teacher-forced)
+teacher summary prompt="El perro corre por el parque y" prompt_tokens=11 steps=32 top1_agreements=32/32 disagreements=0 max_abs_logit_diff=1.093762398e0 max_accel_vs_f32_oracle=1.163482666e-4 max_cpu_vs_f32_oracle=1.093764782e0 mean_accel_vs_f32_oracle=5.602464080e-5 mean_cpu_vs_f32_oracle=6.241033105e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=32/32  first_divergence=None (labelled: free-running vs teacher-forced)
+teacher summary prompt="Trains were invented in the nineteenth century and quickly changed how people travelled. Before them, a journey between two cities could take several days by horse. With the railway," prompt_tokens=35 steps=32 top1_agreements=32/32 disagreements=0 max_abs_logit_diff=1.440716743e0 max_accel_vs_f32_oracle=7.724761963e-5 max_cpu_vs_f32_oracle=1.440682888e0 mean_accel_vs_f32_oracle=5.515106022e-5 mean_cpu_vs_f32_oracle=6.233386993e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=32/32  first_divergence=None (labelled: free-running vs teacher-forced)
+teacher aggregate: max_accel_vs_f32_oracle=1.792907715e-4 bound=2.200000000e-4 total_top1_disagreements=7/256
+ok
+test host_tests::smollm2_q8_0_natural_prompts_teacher_forced_vs_cpu_and_oracle ... teacher prompt="The capital of France is" step=0 token=7042 max_abs_logit_diff=5.029749870e-1 top1_match=true margin_cpu=2.850532532e-3 margin_accel=4.695510864e-2 kl_cpu_to_accel=3.573587812e-3 nll_diff_accel_minus_cpu=-8.480802864e-2 accel_vs_f32_oracle=4.291534424e-5 cpu_vs_f32_oracle=5.029582977e-1
+teacher DISAGREEMENT prompt="The capital of France is" step=11 cpu_top1=1796 cpu_token=1796 accel_top1=3575 margin_cpu=2.637863159e-2 margin_accel=1.702957153e-1 max_abs_logit_diff=4.371404648e-1 twice_diff=8.742809296e-1
+teacher summary prompt="The capital of France is" prompt_tokens=6 steps=32 top1_agreements=31/32 disagreements=1 max_abs_logit_diff=1.681643724e0 max_accel_vs_f32_oracle=1.449584961e-4 max_cpu_vs_f32_oracle=1.681666493e0 mean_accel_vs_f32_oracle=5.607306957e-5 mean_cpu_vs_f32_oracle=6.131322011e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=11/32  first_divergence=Some((11, 1796, 3575)) (labelled: free-running vs teacher-forced)
+teacher DISAGREEMENT prompt="Once upon a time" step=18 cpu_top1=6780 cpu_token=6780 accel_top1=701 margin_cpu=1.410102844e-1 margin_accel=7.699966431e-2 max_abs_logit_diff=7.454133034e-1 twice_diff=1.490826607e0
+teacher summary prompt="Once upon a time" prompt_tokens=5 steps=32 top1_agreements=31/32 disagreements=1 max_abs_logit_diff=1.067109108e0 max_accel_vs_f32_oracle=1.020431519e-4 max_cpu_vs_f32_oracle=1.067114830e0 mean_accel_vs_f32_oracle=5.645118654e-5 mean_cpu_vs_f32_oracle=6.870679697e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=18/32  first_divergence=Some((18, 6780, 701)) (labelled: free-running vs teacher-forced)
+teacher summary prompt="Large language models are trained on vast amounts of text collected from books, articles, and web pages. When a model generates a response, it reads the prompt one token at a time and predicts the next token from the context it has already seen. This process repeats until a stop token is produced." prompt_tokens=60 steps=32 top1_agreements=32/32 disagreements=0 max_abs_logit_diff=9.754176140e-1 max_accel_vs_f32_oracle=7.057189941e-5 max_cpu_vs_f32_oracle=9.754333496e-1 mean_accel_vs_f32_oracle=4.567904398e-5 mean_cpu_vs_f32_oracle=5.316468030e-1 nearer_to_f32_oracle=ounpu-adapter free_running_prefix_matched=32/32  first_divergence=None (labelled: free-running vs teacher-forced)
+teacher aggregate: max_accel_vs_f32_oracle=1.449584961e-4 bound=2.200000000e-4 total_top1_disagreements=2/96
+ok
+test host_tests::smollm2_q8_0_timing_vs_native_cpu ... ignored, timing probe: run explicitly with --release on an idle device
+
+test result: ok. 10 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 259.74s
+
+rc=0

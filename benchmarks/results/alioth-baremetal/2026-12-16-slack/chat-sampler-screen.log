@@ -1,0 +1,36 @@
+What is the capital of France?
+bot> The capital of France is Paris.
+BMLLM: CHAT turn prompt=16 reply=8 stop=eot prefill_tok_s=436.84 decode_tok_s=184.55 ttft_ms=36.927 ctx=24/2048
+you> And of Germany?
+bot> The capital of Germany is Berlin.
+BMLLM: CHAT turn prompt=13 reply=8 stop=eot prefill_tok_s=418.68 decode_tok_s=178.87 ttft_ms=31.360 ctx=45/2048
+you> Explain what a CPU cache is in two sentences.
+bot> A CPU cache is a small, fast, and fast-to-use memory that caches the results of instructions and data for subsequent processing.
+BMLLM: CHAT turn prompt=19 reply=30 stop=eot prefill_tok_s=382.32 decode_tok_s=173.39 ttft_ms=49.975 ctx=94/2048
+you> Give me three tips for staying focused.
+bot> 1. Set your alarm 15 minutes before your work session.
+2. Take a few deep breaths before you start your work session.
+3. Do a quick 1 minute review of your work before you start your work session.
+BMLLM: CHAT turn prompt=17 reply=50 stop=eot prefill_tok_s=357.15 decode_tok_s=156.99 ttft_ms=47.895 ctx=161/2048
+you> Write a short poem about the sea.
+bot> The salty sea, a lover of the world's tides.
+A lover of the world's tides, a lover of the world's tides.
+The waves, a lover of the world's tides, a lover of the world's tides.
+
+The sea, a lover of the world's tides, a lover of the world's tides.
+The sea, a lover of the world's tides, a lover of the world's tides.
+The sea, a lover of the world's tides, a lover of the world's tides.
+
+The sea, a lover of the world's tides, a lover of the world's tides.
+The sea, a lover of the world's tides, a lover of the world's tides.
+
+The sea, a lover of the world's tides, a lover of the world's tides.
+The sea, a lover of the world's tides, a lover of the world's tides.
+
+The sea, a lover of the world's tides, a lover of the world's tides.
+The sea, a lover of the world's tides, a lover of the world's tides.
+
+The sea, a lover of the world's tides, a lover of the world's tides.
+The
+BMLLM: CHAT turn prompt=17 reply=256 stop=limit prefill_tok_s=322.82 decode_tok_s=141.54 ttft_ms=52.939 ctx=435/2048
+you> 

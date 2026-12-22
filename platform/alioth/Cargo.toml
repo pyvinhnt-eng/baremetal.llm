@@ -1,0 +1,47 @@
+[package]
+name = "platform-alioth"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[features]
+default = []
+# Byte/channel order of the continuous-splash framebuffer is unverified on
+# hardware; default matches platform_api::PixelFormat::Xrgb8888 (a8r8g8b8
+# little-endian bytes B,G,R,X). Enable this for the R,G,B,X alternative.
+fb-xbgr8888 = []
+# Hardware-risk opt-in: compile the APSS watchdog RST (pet) write path.
+# Off by default: writing WDT registers is unverified on this phone.
+wdt-pet = []
+# Forward to the shared GGUF embedding support in platform-qemu-virt.
+embed-model = ["platform-qemu-virt/embed-model"]
+# Stage 2 opt-in (default OFF): run the alioth bring-up after stage 1 even
+# without the `bmllm.stage=2` bootarg.
+stage2 = []
+# Further opt-in (default OFF): bring secondaries online via PSCI CPU_ON over
+# SMC. Implies stage2. Hardware-risk experiment only.
+smp = ["stage2"]
+
+[dependencies]
+benchmark = { path = "../../crates/benchmark" }
+platform-api = { path = "../../crates/platform-api" }
+platform-qemu-virt = { path = "../qemu-virt" }
+telemetry = { path = "../../crates/telemetry" }
+tui = { path = "../../crates/tui" }
+sm8250 = { path = "../../drivers/sm8250" }
+block-device = { path = "../../crates/block-device" }
+gpt = { path = "../../crates/gpt" }
+fs-fat32 = { path = "../../crates/fs-fat32" }
+fs-mount = { path = "../../crates/fs-mount" }
+input-drivers = { path = "../../drivers/input" }
+touch-transform = { path = "../../crates/touch-transform" }
+usb-acm = { path = "../../crates/usb-acm" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

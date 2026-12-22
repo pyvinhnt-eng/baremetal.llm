@@ -1,0 +1,3 @@
+smollm2-135m-q4_0 prefill ours 507.1 llama.cpp 691.5 ratio 0.735 (0.654-0.736) | decode ours 132.0 llama.cpp 106.7 ratio 1.212 (1.110-1.256) | equal leading tokens of 64: [64, 64, 64, 64]
+smollm2-135m-q8_0 prefill ours 519.0 llama.cpp 697.6 ratio 0.743 (0.741-0.746) | decode ours 94.0 llama.cpp 83.3 ratio 1.140 (1.125-1.166) | equal leading tokens of 64: [45, 45, 45, 45]
+qwen3.5-0.8b-q4_k_m prefill ours 103.0 llama.cpp 124.4 ratio 0.829 (0.827-0.866) | decode ours 19.9 llama.cpp 30.1 ratio 0.665 (0.634-0.671) | equal leading tokens of 64: [64, 64, 64, 64]

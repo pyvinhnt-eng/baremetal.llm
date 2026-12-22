@@ -1,0 +1,248 @@
+{
+  "architecture": "qwen35",
+  "commands": [],
+  "commit": "7e7ac1b69524c361c64467434af0ebd27dce784c",
+  "comparisons": [
+    {
+      "median_a": 112.96717453994737,
+      "median_b": 118.47761901358919,
+      "metric": "sustained_tok_s",
+      "phase": "sustained",
+      "prompt_tokens": 32,
+      "range_a": [
+        104.148751118353,
+        114.2546071864581
+      ],
+      "range_b": [
+        113.81599747075562,
+        119.1016333938294
+      ],
+      "result": "within spread",
+      "target_a": "host-bmllm",
+      "target_b": "host-llamacpp"
+    },
+    {
+      "median_a": 107.19438792799943,
+      "median_b": 114.15545798988546,
+      "metric": "sustained_tok_s",
+      "phase": "sustained",
+      "prompt_tokens": 512,
+      "range_a": [
+        98.49752793327745,
+        109.07860086935575
+      ],
+      "range_b": [
+        109.67985668498727,
+        114.45617872604822
+      ],
+      "result": "host-bmllm slower than host-llamacpp",
+      "target_a": "host-bmllm",
+      "target_b": "host-llamacpp"
+    }
+  ],
+  "context_len": 1024,
+  "corpus": "benchmarks/prompts/benchmark_corpus.txt",
+  "corpus_sha256": "29f7ff97c428e6bc117fed0720e18c046af92d3eefeb9d7e68c06e3857c30680",
+  "dirty": true,
+  "evidence": "host-development",
+  "gen": 64,
+  "generated_at": "2026-12-20T02:18:39+00:00",
+  "is_result": true,
+  "llama_cpp_commits": [
+    "5f5aa6d05823365c1a1334eec8da508204b94742"
+  ],
+  "max_load": 6.0,
+  "model": "models/qwen3.5-0.8b-q4_k_m.gguf",
+  "model_sha256": "b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c",
+  "notes": [
+    "Ranges are [min, max] over raw repeat samples; faster/slower is printed only when ranges do not overlap, otherwise within spread.",
+    "Missing metrics are null with a reason; nothing is estimated.",
+    "Command-only android-* and baremetal-* targets are never executed by this driver and never call adb or fastboot."
+  ],
+  "phases": [
+    "sustained"
+  ],
+  "prompt_sha256": {
+    "32": "bc45bcc74a15a619faeae612ebc57946382d7b4261db9317398d6ba19a7ed765",
+    "512": "6b38da7e367df2824002c01045d6e0c86c2258c424f90e4e1690e590e935e9e9"
+  },
+  "prompt_source": "llama-tokenize",
+  "prompts": [
+    32,
+    512
+  ],
+  "quantization": "f32,q4_k,q6_k",
+  "repeats": 5,
+  "result_label": "measurement",
+  "schema": "phase22-bench-v1",
+  "short_burst_gen": 8,
+  "target_summary": {
+    "host-bmllm": {
+      "command_only": false,
+      "phases": {
+        "sustained": {
+          "32": {
+            "metrics": {
+              "decode_tok_s": {
+                "max": 114.2546071864581,
+                "median": 112.96717453994737,
+                "min": 104.148751118353,
+                "n": 5,
+                "spread": 10.105856068105098
+              },
+              "prefill_tok_s": {
+                "max": 550.6829010050944,
+                "median": 538.4625571395011,
+                "min": 453.34768934349586,
+                "n": 5,
+                "spread": 97.33521166159858
+              },
+              "sustained_tok_s": {
+                "max": 114.2546071864581,
+                "median": 112.96717453994737,
+                "min": 104.148751118353,
+                "n": 5,
+                "spread": 10.105856068105098
+              },
+              "ttft_ms": {
+                "max": 70.714417,
+                "median": 59.5795,
+                "min": 58.251125,
+                "n": 5,
+                "spread": 12.463291999999996
+              }
+            },
+            "n_samples": 5,
+            "primary_metric": "sustained_tok_s",
+            "raw_kinds": [
+              "measured"
+            ]
+          },
+          "512": {
+            "metrics": {
+              "decode_tok_s": {
+                "max": 109.07860086935575,
+                "median": 107.19438792799943,
+                "min": 98.49752793327745,
+                "n": 5,
+                "spread": 10.5810729360783
+              },
+              "prefill_tok_s": {
+                "max": 517.7203113939637,
+                "median": 507.7602436022611,
+                "min": 473.70076103098916,
+                "n": 5,
+                "spread": 44.01955036297454
+              },
+              "sustained_tok_s": {
+                "max": 109.07860086935575,
+                "median": 107.19438792799943,
+                "min": 98.49752793327745,
+                "n": 5,
+                "spread": 10.5810729360783
+              },
+              "ttft_ms": {
+                "max": 1081.026541,
+                "median": 1008.509625,
+                "min": 989.102333,
+                "n": 5,
+                "spread": 91.92420799999991
+              }
+            },
+            "n_samples": 5,
+            "primary_metric": "sustained_tok_s",
+            "raw_kinds": [
+              "measured"
+            ]
+          }
+        }
+      }
+    },
+    "host-llamacpp": {
+      "command_only": false,
+      "phases": {
+        "sustained": {
+          "32": {
+            "metrics": {
+              "decode_tok_s": {
+                "max": 119.1016333938294,
+                "median": 118.47761901358919,
+                "min": 113.81599747075562,
+                "n": 5,
+                "spread": 5.285635923073784
+              },
+              "prefill_tok_s": {
+                "max": 550.7745266781411,
+                "median": 541.3727181985823,
+                "min": 512.8122946747649,
+                "n": 5,
+                "spread": 37.96223200337624
+              },
+              "sustained_tok_s": {
+                "max": 119.1016333938294,
+                "median": 118.47761901358919,
+                "min": 113.81599747075562,
+                "n": 5,
+                "spread": 5.285635923073784
+              },
+              "ttft_ms": {
+                "max": 62.679,
+                "median": 59.395,
+                "min": 58.395,
+                "n": 5,
+                "spread": 4.283999999999999
+              }
+            },
+            "n_samples": 5,
+            "primary_metric": "sustained_tok_s",
+            "raw_kinds": [
+              "measured"
+            ]
+          },
+          "512": {
+            "metrics": {
+              "decode_tok_s": {
+                "max": 114.45617872604822,
+                "median": 114.15545798988546,
+                "min": 109.67985668498727,
+                "n": 5,
+                "spread": 4.776322041060951
+              },
+              "prefill_tok_s": {
+                "max": 562.4272249928598,
+                "median": 553.465047925533,
+                "min": 506.9884194735044,
+                "n": 5,
+                "spread": 55.43880551935541
+              },
+              "sustained_tok_s": {
+                "max": 114.45617872604822,
+                "median": 114.15545798988546,
+                "min": 109.67985668498727,
+                "n": 5,
+                "spread": 4.776322041060951
+              },
+              "ttft_ms": {
+                "max": 1010.21,
+                "median": 925.365,
+                "min": 910.623,
+                "n": 5,
+                "spread": 99.58699999999999
+              }
+            },
+            "n_samples": 5,
+            "primary_metric": "sustained_tok_s",
+            "raw_kinds": [
+              "measured"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "targets": [
+    "host-bmllm",
+    "host-llamacpp"
+  ],
+  "workers": 4
+}

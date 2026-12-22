@@ -1,0 +1,16 @@
+ro.product.device=alioth
+ro.product.model=M2012K11AG
+ro.boot.slot_suffix=_a
+ro.boot.verifiedbootstate=green (spoofed; live cmdline says androidboot.verifiedbootstate=orange)
+ro.boot.hwlevel=MP
+ro.boot.hwc=GLOBAL
+ro.boot.hwversion=9.19.0
+ro.boot.product.hardware.sku=nfc (cmdline says pro; both reported; see notes)
+ro.boot.cpuid=<redacted>
+ro.boot.serialno=<redacted>
+ro.boot.dtb_idx=0
+ro.boot.dtbo_idx=0
+ro.boot.ramdump=disable
+persist.vendor.sys.fp.vendor=fpc
+ro.build.version.release=17
+ro.build.id=CP2A.260605.016 (see OpenUnifiedNPU cross-check; ro.build.fingerprint reports MIUI V816.0.3.0.TKHMIXM)

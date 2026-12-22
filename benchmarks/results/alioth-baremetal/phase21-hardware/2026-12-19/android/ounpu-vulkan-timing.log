@@ -1,0 +1,11 @@
+
+running 1 test
+test host_tests::smollm2_q8_0_timing_vs_native_cpu ... timing backend=native workers=1 prompt_tokens=133 attach_ms=0.0 prefill_tok_s=218.66 decode_tok_s=58.42
+timing backend=vulkan workers=1 prompt_tokens=133 attach_ms=852.4 prefill_tok_s=5.83 decode_tok_s=5.16
+timing backend=native workers=1 prompt_tokens=133 attach_ms=0.0 prefill_tok_s=216.89 decode_tok_s=57.70
+timing backend=vulkan workers=1 prompt_tokens=133 attach_ms=670.0 prefill_tok_s=5.91 decode_tok_s=5.07
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 55.21s
+
+rc=0

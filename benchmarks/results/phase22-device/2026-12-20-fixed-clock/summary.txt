@@ -1,0 +1,20 @@
+Af-km-r1 becb7d4 layout f32,q4_k,q6_k prefill 53.0 decode 13.6 peak/steps ('52', '0') fail None
+Af-km-r2 becb7d4 layout f32,q4_k,q6_k prefill 53.0 decode 13.6 peak/steps ('52', '0') fail None
+Af-km-r3 becb7d4 layout f32,q4_k,q6_k prefill 53.0 decode 13.6 peak/steps ('53', '0') fail None
+Af-km-r4 becb7d4 layout f32,q4_k,q6_k prefill 53.0 decode 13.6 peak/steps ('55', '0') fail None
+Af-q8-r1 becb7d4 layout f32,q8_0x4 prefill 271.5 decode 61.0 peak/steps ('50', '0') fail None
+Af-q8-r2 becb7d4 layout f32,q8_0x4 prefill 271.6 decode 60.9 peak/steps ('51', '0') fail None
+Af-q8-r3 becb7d4 layout f32,q8_0x4 prefill 271.6 decode 61.0 peak/steps ('52', '0') fail None
+Bf-km-r1 90c054b layout f32,q4_k,q6_k prefill 71.0 decode 13.5 peak/steps ('52', '0') fail None
+Bf-km-r2 90c054b layout f32,q4_k,q6_k prefill 71.0 decode 13.5 peak/steps ('51', '0') fail None
+Bf-km-r3 90c054b layout f32,q4_k,q6_k prefill 71.0 decode 13.5 peak/steps ('53', '0') fail None
+Bf-km-r4 90c054b layout f32,q4_k,q6_k prefill 71.0 decode 13.5 peak/steps ('54', '0') fail None
+Bf-q8-r1 90c054b layout f32,q8_0x4 prefill 376.8 decode 61.5 peak/steps ('50', '0') fail None
+Bf-q8-r2 90c054b layout f32,q8_0x4 prefill 377.2 decode 62.4 peak/steps ('51', '0') fail None
+Bf-q8-r3 90c054b layout f32,q8_0x4 prefill 377.3 decode 61.6 peak/steps ('53', '0') fail None
+q8 prefill new/old 1.388 (1.388-1.389) pairs 3
+q8 decode new/old 1.010 (1.008-1.024) pairs 3
+q8 tokens equal True
+km prefill new/old 1.340 (1.340-1.340) pairs 4
+km decode new/old 0.996 (0.995-0.996) pairs 4
+km tokens equal True

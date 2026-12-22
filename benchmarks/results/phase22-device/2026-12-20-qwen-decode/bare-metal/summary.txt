@@ -1,0 +1,14 @@
+new-km-r1 cdda4bb layout f32,q4_k,q6_k prefill 73.5 decode 22.6 peak/steps ('49', '0') fail None
+new-km-r2 cdda4bb layout f32,q4_k,q6_k prefill - decode - peak/steps ('50', '0') fail thermal stop: RapidRise
+new-km-r3 cdda4bb layout f32,q4_k,q6_k prefill 73.5 decode 22.6 peak/steps ('52', '0') fail None
+newr-km-r1 cdda4bb layout f32,q4_k,q6_k prefill 80.5 decode 24.8 peak/steps ('58', '0') fail None
+newr-km-r2 cdda4bb layout f32,q4_k,q6_k prefill 78.0 decode 22.5 peak/steps ('56', '0') fail None
+old-km-r1 90c054b layout f32,q4_k,q6_k prefill 71.0 decode 13.5 peak/steps ('50', '0') fail None
+old-km-r2 90c054b layout f32,q4_k,q6_k prefill 71.0 decode 13.5 peak/steps ('50', '0') fail None
+oldr-km-r1 90c054b layout f32,q4_k,q6_k prefill 82.8 decode 16.9 peak/steps ('57', '0') fail None
+new/old prefill 1.035 (1.035-1.035) pairs 1
+new/old decode 1.666 (1.666-1.666) pairs 1
+tokens equal True
+newr/oldr prefill 0.972 (0.972-0.972) pairs 1
+newr/oldr decode 1.463 (1.463-1.463) pairs 1
+tokens equal True

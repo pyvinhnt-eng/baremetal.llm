@@ -1,0 +1,5 @@
+[net]
+# libgit2's fetch of the pinned OUNPU rev fails on some hosts with
+# "revision ... not found"/authentication errors; the git CLI fetches the same
+# pinned rev correctly. The dependency source in Cargo.toml is unchanged.
+git-fetch-with-cli = true

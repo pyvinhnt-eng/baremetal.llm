@@ -1,0 +1,1878 @@
+//! Parity tests against `backend-scalar`.
+//!
+//! Every test builds each feature path separately by constructing
+//! `CpuFeatures` with only the flags under test set (so the plain-NEON path
+//! is exercised even on a host that has DotProd/FP16). A path whose hardware
+//! feature is absent on an AArch64 test host is skipped rather than executed;
+//! on non-AArch64 hosts every path safely falls back to scalar and runs.
+//!
+//! Documented tolerances (all relative to the scalar result):
+//! * `MATVEC` (F32/F16): `|a-b| <= 1e-4 * Σ|w_c x_c| + 1e-5`.
+//!   FMA + 4-lane accumulation changes only f32 rounding/order.
+//! * Q8_0/Q4_0 matvec: **bit-identical** to scalar (integer block sums are
+//!   exact i32 and blocks are added in the same order).
+//! * `quantize_row_q8_0`: **bit-identical** to scalar for finite, infinite
+//!   and NaN inputs.
+//! * `RMSNORM`: `|a-b| <= 1e-4 * |scalar| + 1e-6` (sum-of-squares order).
+//! * `SOFTMAX`: `|a-b| <= 2e-5` absolute.
+//! * `DOT`: `|a-b| <= 1e-4 * Σ|a_i b_i| + 1e-6`.
+//! * `AXPY`: `|a-b| <= 1e-4 * (|a x_i| + |y_i|) + 1e-6`; currently the
+//!   backend forwards to scalar (the NEON variant was not faster), so this is
+//!   in fact bit-identical.
+//! * `SILU_MUL`: `|a-b| <= 1e-4 * max(1, |scalar|)` (vectorised exp).
+//! * `EXP_PS` vs `backend_scalar::expf`: relative error <= 1e-5 over
+//!   `[-103.9, 88.72]` (measured max is far smaller; see `docs/kernels.md`).
+//! * `ATTENTION_HEAD`: `|a-b| <= 1e-5 * max(1, |scalar|) + 1e-6` (NEON FMA V
+//!   accumulation vs the default mul+add axpy loop).
+
+extern crate std;
+
+use super::Aarch64;
+#[cfg(target_arch = "aarch64")]
+use backend_scalar::expf;
+use backend_scalar::{dot_block_q4_0, dot_block_q8_0, Scalar};
+use compute::f16::{f16_to_f32, f32_to_f16};
+use compute::{
+    read_f32, Activation, Backend, GgmlType, WeightMatrix, Q4_0_BLOCK_BYTES, Q4_K_BLOCK_BYTES,
+    Q5_K_BLOCK_BYTES, Q6_K_BLOCK_BYTES, Q8_0_BLOCK_BYTES, Q8_K_BLOCK_BYTES, QK, QK_K,
+};
+
+use core::ops::Range;
+use platform_api::CpuFeatures;
+use std::vec;
+use std::vec::Vec;
+
+const MATVEC_REL: f32 = 1e-4;
+const MATVEC_ABS: f32 = 1e-5;
+const RMSNORM_REL: f32 = 1e-4;
+const RMSNORM_ABS: f32 = 1e-6;
+const SOFTMAX_ABS: f32 = 2e-5;
+const DOT_REL: f32 = 1e-4;
+const DOT_ABS: f32 = 1e-6;
+const SILU_REL: f32 = 1e-4;
+#[cfg(target_arch = "aarch64")]
+const EXP_REL: f32 = 1e-5;
+
+struct Rng(u64);
+
+impl Rng {
+    fn new(seed: u64) -> Self {
+        Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+    }
+    fn next_u64(&mut self) -> u64 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.0 = x;
+        x
+    }
+    /// Uniform in `[-amp, amp]`.
+    fn sym(&mut self, amp: f32) -> f32 {
+        let u = ((self.next_u64() >> 40) as f32) / ((1u64 << 24) as f32);
+        (u * 2.0 - 1.0) * amp
+    }
+    fn unit(&mut self) -> f32 {
+        ((self.next_u64() >> 40) as f32) / ((1u64 << 24) as f32)
+    }
+}
+
+fn features(neon: bool, dotprod: bool, fp16: bool, i8mm: bool) -> CpuFeatures {
+    CpuFeatures {
+        neon,
+        fp16,
+        dotprod,
+        i8mm,
+        sve: false,
+    }
+}
+
+/// The feature paths tested independently. On AArch64, paths requiring a
+/// feature not present on the test host are skipped (`host_ok`).
+fn feature_paths() -> Vec<(&'static str, Aarch64)> {
+    vec![
+        ("scalar", Aarch64::new(CpuFeatures::default())),
+        ("neon", Aarch64::new(features(true, false, false, false))),
+        (
+            "neon-dotprod",
+            Aarch64::new(features(true, true, false, false)),
+        ),
+        (
+            "neon-fp16",
+            Aarch64::new(features(true, false, true, false)),
+        ),
+        (
+            "neon-dotprod-fp16",
+            Aarch64::new(features(true, true, true, false)),
+        ),
+        (
+            "neon-dotprod-fp16-i8mm-ignored",
+            Aarch64::new(features(true, true, true, true)),
+        ),
+    ]
+}
+
+fn host_ok(b: &Aarch64) -> bool {
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        let _ = b;
+        true // non-AArch64 always falls back to scalar
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        if b.features.neon
+            && b.features.dotprod
+            && !std::arch::is_aarch64_feature_detected!("dotprod")
+        {
+            return false;
+        }
+        if b.features.neon && b.features.fp16 && !std::arch::is_aarch64_feature_detected!("fp16") {
+            return false;
+        }
+        true
+    }
+}
+
+/// Wrapper that exposes only the required `Backend` methods, so the new
+/// `matmul` / `attention_head` trait defaults are exercised (it does not
+/// override them).
+struct DefaultOnly<'a>(&'a dyn Backend);
+
+impl Backend for DefaultOnly<'_> {
+    fn name(&self) -> &'static str {
+        self.0.name()
+    }
+    fn matvec(
+        &self,
+        w: &WeightMatrix<'_>,
+        x: &Activation<'_>,
+        rows: Range<usize>,
+        out: &mut [f32],
+    ) {
+        self.0.matvec(w, x, rows, out)
+    }
+    fn quantize_row_q8_0(&self, x: &[f32], out: &mut [u8]) {
+        self.0.quantize_row_q8_0(x, out)
+    }
+    fn quantize_row_q8_k(&self, x: &[f32], out: &mut [u8]) {
+        self.0.quantize_row_q8_k(x, out)
+    }
+    fn rmsnorm(&self, out: &mut [f32], x: &[f32], weight: &[f32], eps: f32) {
+        self.0.rmsnorm(out, x, weight, eps)
+    }
+    fn softmax(&self, x: &mut [f32]) {
+        self.0.softmax(x)
+    }
+    fn dot(&self, a: &[f32], b: &[f32]) -> f32 {
+        self.0.dot(a, b)
+    }
+    fn axpy(&self, a: f32, x: &[f32], y: &mut [f32]) {
+        self.0.axpy(a, x, y)
+    }
+    fn silu_mul(&self, gate: &mut [f32], up: &[f32]) {
+        self.0.silu_mul(gate, up)
+    }
+}
+
+fn f16_bytes(f: f32) -> [u8; 2] {
+    f32_to_f16(f).to_le_bytes()
+}
+
+fn k_block_bytes(ty: GgmlType) -> usize {
+    match ty {
+        GgmlType::Q4_K => Q4_K_BLOCK_BYTES,
+        GgmlType::Q5_K => Q5_K_BLOCK_BYTES,
+        GgmlType::Q6_K => Q6_K_BLOCK_BYTES,
+        _ => panic!("not a K quant type: {ty:?}"),
+    }
+}
+
+fn f32_bits(v: &[f32]) -> Vec<u32> {
+    v.iter().map(|x| x.to_bits()).collect()
+}
+
+fn make_weights(ty: GgmlType, rows: usize, cols: usize, rng: &mut Rng) -> Vec<u8> {
+    match ty {
+        GgmlType::F32 => {
+            let mut v = Vec::with_capacity(rows * cols);
+            for _ in 0..rows * cols {
+                v.extend_from_slice(&rng.sym(1.0).to_le_bytes());
+            }
+            v
+        }
+        GgmlType::F16 => {
+            let mut v = Vec::with_capacity(rows * cols * 2);
+            for _ in 0..rows * cols {
+                v.extend_from_slice(&f16_bytes(rng.sym(1.0)));
+            }
+            v
+        }
+        GgmlType::Q8_0 => {
+            let mut v = vec![0u8; rows * cols / QK * Q8_0_BLOCK_BYTES];
+            let mut row = vec![0f32; cols];
+            for r in 0..rows {
+                for x in row.iter_mut() {
+                    *x = rng.sym(1.0);
+                }
+                let ob = &mut v
+                    [r * cols / QK * Q8_0_BLOCK_BYTES..(r + 1) * cols / QK * Q8_0_BLOCK_BYTES];
+                backend_scalar::quantize_row_q8_0(&row, ob);
+            }
+            v
+        }
+        GgmlType::Q4_0x4 => panic!("make Q4_0 weights and repack them"),
+        GgmlType::Q8_0x4 => panic!("make Q8_0 weights and repack them"),
+        GgmlType::Q4_0 => {
+            let mut v = Vec::with_capacity(rows * cols / QK * Q4_0_BLOCK_BYTES);
+            let blocks = rows * cols / QK;
+            for _ in 0..blocks {
+                let scale = 0.0005 + rng.unit() * 0.05;
+                v.extend_from_slice(&f16_bytes(scale));
+                for _ in 0..QK / 2 {
+                    v.push((rng.next_u64() & 0xFF) as u8);
+                }
+            }
+            v
+        }
+        GgmlType::Q4_K | GgmlType::Q5_K | GgmlType::Q6_K => {
+            let block = k_block_bytes(ty);
+            assert_eq!(cols % QK_K, 0);
+            let mut v = Vec::with_capacity(rows * cols / QK_K * block);
+            for _ in 0..rows * cols / QK_K {
+                match ty {
+                    GgmlType::Q4_K | GgmlType::Q5_K => {
+                        v.extend_from_slice(&f16_bytes(0.002 + rng.unit() * 0.05));
+                        v.extend_from_slice(&f16_bytes(0.001 + rng.unit() * 0.03));
+                        for _ in 0..compute::K_SCALE_SIZE {
+                            v.push((rng.next_u64() & 0xFF) as u8);
+                        }
+                        if ty == GgmlType::Q5_K {
+                            for _ in 0..QK_K / 8 {
+                                v.push((rng.next_u64() & 0xFF) as u8);
+                            }
+                        }
+                        for _ in 0..QK_K / 2 {
+                            v.push((rng.next_u64() & 0xFF) as u8);
+                        }
+                    }
+                    _ => {
+                        for _ in 0..QK_K / 2 + QK_K / 4 + QK_K / 16 {
+                            v.push((rng.next_u64() & 0xFF) as u8);
+                        }
+                        v.extend_from_slice(&f16_bytes(0.002 + rng.unit() * 0.05));
+                    }
+                }
+                assert_eq!(v.len() % block, 0);
+            }
+            assert_eq!(v.len(), rows * cols / QK_K * block);
+            v
+        }
+    }
+}
+
+/// Σ|w·x| per output row (used as the error scale for F32/F16 parity).
+fn term_abs_sums(w: &WeightMatrix<'_>, x: &[f32], xq: &[u8], rows: Range<usize>) -> Vec<f32> {
+    rows.map(|r| {
+        let row = w.row(r);
+        match w.ty() {
+            GgmlType::F32 => (0..w.cols()).map(|c| (read_f32(row, c) * x[c]).abs()).sum(),
+            GgmlType::F16 => row
+                .chunks_exact(2)
+                .zip(x)
+                .map(|(h, &xv)| (f16_to_f32(u16::from_le_bytes([h[0], h[1]])) * xv).abs())
+                .sum(),
+            GgmlType::Q8_0 => row
+                .chunks_exact(Q8_0_BLOCK_BYTES)
+                .zip(xq.chunks_exact(Q8_0_BLOCK_BYTES))
+                .map(|(wb, xb)| dot_block_q8_0(wb, xb).abs())
+                .sum(),
+            GgmlType::Q4_0 => row
+                .chunks_exact(Q4_0_BLOCK_BYTES)
+                .zip(xq.chunks_exact(Q8_0_BLOCK_BYTES))
+                .map(|(wb, xb)| dot_block_q4_0(wb, xb).abs())
+                .sum(),
+            GgmlType::Q4_0x4 | GgmlType::Q8_0x4 => unreachable!("row() refuses interleaved layout"),
+            GgmlType::Q4_K | GgmlType::Q5_K | GgmlType::Q6_K => {
+                unreachable!(
+                    "K-quant matvec parity is bit-identical; term_abs_sums is F32/F16 only"
+                )
+            }
+        }
+    })
+    .collect()
+}
+
+fn check_matvec(ty: GgmlType, rows: usize, cols: usize, rng: &mut Rng) {
+    let data = make_weights(ty, rows, cols, rng);
+    let w = WeightMatrix::new(ty, rows, cols, &data).unwrap();
+    let x: Vec<f32> = (0..cols).map(|_| rng.sym(1.5)).collect();
+    let mut xq = vec![0u8; cols / QK * Q8_0_BLOCK_BYTES];
+    if cols.is_multiple_of(QK) {
+        backend_scalar::quantize_row_q8_0(&x, &mut xq);
+    }
+    let act = Activation {
+        f32: &x,
+        q8: if cols.is_multiple_of(QK) {
+            Some(&xq)
+        } else {
+            None
+        },
+        q8_k: None,
+    };
+    let mut ranges: Vec<Range<usize>> = vec![0..rows, 0..1];
+    if rows > 1 {
+        ranges.push(1..rows);
+    }
+    if rows > 2 {
+        ranges.push(0..rows - 1);
+    }
+    if rows > 4 {
+        ranges.push(1..rows.min(5));
+    }
+    for range in ranges {
+        let mut want = vec![0f32; range.len()];
+        Scalar.matvec(&w, &act, range.clone(), &mut want);
+        let abs_sums = term_abs_sums(&w, &x, &xq, range.clone());
+        for (label, b) in feature_paths() {
+            if !host_ok(&b) {
+                continue;
+            }
+            let mut got = vec![0f32; range.len()];
+            b.matvec(&w, &act, range.clone(), &mut got);
+            for i in 0..range.len() {
+                if matches!(ty, GgmlType::Q8_0 | GgmlType::Q4_0) {
+                    assert_eq!(
+                        got[i].to_bits(),
+                        want[i].to_bits(),
+                        "{label} {ty:?} rows={rows} cols={cols} range={range:?} row {}: {} vs {}",
+                        range.start + i,
+                        got[i],
+                        want[i]
+                    );
+                } else {
+                    let tol = MATVEC_REL * abs_sums[i] + MATVEC_ABS;
+                    assert!(
+                        (got[i] - want[i]).abs() <= tol,
+                        "{label} {ty:?} rows={rows} cols={cols} range={range:?} row {}: {} vs {} (tol {tol})",
+                        range.start + i,
+                        got[i],
+                        want[i]
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn matvec_parity_all_types_and_shapes() {
+    let mut rng = Rng::new(0xA11CE);
+    for &cols in &[32usize, 4096, 11008] {
+        for &rows in &[1usize, 3, 4, 5, 7] {
+            for &ty in &[GgmlType::F32, GgmlType::F16, GgmlType::Q8_0, GgmlType::Q4_0] {
+                check_matvec(ty, rows, cols, &mut rng);
+            }
+        }
+    }
+}
+
+#[test]
+fn matvec_tails_f32_f16() {
+    let mut rng = Rng::new(0x7A11);
+    for &cols in &[1usize, 2, 3, 5, 7, 15, 16, 17, 31, 33, 63, 65] {
+        for &rows in &[1usize, 4, 5] {
+            check_matvec(GgmlType::F32, rows, cols, &mut rng);
+            check_matvec(GgmlType::F16, rows, cols, &mut rng);
+        }
+    }
+}
+
+#[test]
+fn q4_0_extreme_nibbles_exact() {
+    // All nibbles -8 (0x00 low/high) and all +7 (0xFF low/high), plus every
+    // byte pattern repeated, exercise exact i32 sums at the extremes.
+    let rows = 5;
+    let cols = 64;
+    let blocks = cols / QK;
+    let mut data = Vec::new();
+    for r in 0..rows {
+        for b in 0..blocks {
+            data.extend_from_slice(&f16_bytes(0.25 + 0.125 * (r * blocks + b) as f32));
+            let fill: u8 = match (r + b) % 4 {
+                0 => 0x00,
+                1 => 0xFF,
+                2 => 0x80,
+                _ => 0x7F,
+            };
+            for j in 0..QK / 2 {
+                data.push(fill ^ if j == 0 { 0x11 } else { 0 });
+            }
+        }
+    }
+    let w = WeightMatrix::new(GgmlType::Q4_0, rows, cols, &data).unwrap();
+    let x: Vec<f32> = (0..cols)
+        .map(|i| match i {
+            0..=15 => -1.0,
+            16..=31 => 0.75,
+            32..=47 => -0.5,
+            _ => 1.0,
+        })
+        .collect();
+    let mut xq = vec![0u8; blocks * Q8_0_BLOCK_BYTES];
+    backend_scalar::quantize_row_q8_0(&x, &mut xq);
+    let act = Activation {
+        f32: &x,
+        q8: Some(&xq),
+        q8_k: None,
+    };
+    let mut want = vec![0f32; rows];
+    Scalar.matvec(&w, &act, 0..rows, &mut want);
+    for (label, b) in feature_paths() {
+        if !host_ok(&b) {
+            continue;
+        }
+        let mut got = vec![0f32; rows];
+        b.matvec(&w, &act, 0..rows, &mut got);
+        for r in 0..rows {
+            assert_eq!(got[r].to_bits(), want[r].to_bits(), "{label} row {r}");
+        }
+    }
+}
+
+#[test]
+fn quantize_row_q8_0_bit_identical() {
+    let mut rng = Rng::new(0x0808);
+    for &len in &[32usize, 64, 96, 1024, 4096, 11008] {
+        let mut x: Vec<f32> = (0..len).map(|_| rng.sym(2.0)).collect();
+        // Deterministic edge blocks: zeros, denormals, huge finite, ties,
+        // infinities and NaNs.
+        if len >= 64 {
+            for v in &mut x[0..32] {
+                *v = 0.0;
+            }
+            for (j, v) in x[32..64].iter_mut().enumerate() {
+                *v = if j % 8 == 0 { -0.0 } else { (j as f32) * 1e-42 };
+            }
+        }
+        if len >= 128 {
+            for (j, v) in x[64..96].iter_mut().enumerate() {
+                *v = if j == 0 { 1.0 } else { 0.5 + j as f32 * 0.25 };
+            }
+            for (j, v) in x[96..128].iter_mut().enumerate() {
+                *v = match j % 4 {
+                    0 => f32::INFINITY,
+                    1 => f32::NEG_INFINITY,
+                    2 => f32::NAN,
+                    _ => 3.0,
+                };
+            }
+        }
+        let mut want = vec![0u8; len / QK * Q8_0_BLOCK_BYTES];
+        Scalar.quantize_row_q8_0(&x, &mut want);
+        for (label, b) in feature_paths() {
+            if !host_ok(&b) {
+                continue;
+            }
+            let mut got = vec![0u8; want.len()];
+            b.quantize_row_q8_0(&x, &mut got);
+            assert_eq!(got, want, "{label} len={len}");
+        }
+    }
+}
+
+#[test]
+fn quantize_exact_ties_and_widths() {
+    // Values whose x * id lands exactly on ±0.5 and ±127.5 boundaries in f32
+    // check round-half-away-from-zero against scalar.
+    let mut rng = Rng::new(0x71E5);
+    let mut x = vec![0f32; 256];
+    for (i, v) in x.iter_mut().enumerate() {
+        *v = match i % 6 {
+            0 => 127.0,
+            1 => 0.5,
+            2 => -0.5,
+            3 => 1.5,
+            4 => -1.5,
+            _ => rng.sym(1.0),
+        };
+    }
+    let mut want = vec![0u8; x.len() / QK * Q8_0_BLOCK_BYTES];
+    Scalar.quantize_row_q8_0(&x, &mut want);
+    for (label, b) in feature_paths() {
+        if !host_ok(&b) {
+            continue;
+        }
+        let mut got = vec![0u8; want.len()];
+        b.quantize_row_q8_0(&x, &mut got);
+        assert_eq!(got, want, "{label}");
+    }
+}
+
+#[test]
+fn rmsnorm_parity() {
+    let mut rng = Rng::new(0x925);
+    for &len in &[1usize, 3, 4, 7, 31, 32, 127, 4096] {
+        let x: Vec<f32> = (0..len).map(|_| rng.sym(2.0)).collect();
+        let w: Vec<f32> = (0..len).map(|_| 0.5 + rng.unit()).collect();
+        for &eps in &[1e-6f32, 1e-5, 1e-2] {
+            let mut want = vec![0f32; len];
+            Scalar.rmsnorm(&mut want, &x, &w, eps);
+            for (label, b) in feature_paths() {
+                if !host_ok(&b) {
+                    continue;
+                }
+                let mut got = vec![0f32; len];
+                b.rmsnorm(&mut got, &x, &w, eps);
+                for i in 0..len {
+                    let tol = RMSNORM_REL * want[i].abs() + RMSNORM_ABS;
+                    assert!(
+                        (got[i] - want[i]).abs() <= tol,
+                        "{label} len={len} eps={eps} i={i}: {} vs {}",
+                        got[i],
+                        want[i]
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn softmax_parity() {
+    let mut rng = Rng::new(0x50F7);
+    for &len in &[0usize, 1, 2, 3, 4, 7, 31, 128, 1000] {
+        let mut base: Vec<f32> = (0..len).map(|_| rng.sym(12.0)).collect();
+        if len >= 4 {
+            base[0] = 1e30;
+            base[1] = -1e30;
+        }
+        let mut want = base.clone();
+        Scalar.softmax(&mut want);
+        for (label, b) in feature_paths() {
+            if !host_ok(&b) {
+                continue;
+            }
+            let mut got = base.clone();
+            b.softmax(&mut got);
+            for i in 0..len {
+                assert!(
+                    (got[i] - want[i]).abs() <= SOFTMAX_ABS,
+                    "{label} len={len} i={i}: {} vs {}",
+                    got[i],
+                    want[i]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn dot_parity() {
+    let mut rng = Rng::new(0xD07);
+    for &len in &[0usize, 1, 3, 4, 5, 15, 16, 17, 31, 4096] {
+        let a: Vec<f32> = (0..len).map(|_| rng.sym(1.5)).collect();
+        let b: Vec<f32> = (0..len).map(|_| rng.sym(1.5)).collect();
+        let want = Scalar.dot(&a, &b);
+        let abs_sum: f32 = a.iter().zip(&b).map(|(x, y)| (x * y).abs()).sum();
+        for (label, bk) in feature_paths() {
+            if !host_ok(&bk) {
+                continue;
+            }
+            let got = bk.dot(&a, &b);
+            let tol = DOT_REL * abs_sum + DOT_ABS;
+            assert!(
+                (got - want).abs() <= tol,
+                "{label} len={len}: {got} vs {want} (tol {tol})"
+            );
+        }
+    }
+}
+
+#[test]
+fn axpy_parity() {
+    let mut rng = Rng::new(0xA7B1);
+    for &len in &[0usize, 1, 3, 4, 5, 17, 4096] {
+        let x: Vec<f32> = (0..len).map(|_| rng.sym(1.5)).collect();
+        let y: Vec<f32> = (0..len).map(|_| rng.sym(1.5)).collect();
+        let a = rng.sym(2.0);
+        let mut want = y.clone();
+        Scalar.axpy(a, &x, &mut want);
+        for (label, b) in feature_paths() {
+            if !host_ok(&b) {
+                continue;
+            }
+            let mut got = y.clone();
+            b.axpy(a, &x, &mut got);
+            for i in 0..len {
+                let tol = 1e-4 * ((a * x[i]).abs() + y[i].abs()) + 1e-6;
+                assert!(
+                    (got[i] - want[i]).abs() <= tol,
+                    "{label} len={len} i={i}: {} vs {} (tol {tol})",
+                    got[i],
+                    want[i]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn silu_mul_parity() {
+    let mut rng = Rng::new(0x5110);
+    for &len in &[0usize, 1, 3, 4, 5, 17, 1024] {
+        let gate: Vec<f32> = (0..len).map(|_| rng.sym(12.0)).collect();
+        let up: Vec<f32> = (0..len).map(|_| rng.sym(2.0)).collect();
+        let mut want = gate.clone();
+        Scalar.silu_mul(&mut want, &up);
+        for (label, b) in feature_paths() {
+            if !host_ok(&b) {
+                continue;
+            }
+            let mut got = gate.clone();
+            b.silu_mul(&mut got, &up);
+            for i in 0..len {
+                let tol = SILU_REL * want[i].abs().max(1.0);
+                assert!(
+                    (got[i] - want[i]).abs() <= tol,
+                    "{label} len={len} i={i}: {} vs {} (tol {tol})",
+                    got[i],
+                    want[i]
+                );
+            }
+        }
+    }
+    // Extreme finite inputs.
+    let gate = vec![-1000.0f32, -100.0, -20.0, 0.0, 20.0, 100.0, 1000.0];
+    let up = vec![1.0f32; 7];
+    let mut want = gate.clone();
+    Scalar.silu_mul(&mut want, &up);
+    for (label, b) in feature_paths() {
+        if !host_ok(&b) {
+            continue;
+        }
+        let mut got = gate.clone();
+        b.silu_mul(&mut got, &up);
+        for i in 0..gate.len() {
+            assert!(
+                (got[i] - want[i]).abs() <= 1e-4 * want[i].abs().max(1.0),
+                "{label} extreme i={i}: {} vs {}",
+                got[i],
+                want[i]
+            );
+        }
+    }
+}
+
+#[test]
+fn conv_silu_bit_identical_to_scalar() {
+    let mut rng = Rng::new(0xC04F_5110);
+    for &(channels, kernel) in &[
+        (1usize, 4usize),
+        (3, 4),
+        (4, 4),
+        (5, 4),
+        (17, 4),
+        (64, 4),
+        (512, 4),
+        (6144, 4),
+        (7, 1),
+        (7, 2),
+        (7, 3),
+    ] {
+        let weights: Vec<f32> = (0..channels * kernel).map(|_| rng.sym(1.5)).collect();
+        for (label, b) in feature_paths() {
+            if !host_ok(&b) {
+                continue;
+            }
+            let mut want_state: Vec<f32> =
+                (0..channels * (kernel - 1)).map(|_| rng.sym(1.0)).collect();
+            let mut got_state = want_state.clone();
+            for step in 0..5 {
+                let x: Vec<f32> = (0..channels).map(|_| rng.sym(3.0)).collect();
+                let mut want = x.clone();
+                let mut got = x.clone();
+                Scalar.conv_silu(&mut want, &mut want_state, &weights, channels);
+                b.conv_silu(&mut got, &mut got_state, &weights, channels);
+                for i in 0..channels {
+                    assert_eq!(
+                        got[i].to_bits(),
+                        want[i].to_bits(),
+                        "{label} channels={channels} kernel={kernel} step={step} data[{i}]: {} vs {}",
+                        got[i],
+                        want[i]
+                    );
+                }
+                for i in 0..want_state.len() {
+                    assert_eq!(
+                        got_state[i].to_bits(),
+                        want_state[i].to_bits(),
+                        "{label} channels={channels} kernel={kernel} step={step} state[{i}]: {} vs {}",
+                        got_state[i],
+                        want_state[i]
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Q8_K quantization is byte-identical across every feature path and the
+/// scalar reference, including zero blocks, signed zero, ties, subnormals,
+/// inf/NaN and huge finite blocks (magic-add rounding / scalar fallback).
+#[test]
+fn kquant_quantize_row_q8_k_bit_identical() {
+    let mut rng = Rng::new(0x8C0DE);
+    let mut x: Vec<f32> = (0..4 * QK_K).map(|_| rng.sym(3.0)).collect();
+    // Block 0: zero with signed zeros.
+    for (i, v) in x[0..QK_K].iter_mut().enumerate() {
+        *v = if i % 2 == 0 { 0.0 } else { -0.0 };
+    }
+    // Block 1: exact ties around iscale = 1 (signed_max = -127).
+    let tie_vals = [
+        -127.0f32, 0.5, 1.5, 790.0f32, -0.5, -1.5, -790.0, 126.5, -126.5, 2.5, -2.5, 13.0,
+    ];
+    for (i, v) in x[QK_K..2 * QK_K].iter_mut().enumerate() {
+        *v = match i {
+            0 => -127.0,
+            1 => 0.5,
+            2 => 1.5,
+            4 => -0.5,
+            5 => -1.5,
+            7 => 126.5,
+            8 => -126.5,
+            9 => 2.5,
+            10 => -2.5,
+            _ => tie_vals[i % tie_vals.len()],
+        };
+    }
+    // Block 2: subnormals (reciprocal may overflow -> scalar fallback) and
+    // huge finite values whose abs sum overflows f32 in the NEON pre-scan.
+    for (i, v) in x[2 * QK_K..3 * QK_K].iter_mut().enumerate() {
+        *v = match i % 4 {
+            0 => 1e-42,
+            1 => -3e-42,
+            2 => 3.0e38,
+            _ => -3.0e38,
+        };
+    }
+    // Block 3: non-finite mix.
+    for (i, v) in x[3 * QK_K..4 * QK_K].iter_mut().enumerate() {
+        *v = match i % 5 {
+            0 => f32::INFINITY,
+            1 => f32::NEG_INFINITY,
+            2 => f32::NAN,
+            3 => 0.5,
+            _ => -1.5,
+        };
+    }
+    let mut want = vec![0u8; x.len() / QK_K * Q8_K_BLOCK_BYTES];
+    Scalar.quantize_row_q8_k(&x, &mut want);
+    for (label, b) in feature_paths() {
+        if !host_ok(&b) {
+            continue;
+        }
+        let mut got = vec![0u8; want.len()];
+        b.quantize_row_q8_k(&x, &mut got);
+        assert_eq!(got, want, "{label} concatenated Q8_K blocks");
+    }
+}
+
+fn check_k_matvec_shape(ty: GgmlType, rows: usize, cols: usize, rng: &mut Rng) {
+    let data = make_weights(ty, rows, cols, rng);
+    let w = WeightMatrix::new(ty, rows, cols, &data).unwrap();
+    let x: Vec<f32> = (0..cols).map(|_| rng.sym(2.0)).collect();
+    let mut xq = vec![0u8; cols / QK_K * Q8_K_BLOCK_BYTES];
+    Scalar.quantize_row_q8_k(&x, &mut xq);
+    let act = Activation {
+        f32: &x,
+        q8: None,
+        q8_k: Some(&xq),
+    };
+    let mut ranges: Vec<Range<usize>> = Vec::new();
+    ranges.push(0..rows);
+    if rows > 1 {
+        ranges.push(1..rows);
+    }
+    if rows >= 5 {
+        ranges.push(2..rows - 1);
+        ranges.push(rows - 3..rows);
+    }
+    ranges.push(0..rows.min(4));
+    let mut seen: Vec<(usize, usize)> = Vec::new();
+    for range in ranges {
+        if range.start >= range.end || seen.contains(&(range.start, range.end)) {
+            continue;
+        }
+        seen.push((range.start, range.end));
+        let mut want = vec![0f32; range.len()];
+        Scalar.matvec(&w, &act, range.clone(), &mut want);
+        for (label, b) in feature_paths() {
+            if !host_ok(&b) {
+                continue;
+            }
+            let mut got = vec![0f32; range.len()];
+            b.matvec(&w, &act, range.clone(), &mut got);
+            assert_eq!(
+                f32_bits(&got),
+                f32_bits(&want),
+                "{label} {ty:?} matvec rows={rows} cols={cols} range={range:?}"
+            );
+        }
+    }
+}
+
+fn check_k_matmul_tokens(
+    ty: GgmlType,
+    rows: usize,
+    cols: usize,
+    tokens: usize,
+    ranges: &[Range<usize>],
+    rng: &mut Rng,
+) {
+    let data = make_weights(ty, rows, cols, rng);
+    let x: Vec<f32> = (0..tokens * cols).map(|_| rng.sym(2.0)).collect();
+    check_k_matmul_tokens_bytes(ty, rows, cols, tokens, ranges, &data, &x);
+}
+
+/// Extreme K weights: every nibble/6-bit value at its maximum, all 6-bit
+/// scales and mins at 63 (Q4_K/Q5_K), alternating max/min signed scales
+/// (Q6_K).
+fn make_extreme_k_weights(ty: GgmlType, rows: usize, cols: usize) -> Vec<u8> {
+    let block = k_block_bytes(ty);
+    assert_eq!(cols % QK_K, 0);
+    let mut v = Vec::with_capacity(rows * cols / QK_K * block);
+    for _ in 0..rows * cols / QK_K {
+        match ty {
+            GgmlType::Q4_K | GgmlType::Q5_K => {
+                v.extend_from_slice(&f16_bytes(0.01));
+                v.extend_from_slice(&f16_bytes(0.01));
+                let extra = compute::K_SCALE_SIZE
+                    + if ty == GgmlType::Q5_K { QK_K / 8 } else { 0 }
+                    + QK_K / 2;
+                v.resize(v.len() + extra, 0xFF);
+            }
+            GgmlType::Q6_K => {
+                v.resize(v.len() + QK_K / 2 + QK_K / 4, 0xFF);
+                for i in 0..QK_K / 16 {
+                    v.push(if i % 2 == 0 { 0x7F } else { 0x80 });
+                }
+                v.extend_from_slice(&f16_bytes(0.01));
+            }
+            _ => unreachable!("K weights only"),
+        }
+        assert_eq!(v.len() % block, 0);
+    }
+    v
+}
+
+/// Extreme activations: each 16-element group is all +1 or all -1, so Q8_K
+/// quantization produces only -127 and +127 entries and extreme bsums.
+fn make_extreme_k_activations(tokens: usize, cols: usize) -> Vec<f32> {
+    let mut x = Vec::with_capacity(tokens * cols);
+    for t in 0..tokens {
+        for c in 0..cols {
+            let group = c / 16;
+            x.push(if (group + t) % 2 == 0 { 1.0 } else { -1.0 });
+        }
+    }
+    x
+}
+
+fn check_k_matmul_tokens_bytes(
+    ty: GgmlType,
+    rows: usize,
+    cols: usize,
+    tokens: usize,
+    ranges: &[Range<usize>],
+    data: &[u8],
+    x: &[f32],
+) {
+    let w = WeightMatrix::new(ty, rows, cols, data).unwrap();
+    let qrow = cols / QK_K * Q8_K_BLOCK_BYTES;
+    let mut xq = vec![0u8; tokens * qrow];
+    for t in 0..tokens {
+        Scalar.quantize_row_q8_k(
+            &x[t * cols..(t + 1) * cols],
+            &mut xq[t * qrow..(t + 1) * qrow],
+        );
+    }
+    for range in ranges {
+        if range.start >= range.end {
+            continue;
+        }
+        let n = range.len();
+        let mut want = vec![0f32; tokens * n];
+        Scalar.matmul(&w, x, None, Some(&xq), tokens, range.clone(), &mut want);
+        for (label, b) in feature_paths() {
+            if !host_ok(&b) {
+                continue;
+            }
+            let mut got = vec![0f32; tokens * n];
+            b.matmul(&w, x, None, Some(&xq), tokens, range.clone(), &mut got);
+            assert_eq!(
+                f32_bits(&got),
+                f32_bits(&want),
+                "{label} {ty:?} matmul rows={rows} cols={cols} tokens={tokens} range={range:?}"
+            );
+            // Batched matmul must equal the same backend's per-token matvec.
+            let mut per_token = vec![0f32; tokens * n];
+            for t in 0..tokens {
+                let act = Activation {
+                    f32: &x[t * cols..(t + 1) * cols],
+                    q8: None,
+                    q8_k: Some(&xq[t * qrow..(t + 1) * qrow]),
+                };
+                b.matvec(&w, &act, range.clone(), &mut per_token[t * n..(t + 1) * n]);
+            }
+            assert_eq!(
+                f32_bits(&got),
+                f32_bits(&per_token),
+                "{label} {ty:?} matmul vs per-token matvec rows={rows} cols={cols} tokens={tokens} range={range:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn kquant_matvec_matmul_bit_identical_to_scalar() {
+    let mut rng = Rng::new(0x4B51_2021);
+    for ty in [GgmlType::Q4_K, GgmlType::Q5_K, GgmlType::Q6_K] {
+        for &(rows, cols) in &[
+            (1usize, 256usize),
+            (3, 256),
+            (4, 256),
+            (5, 256),
+            (7, 1024),
+            (13, 3584),
+            (65, 4096),
+            (5, 2048),
+        ] {
+            check_k_matvec_shape(ty, rows, cols, &mut rng);
+        }
+        // Tokens 1..=17, 33 and 64 with row tail/misaligned ranges.
+        let all_tokens: Vec<usize> = (1..=17).chain([33, 64]).collect();
+        for &tokens in &all_tokens {
+            check_k_matmul_tokens(
+                ty,
+                7,
+                256,
+                tokens,
+                &[0..7, 1..7, 2..6, 0..4, 5..7],
+                &mut rng,
+            );
+        }
+        for &(rows, cols, tokens, ranges) in &[
+            (5usize, 1024usize, 1usize, &[0..5, 1..5, 2..4][..]),
+            (5, 1024, 4, &[0..5, 1..4][..]),
+            (4, 2048, 16, &[0..4, 1..4][..]),
+            (4, 2048, 17, &[0..4, 1..4][..]),
+            (3, 4096, 4, &[0..3, 1..3][..]),
+            (3, 4096, 33, &[0..3, 1..3][..]),
+            (6, 256, 64, &[0..6, 1..6, 2..5][..]),
+        ] {
+            check_k_matmul_tokens(ty, rows, cols, tokens, ranges, &mut rng);
+        }
+    }
+}
+
+#[test]
+fn kquant_matmul_extreme_bit_identical_to_scalar() {
+    for ty in [GgmlType::Q4_K, GgmlType::Q5_K, GgmlType::Q6_K] {
+        for rows in 1usize..=9 {
+            for cols in [QK_K, 3 * QK_K] {
+                let data = make_extreme_k_weights(ty, rows, cols);
+                for tokens in (1usize..=17).chain([64]) {
+                    let x = make_extreme_k_activations(tokens, cols);
+                    let range = 0..rows;
+                    check_k_matmul_tokens_bytes(
+                        ty,
+                        rows,
+                        cols,
+                        tokens,
+                        core::slice::from_ref(&range),
+                        &data,
+                        &x,
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn names_report_active_path() {
+    let cases = [
+        (features(true, false, false, false), "aarch64-neon"),
+        (features(true, true, false, false), "aarch64-neon-dotprod"),
+        (features(true, false, true, false), "aarch64-neon-fp16"),
+        (
+            features(true, true, true, false),
+            "aarch64-neon-dotprod-fp16",
+        ),
+        // I8MM must never enable a path or change the name.
+        (
+            features(true, true, true, true),
+            "aarch64-neon-dotprod-fp16",
+        ),
+    ];
+    let off = Aarch64::new(CpuFeatures::default());
+    if cfg!(target_arch = "aarch64") {
+        assert_eq!(off.name(), "aarch64-scalar");
+        for (f, want) in cases {
+            assert_eq!(Aarch64::new(f).name(), want);
+        }
+        // dotprod without neon must not select the dotprod path.
+        let bad = Aarch64::new(features(false, true, true, false));
+        assert_eq!(bad.name(), "aarch64-scalar");
+    } else {
+        assert_eq!(off.name(), "aarch64-scalar");
+        for (f, _) in cases {
+            assert_eq!(Aarch64::new(f).name(), "aarch64-scalar");
+        }
+    }
+}
+
+#[test]
+fn exp_vector_max_error_vs_scalar() {
+    #[cfg(target_arch = "aarch64")]
+    {
+        if !std::arch::is_aarch64_feature_detected!("neon") {
+            return;
+        }
+        let mut max_rel = 0f32;
+        let mut max_abs_small = 0f32;
+        let mut worst_x = 0f32;
+        let mut i = 0i32;
+        // Dense sweep across the finite expf range.
+        while i <= 19_270 {
+            let x = -103.9f32 + i as f32 * 0.01;
+            // SAFETY: NEON is detected on this AArch64 test host; `array` is
+            // a local 4-lane input fully initialized with finite values.
+            let out = unsafe { crate::neon::exp_test([x, x + 0.25, x - 0.25, x]) };
+            let refs = [expf(x), expf(x + 0.25), expf(x - 0.25), expf(x)];
+            for j in 0..4 {
+                // Keep the reference in the test's sweep range.
+                if refs[j] == 0.0 || !refs[j].is_finite() {
+                    continue;
+                }
+                let abs = (out[j] - refs[j]).abs();
+                let rel = abs / refs[j].abs();
+                if rel > max_rel {
+                    max_rel = rel;
+                    worst_x = [x, x + 0.25, x - 0.25, x][j];
+                }
+                if refs[j].abs() <= 1.0 {
+                    max_abs_small = max_abs_small.max(abs);
+                }
+            }
+            i += 1;
+        }
+        // Special values behave like scalar expf.
+        for &x in &[
+            f32::NEG_INFINITY,
+            -1000.0,
+            -104.0,
+            -103.97,
+            88.73,
+            1000.0,
+            f32::INFINITY,
+        ] {
+            // SAFETY: as above.
+            let got = unsafe { crate::neon::exp_test([x; 4]) }[0];
+            let want = expf(x);
+            if want.is_infinite() || want == 0.0 {
+                assert_eq!(got.to_bits(), want.to_bits(), "x={x}");
+            }
+        }
+        // SAFETY: as above.
+        let nan = unsafe { crate::neon::exp_test([f32::NAN; 4]) }[0];
+        assert!(nan.is_nan());
+        std::eprintln!(
+            "exp_ps max relative error {max_rel:e} at x={worst_x}, max abs error on [0,1] {max_abs_small:e}"
+        );
+        assert!(max_rel <= EXP_REL, "max rel error {max_rel}");
+    }
+}
+
+#[test]
+fn batched_matmul_matches_default_trait_impl() {
+    let mut rng = Rng::new(0xBA7C);
+    for &ty in &[GgmlType::F32, GgmlType::F16, GgmlType::Q8_0, GgmlType::Q4_0] {
+        for &(rows, cols) in &[(1usize, 32usize), (5, 64), (4, 4096)] {
+            for &tokens in &[1usize, 3, 5, 8, 16, 17] {
+                let data = make_weights(ty, rows, cols, &mut rng);
+                let w = WeightMatrix::new(ty, rows, cols, &data).unwrap();
+                let mut x = vec![0f32; tokens * cols];
+                for v in x.iter_mut() {
+                    *v = rng.sym(1.5);
+                }
+                let mut xq = vec![0u8; tokens * cols / QK * Q8_0_BLOCK_BYTES];
+                let qrow = cols / QK * Q8_0_BLOCK_BYTES;
+                if cols.is_multiple_of(QK) && matches!(ty, GgmlType::Q8_0 | GgmlType::Q4_0) {
+                    for t in 0..tokens {
+                        backend_scalar::quantize_row_q8_0(
+                            &x[t * cols..(t + 1) * cols],
+                            &mut xq[t * qrow..(t + 1) * qrow],
+                        );
+                    }
+                }
+                let xq_slice = if matches!(ty, GgmlType::Q8_0 | GgmlType::Q4_0) {
+                    Some(xq.as_slice())
+                } else {
+                    None
+                };
+                let ranges: Vec<Range<usize>> = vec![0..rows, 0..1, 1..rows];
+                for range in ranges {
+                    let rc = range.len();
+                    for (label, b) in feature_paths() {
+                        if !host_ok(&b) {
+                            continue;
+                        }
+                        let default = DefaultOnly(&b);
+                        let mut want = vec![0f32; tokens * rc];
+                        default.matmul(&w, &x, xq_slice, None, tokens, range.clone(), &mut want);
+                        let mut got = vec![0f32; tokens * rc];
+                        crate::matmul(&b, &w, &x, xq_slice, None, tokens, range.clone(), &mut got);
+                        for t in 0..tokens {
+                            let row_sums = if matches!(ty, GgmlType::F32 | GgmlType::F16) {
+                                Some(term_abs_sums(
+                                    &w,
+                                    &x[t * cols..(t + 1) * cols],
+                                    &xq[t * qrow..(t + 1) * qrow],
+                                    range.clone(),
+                                ))
+                            } else {
+                                None
+                            };
+                            for i in 0..rc {
+                                let idx = t * rc + i;
+                                if matches!(ty, GgmlType::Q8_0 | GgmlType::Q4_0) {
+                                    assert_eq!(
+                                        got[idx].to_bits(),
+                                        want[idx].to_bits(),
+                                        "{label} {ty:?} rows={rows} cols={cols} tokens={tokens} range={range:?} t={t} i={i}: {} vs {}",
+                                        got[idx],
+                                        want[idx]
+                                    );
+                                } else {
+                                    let tol =
+                                        MATVEC_REL * row_sums.as_ref().unwrap()[i] + MATVEC_ABS;
+                                    assert!(
+                                        (got[idx] - want[idx]).abs() <= tol,
+                                        "{label} {ty:?} rows={rows} cols={cols} tokens={tokens} range={range:?} t={t} i={i}: {} vs {} (tol {tol})",
+                                        got[idx],
+                                        want[idx]
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+#[test]
+fn attention_head_matches_default_trait_impl() {
+    let mut rng = Rng::new(0xA77E);
+    for &head_dim in &[1usize, 3, 4, 7, 48, 96] {
+        for &kv_len in &[1usize, 2, 5, 17, 64] {
+            let q: Vec<f32> = (0..head_dim).map(|_| rng.sym(1.0)).collect();
+            let k: Vec<f32> = (0..kv_len * head_dim).map(|_| rng.sym(1.0)).collect();
+            let v: Vec<f32> = (0..kv_len * head_dim).map(|_| rng.sym(1.0)).collect();
+            let scale = 0.7f32;
+            for (label, b) in feature_paths() {
+                if !host_ok(&b) {
+                    continue;
+                }
+                let default = DefaultOnly(&b);
+                let mut want_scores = vec![0f32; kv_len];
+                let mut want = vec![0f32; head_dim];
+                default.attention_head(
+                    &q,
+                    &k,
+                    &v,
+                    kv_len,
+                    head_dim,
+                    scale,
+                    &mut want_scores,
+                    &mut want,
+                );
+                let mut scores = vec![0f32; kv_len];
+                let mut got = vec![0f32; head_dim];
+                crate::attention_head(
+                    &b,
+                    &q,
+                    &k,
+                    &v,
+                    kv_len,
+                    head_dim,
+                    scale,
+                    &mut scores,
+                    &mut got,
+                );
+                for i in 0..head_dim {
+                    // Attention uses documented tolerance: V accumulation is
+                    // NEON FMA vs the default mul+add axpy loop.
+                    let tol = 1e-5 * want[i].abs().max(1.0) + 1e-6;
+                    assert!(
+                        (got[i] - want[i]).abs() <= tol,
+                        "{label} head_dim={head_dim} kv_len={kv_len} d={i}: {} vs {} (tol {tol})",
+                        got[i],
+                        want[i]
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn attention_head_f16_matches_scalar() {
+    let mut rng = Rng::new(0xF16A);
+    for &head_dim in &[1usize, 3, 4, 7, 48, 96] {
+        for &kv_len in &[1usize, 2, 5, 17, 64] {
+            let q: Vec<f32> = (0..head_dim).map(|_| rng.sym(1.0)).collect();
+            let k32: Vec<f32> = (0..kv_len * head_dim).map(|_| rng.sym(1.0)).collect();
+            let v32: Vec<f32> = (0..kv_len * head_dim).map(|_| rng.sym(1.0)).collect();
+            let k: Vec<u16> = k32.iter().map(|&x| f32_to_f16(x)).collect();
+            let v: Vec<u16> = v32.iter().map(|&x| f32_to_f16(x)).collect();
+            let scale = 0.7f32;
+            for (label, b) in feature_paths() {
+                if !host_ok(&b) {
+                    continue;
+                }
+                let mut want_scores = vec![0f32; kv_len];
+                let mut want = vec![0f32; head_dim];
+                backend_scalar::attention_head_f16(
+                    &q,
+                    &k,
+                    &v,
+                    kv_len,
+                    head_dim,
+                    scale,
+                    &mut want_scores,
+                    &mut want,
+                );
+                let mut scores = vec![0f32; kv_len];
+                let mut got = vec![0f32; head_dim];
+                crate::attention_head_f16(
+                    &b,
+                    &q,
+                    &k,
+                    &v,
+                    kv_len,
+                    head_dim,
+                    scale,
+                    &mut scores,
+                    &mut got,
+                );
+                for i in 0..head_dim {
+                    let tol = 1e-5 * want[i].abs().max(1.0) + 1e-6;
+                    assert!(
+                        (got[i] - want[i]).abs() <= tol,
+                        "{label} head_dim={head_dim} kv_len={kv_len} d={i}: {} vs {} (tol {tol})",
+                        got[i],
+                        want[i]
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn attention_head_q8_matches_scalar() {
+    let mut rng = Rng::new(0x08080);
+    for &head_dim in &[32usize, 64, 96, 128] {
+        for &kv_len in &[1usize, 2, 5, 17, 64] {
+            let q: Vec<f32> = (0..head_dim).map(|_| rng.sym(1.0)).collect();
+            let k32: Vec<f32> = (0..kv_len * head_dim).map(|_| rng.sym(1.0)).collect();
+            let v32: Vec<f32> = (0..kv_len * head_dim).map(|_| rng.sym(1.0)).collect();
+            let row_bytes = head_dim / QK * Q8_0_BLOCK_BYTES;
+            let mut k = vec![0u8; kv_len * row_bytes];
+            let mut v = vec![0u8; kv_len * row_bytes];
+            for t in 0..kv_len {
+                backend_scalar::quantize_row_q8_0(
+                    &k32[t * head_dim..(t + 1) * head_dim],
+                    &mut k[t * row_bytes..(t + 1) * row_bytes],
+                );
+                backend_scalar::quantize_row_q8_0(
+                    &v32[t * head_dim..(t + 1) * head_dim],
+                    &mut v[t * row_bytes..(t + 1) * row_bytes],
+                );
+            }
+            let scale = 0.7f32;
+            for (label, b) in feature_paths() {
+                if !host_ok(&b) {
+                    continue;
+                }
+                let mut want_scores = vec![0f32; kv_len];
+                let mut want = vec![0f32; head_dim];
+                backend_scalar::attention_head_q8(
+                    &q,
+                    &k,
+                    &v,
+                    kv_len,
+                    head_dim,
+                    scale,
+                    &mut want_scores,
+                    &mut want,
+                );
+                let mut scores = vec![0f32; kv_len];
+                let mut got = vec![0f32; head_dim];
+                crate::attention_head_q8(
+                    &b,
+                    &q,
+                    &k,
+                    &v,
+                    kv_len,
+                    head_dim,
+                    scale,
+                    &mut scores,
+                    &mut got,
+                );
+                for i in 0..head_dim {
+                    let tol = 1e-5 * want[i].abs().max(1.0) + 1e-6;
+                    assert!(
+                        (got[i] - want[i]).abs() <= tol,
+                        "{label} head_dim={head_dim} kv_len={kv_len} d={i}: {} vs {} (tol {tol})",
+                        got[i],
+                        want[i]
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Runs one batched group of `kv_lens.len()` tokens through
+/// `Backend::attention_head_batch` and asserts every score and output word is
+/// bit-identical to the per-token `attention_head` kernel on the same
+/// backend, with padded strides left untouched.
+#[allow(clippy::too_many_arguments)]
+fn check_attention_batch(
+    b: &Aarch64,
+    label: &str,
+    rng: &mut Rng,
+    head_dim: usize,
+    kv_lens: &[usize],
+    q_stride: usize,
+    scores_stride: usize,
+    out_stride: usize,
+) {
+    let n = kv_lens.len();
+    assert!((1..=4).contains(&n));
+    let max_kv = kv_lens.iter().copied().max().unwrap();
+    let q_len = (n - 1) * q_stride + head_dim;
+    let q: Vec<f32> = (0..q_len).map(|_| rng.sym(1.0)).collect();
+    let k: Vec<f32> = (0..max_kv * head_dim).map(|_| rng.sym(1.0)).collect();
+    let v: Vec<f32> = (0..max_kv * head_dim).map(|_| rng.sym(1.0)).collect();
+    let scale = 0.7f32;
+    let sentinel = -777.5f32;
+    let mut scores = vec![sentinel; (n - 1) * scores_stride + max_kv];
+    let mut out = vec![sentinel; (n - 1) * out_stride + head_dim];
+    b.attention_head_batch(
+        n,
+        &q,
+        q_stride,
+        &k,
+        &v,
+        kv_lens,
+        head_dim,
+        scale,
+        &mut scores,
+        scores_stride,
+        &mut out,
+        out_stride,
+    );
+    for (i, &kv_len) in kv_lens.iter().enumerate() {
+        let mut want_scores = vec![0f32; kv_len];
+        let mut want_out = vec![0f32; head_dim];
+        crate::attention_head(
+            b,
+            &q[i * q_stride..i * q_stride + head_dim],
+            &k[..kv_len * head_dim],
+            &v[..kv_len * head_dim],
+            kv_len,
+            head_dim,
+            scale,
+            &mut want_scores,
+            &mut want_out,
+        );
+        let s_off = i * scores_stride;
+        let o_off = i * out_stride;
+        for d in 0..kv_len {
+            let got = scores[s_off + d];
+            let want = want_scores[d];
+            assert_eq!(
+                got.to_bits(),
+                want.to_bits(),
+                "{label} head_dim={head_dim} kv_lens={kv_lens:?} token={i} score {d}: {got:?} vs {want:?}"
+            );
+        }
+        for d in 0..head_dim {
+            let got = out[o_off + d];
+            let want = want_out[d];
+            assert_eq!(
+                got.to_bits(),
+                want.to_bits(),
+                "{label} head_dim={head_dim} kv_lens={kv_lens:?} token={i} out {d}: {got:?} vs {want:?}"
+            );
+        }
+    }
+    // Padding between token rows and after the last row is untouched.
+    for (i, &kv_len) in kv_lens.iter().enumerate() {
+        let used_end = i * scores_stride + kv_len;
+        let check_end = if i + 1 < n {
+            (i + 1) * scores_stride
+        } else {
+            scores.len()
+        };
+        for (idx, &val) in scores.iter().enumerate().take(check_end).skip(used_end) {
+            assert_eq!(
+                val.to_bits(),
+                sentinel.to_bits(),
+                "{label} scores padding written at {idx}"
+            );
+        }
+        let o_used_end = i * out_stride + head_dim;
+        let o_check_end = if i + 1 < n {
+            (i + 1) * out_stride
+        } else {
+            out.len()
+        };
+        for (idx, &val) in out.iter().enumerate().take(o_check_end).skip(o_used_end) {
+            assert_eq!(
+                val.to_bits(),
+                sentinel.to_bits(),
+                "{label} out padding written at {idx}"
+            );
+        }
+    }
+}
+
+#[test]
+fn attention_head_batch_bit_identical_to_per_token() {
+    let paths = feature_paths();
+    // The plain NEON path is exhaustive over the prescribed grid; every
+    // feature path shares this kernel and is checked separately below.
+    let (_label, neon) = paths
+        .iter()
+        .find(|(label, _)| *label == "neon")
+        .expect("neon feature path");
+    let mut rng = Rng::new(0xBA7C);
+    let head_dims = [16usize, 32, 48, 64, 72, 128];
+    // Every kv_len in 1..=130, four consecutive-token lengths per group.
+    for &head_dim in &head_dims {
+        for kv_len in 1..=130usize {
+            let kv_lens = [kv_len, kv_len + 1, kv_len + 2, kv_len + 3];
+            let scores_stride = kv_lens[3] + 5;
+            check_attention_batch(
+                neon,
+                "neon",
+                &mut rng,
+                head_dim,
+                &kv_lens,
+                head_dim + 7,
+                scores_stride,
+                head_dim + 3,
+            );
+        }
+    }
+    // 1..=9 tokens grouped into batches of at most 4, like attention_forward.
+    for &head_dim in &head_dims {
+        for total_tokens in 1..=9usize {
+            let base = 5 + head_dim % 7;
+            let mut done = 0usize;
+            while done < total_tokens {
+                let n = (total_tokens - done).min(4);
+                let kv_lens: [usize; 4] = [
+                    base + done + 1,
+                    base + done + 2,
+                    base + done + 3,
+                    base + done + 4,
+                ];
+                check_attention_batch(
+                    neon,
+                    "grouped",
+                    &mut rng,
+                    head_dim,
+                    &kv_lens[..n],
+                    head_dim + 3,
+                    base + total_tokens + 4,
+                    head_dim,
+                );
+                done += n;
+            }
+        }
+    }
+    // Equal lengths and odd head dimensions (scalar tails in dot / V).
+    for &head_dim in &[1usize, 3, 5, 7, 13, 17, 33] {
+        for &kv_len in &[1usize, 2, 3, 4, 5, 17, 64, 130] {
+            for n in 1..=4usize {
+                let kv_lens: [usize; 4] = [kv_len; 4];
+                check_attention_batch(
+                    neon,
+                    "odd",
+                    &mut rng,
+                    head_dim,
+                    &kv_lens[..n],
+                    head_dim + 1,
+                    kv_len + 2,
+                    head_dim + 2,
+                );
+            }
+        }
+    }
+    // Every feature path (scalar fallback and all NEON feature sets).
+    for (label, b) in &paths {
+        if !host_ok(b) {
+            continue;
+        }
+        for &head_dim in &[16usize, 33, 64, 72, 128] {
+            for &kv_len in &[1usize, 3, 17, 129] {
+                let kv_lens = [kv_len, kv_len + 1, kv_len + 2, kv_len + 3];
+                check_attention_batch(
+                    b,
+                    label,
+                    &mut rng,
+                    head_dim,
+                    &kv_lens,
+                    head_dim + 5,
+                    kv_len + 8,
+                    head_dim + 1,
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn delta_net_step_matches_scalar() {
+    // Qwen3.5 state_size 128 (multiple of 16) plus a small tail case (10).
+    for &s in &[128usize, 10usize] {
+        for (name, backend) in feature_paths() {
+            if !host_ok(&backend) {
+                continue;
+            }
+            let mut rng = Rng::new(0xD317 + s as u64);
+            let mut state_scalar: Vec<f32> = (0..s * s).map(|_| rng.sym(0.2)).collect();
+            let mut state_neon = state_scalar.clone();
+            let mut delta_ref = vec![0.0f32; s];
+            let mut delta_got = vec![0.0f32; s];
+            let mut out_ref = vec![0.0f32; s];
+            let mut out_got = vec![0.0f32; s];
+            let mut max_state_diff = 0.0f32;
+            let mut max_out_diff = 0.0f32;
+            for step in 0..3 {
+                let q: Vec<f32> = (0..s).map(|_| rng.sym(0.5)).collect();
+                let k: Vec<f32> = (0..s).map(|_| rng.sym(0.5)).collect();
+                let v: Vec<f32> = (0..s).map(|_| rng.sym(0.5)).collect();
+                let beta = 0.25 + 0.1 * step as f32;
+                let gate = -0.2 - 0.05 * step as f32;
+                Scalar.delta_net_step(
+                    &mut state_scalar,
+                    &q,
+                    &k,
+                    &v,
+                    beta,
+                    gate,
+                    &mut delta_ref,
+                    &mut out_ref,
+                );
+                backend.delta_net_step(
+                    &mut state_neon,
+                    &q,
+                    &k,
+                    &v,
+                    beta,
+                    gate,
+                    &mut delta_got,
+                    &mut out_got,
+                );
+                for (i, (&a, &b)) in state_scalar.iter().zip(&state_neon).enumerate() {
+                    let diff = (a - b).abs();
+                    max_state_diff = max_state_diff.max(diff);
+                    assert!(
+                        diff <= 1e-4 * a.abs().max(1.0) + 1e-6,
+                        "{name} s={s} step={step} state[{i}]: scalar={a} got={b} diff={diff}"
+                    );
+                }
+                for (i, (&a, &b)) in out_ref.iter().zip(&out_got).enumerate() {
+                    let diff = (a - b).abs();
+                    max_out_diff = max_out_diff.max(diff);
+                    assert!(
+                        diff <= 1e-4 * a.abs().max(1.0) + 1e-6,
+                        "{name} s={s} step={step} out[{i}]: scalar={a} got={b} diff={diff}"
+                    );
+                }
+                for (i, (&a, &b)) in delta_ref.iter().zip(&delta_got).enumerate() {
+                    let diff = (a - b).abs();
+                    assert!(
+                        diff <= 1e-4 * a.abs().max(1.0) + 1e-6,
+                        "{name} s={s} step={step} delta[{i}]: scalar={a} got={b} diff={diff}"
+                    );
+                }
+            }
+            std::println!(
+                "delta_net_step {name} s={s}: max state diff {max_state_diff:.3e}, max out diff {max_out_diff:.3e}"
+            );
+        }
+    }
+}
+
+/// Q4_0x4 (interleaved) kernels are bit-identical to the Q4_0 kernels and to
+/// the scalar gather path, for matvec and matmul, any row count (tails of
+/// 1-3 rows), unaligned row ranges (worker splits) and token counts.
+#[test]
+fn q4_0x4_bit_identical_to_q4_0() {
+    let neon = Aarch64::new(features(true, true, true, false));
+    let mut rng = Rng::new(0x4A4A);
+    for &(rows, cols) in &[(4usize, 32usize), (7, 64), (13, 96), (64, 256), (37, 1024)] {
+        let orig = make_weights(GgmlType::Q4_0, rows, cols, &mut rng);
+        let mut packed = orig.clone();
+        let mut scratch = vec![0u8; compute::q4_0x4_scratch_bytes(cols).unwrap()];
+        assert!(compute::repack_q4_0x4(
+            &mut packed,
+            rows,
+            cols,
+            0..rows / 4,
+            &mut scratch
+        ));
+        let wq = WeightMatrix::new(GgmlType::Q4_0, rows, cols, &orig).unwrap();
+        let wx = WeightMatrix::new(GgmlType::Q4_0x4, rows, cols, &packed).unwrap();
+        for tokens in [1usize, 3, 17] {
+            let x: Vec<f32> = (0..tokens * cols).map(|_| rng.sym(1.0)).collect();
+            let qrow = cols / QK * Q8_0_BLOCK_BYTES;
+            let mut xq = vec![0u8; tokens * qrow];
+            for t in 0..tokens {
+                backend_scalar::quantize_row_q8_0(
+                    &x[t * cols..(t + 1) * cols],
+                    &mut xq[t * qrow..(t + 1) * qrow],
+                );
+            }
+            for range in [0..rows, 1..rows, 2..rows.min(6), rows / 2..rows] {
+                let n = range.len();
+                let mut a = vec![0f32; tokens * n];
+                let mut b = vec![0f32; tokens * n];
+                let mut c = vec![0f32; tokens * n];
+                neon.matmul(&wq, &x, Some(&xq), None, tokens, range.clone(), &mut a);
+                neon.matmul(&wx, &x, Some(&xq), None, tokens, range.clone(), &mut b);
+                backend_scalar::Scalar.matmul(
+                    &wx,
+                    &x,
+                    Some(&xq),
+                    None,
+                    tokens,
+                    range.clone(),
+                    &mut c,
+                );
+                let bits = |v: &[f32]| v.iter().map(|f| f.to_bits()).collect::<Vec<_>>();
+                assert_eq!(
+                    bits(&a),
+                    bits(&b),
+                    "{rows}x{cols} t{tokens} {range:?} neon q4_0 vs q4_0x4"
+                );
+                assert_eq!(
+                    bits(&a),
+                    bits(&c),
+                    "{rows}x{cols} t{tokens} {range:?} neon vs scalar q4_0x4"
+                );
+            }
+        }
+    }
+}
+
+/// G2 differential gate: the register-blocked Q4_0x4 GEMM must be
+/// bit-identical to the legacy per-token kernel, the plain Q4_0 kernel,
+/// scalar Q4_0x4 and the no-DotProd fallback for every token count, aligned
+/// and unaligned row range, row tail and column width tested.
+#[test]
+fn q4_0x4_gemm_bit_identical_to_legacy_q4_0_and_scalar() {
+    let neon = Aarch64::new(features(true, true, true, false));
+    let no_dot = Aarch64::new(features(true, false, true, false));
+    let mut rng = Rng::new(0x6E45);
+    let bits = |v: &[f32]| v.iter().map(|f| f.to_bits()).collect::<Vec<_>>();
+    for &(rows, cols) in &[(4usize, 32usize), (7, 64), (13, 96), (64, 256), (37, 1024)] {
+        let orig = make_weights(GgmlType::Q4_0, rows, cols, &mut rng);
+        let mut packed = orig.clone();
+        let mut scratch = vec![0u8; compute::q4_0x4_scratch_bytes(cols).unwrap()];
+        assert!(compute::repack_q4_0x4(
+            &mut packed,
+            rows,
+            cols,
+            0..rows / 4,
+            &mut scratch
+        ));
+        let wq = WeightMatrix::new(GgmlType::Q4_0, rows, cols, &orig).unwrap();
+        let wx = WeightMatrix::new(GgmlType::Q4_0x4, rows, cols, &packed).unwrap();
+        for tokens in [1usize, 2, 3, 4, 5, 7, 8, 15, 16, 17, 33] {
+            let x: Vec<f32> = (0..tokens * cols).map(|_| rng.sym(1.0)).collect();
+            let qrow = cols / QK * Q8_0_BLOCK_BYTES;
+            let mut xq = vec![0u8; tokens * qrow];
+            for t in 0..tokens {
+                backend_scalar::quantize_row_q8_0(
+                    &x[t * cols..(t + 1) * cols],
+                    &mut xq[t * qrow..(t + 1) * qrow],
+                );
+            }
+            for range in [0..rows, 1..rows, 2..rows.min(6), rows / 2..rows] {
+                let n = range.len();
+                let mut plain = vec![0f32; tokens * n];
+                let mut new = vec![0f32; tokens * n];
+                let mut scalar = vec![0f32; tokens * n];
+                let mut nodot = vec![0f32; tokens * n];
+                neon.matmul(&wq, &x, Some(&xq), None, tokens, range.clone(), &mut plain);
+                neon.matmul(&wx, &x, Some(&xq), None, tokens, range.clone(), &mut new);
+                backend_scalar::Scalar.matmul(
+                    &wx,
+                    &x,
+                    Some(&xq),
+                    None,
+                    tokens,
+                    range.clone(),
+                    &mut scalar,
+                );
+                no_dot.matmul(&wx, &x, Some(&xq), None, tokens, range.clone(), &mut nodot);
+                assert_eq!(
+                    bits(&new),
+                    bits(&plain),
+                    "{rows}x{cols} t{tokens} {range:?} new vs plain q4_0"
+                );
+                assert_eq!(
+                    bits(&new),
+                    bits(&scalar),
+                    "{rows}x{cols} t{tokens} {range:?} new vs scalar q4_0x4"
+                );
+                assert_eq!(
+                    bits(&new),
+                    bits(&nodot),
+                    "{rows}x{cols} t{tokens} {range:?} new vs no-dotprod fallback"
+                );
+                #[cfg(target_arch = "aarch64")]
+                {
+                    use crate::neon::matmul_q4_0x4_sdot_legacy;
+                    let mut legacy = vec![0f32; tokens * n];
+                    // SAFETY: the dotprod features are requested; shapes match
+                    // the validated slices above and `legacy` has tokens*n.
+                    unsafe {
+                        matmul_q4_0x4_sdot_legacy(&wx, &xq, tokens, range.clone(), &mut legacy)
+                    };
+                    assert_eq!(
+                        bits(&new),
+                        bits(&legacy),
+                        "{rows}x{cols} t{tokens} {range:?} new vs legacy q4_0x4"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// G4: Q8_0x4 (interleaved) matvec and register-blocked GEMM kernels are
+/// bit-identical to the plain Q8_0 kernels, scalar Q8_0x4 gather and the
+/// no-DotProd fallback for every token count, aligned/unaligned row range,
+/// odd row tail and column width tested.
+#[test]
+fn q8_0x4_bit_identical_to_q8_0() {
+    let neon = Aarch64::new(features(true, true, true, false));
+    let no_dot = Aarch64::new(features(true, false, true, false));
+    let mut rng = Rng::new(0x8A8A);
+    let bits = |v: &[f32]| v.iter().map(|f| f.to_bits()).collect::<Vec<_>>();
+    for &(rows, cols) in &[(4usize, 32usize), (7, 64), (13, 96), (64, 256), (37, 1024)] {
+        let orig = make_weights(GgmlType::Q8_0, rows, cols, &mut rng);
+        let mut packed = orig.clone();
+        let mut scratch = vec![0u8; compute::q8_0x4_scratch_bytes(cols).unwrap()];
+        assert!(compute::repack_q8_0x4(
+            &mut packed,
+            rows,
+            cols,
+            0..rows / 4,
+            &mut scratch
+        ));
+        assert_eq!(orig.len(), packed.len());
+        let wq = WeightMatrix::new(GgmlType::Q8_0, rows, cols, &orig).unwrap();
+        let wx = WeightMatrix::new(GgmlType::Q8_0x4, rows, cols, &packed).unwrap();
+        for tokens in [1usize, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 33] {
+            let x: Vec<f32> = (0..tokens * cols).map(|_| rng.sym(1.0)).collect();
+            let qrow = cols / QK * Q8_0_BLOCK_BYTES;
+            let mut xq = vec![0u8; tokens * qrow];
+            for t in 0..tokens {
+                backend_scalar::quantize_row_q8_0(
+                    &x[t * cols..(t + 1) * cols],
+                    &mut xq[t * qrow..(t + 1) * qrow],
+                );
+            }
+            for range in [0..rows, 1..rows, 2..rows.min(6), rows / 2..rows] {
+                let n = range.len();
+                let mut plain = vec![0f32; tokens * n];
+                let mut new = vec![0f32; tokens * n];
+                let mut scalar = vec![0f32; tokens * n];
+                let mut nodot = vec![0f32; tokens * n];
+                neon.matmul(&wq, &x, Some(&xq), None, tokens, range.clone(), &mut plain);
+                neon.matmul(&wx, &x, Some(&xq), None, tokens, range.clone(), &mut new);
+                backend_scalar::Scalar.matmul(
+                    &wx,
+                    &x,
+                    Some(&xq),
+                    None,
+                    tokens,
+                    range.clone(),
+                    &mut scalar,
+                );
+                no_dot.matmul(&wx, &x, Some(&xq), None, tokens, range.clone(), &mut nodot);
+                assert_eq!(
+                    bits(&new),
+                    bits(&plain),
+                    "{rows}x{cols} t{tokens} {range:?} new vs plain q8_0"
+                );
+                assert_eq!(
+                    bits(&new),
+                    bits(&scalar),
+                    "{rows}x{cols} t{tokens} {range:?} new vs scalar q8_0x4"
+                );
+                assert_eq!(
+                    bits(&new),
+                    bits(&nodot),
+                    "{rows}x{cols} t{tokens} {range:?} new vs no-dotprod fallback"
+                );
+            }
+        }
+    }
+}
+
+/// P231-Lb-3: a token count whose length products wrap to zero must be
+/// rejected before any kernel runs, in release builds too.
+#[test]
+fn matmul_rejects_wrapping_lengths() {
+    let (rows, cols) = (4usize, QK);
+    let data = vec![0u8; rows * Q8_0_BLOCK_BYTES];
+    let w = WeightMatrix::new(GgmlType::Q8_0, rows, cols, &data).unwrap();
+    for (label, b) in feature_paths() {
+        if !host_ok(&b) {
+            continue;
+        }
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut out: [f32; 0] = [];
+            b.matmul(&w, &[], Some(&[]), None, 1usize << 63, 0..rows, &mut out);
+        }));
+        let msg = match r {
+            Ok(()) => panic!("{label}: wrapping token count was accepted"),
+            Err(e) => e
+                .downcast_ref::<std::string::String>()
+                .cloned()
+                .or_else(|| {
+                    e.downcast_ref::<&str>()
+                        .map(|s| std::string::String::from(*s))
+                })
+                .unwrap_or_default(),
+        };
+        // The guard's own message: an incidental overflow panic in a debug
+        // build (the pre-fix behaviour) does not satisfy this test.
+        assert!(
+            msg.contains("matmul: length overflows usize"),
+            "{label}: rejected for the wrong reason: {msg}"
+        );
+    }
+}

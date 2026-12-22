@@ -1,0 +1,1229 @@
+//! Polled DWC3 device-mode driver for alioth (`dwc3@a600000`), CDC-ACM.
+//!
+//! All MMIO in the USB path is confined to this module. The stage-2 alioth
+//! MMU maps `0xa600000..+0x100000` Device-nGnRE and the DMA pool Normal-NC
+//! before [`Dwc3::init`] is called; the fixed register reads/writes and DMA
+//! accesses are therefore plain volatile accesses with memory barriers.
+//!
+//! Hardware assumptions (unverified on the phone, see
+//! `docs/hardware/usb-dwc3.md`):
+//! * ABL left the wrapper clocks, GDSC, HS PHY and regulators on; we never
+//!   program GCC/GDSC/PMIC/PHY/SMMU registers, only the DWC3 core itself.
+//! * ABL's DWC3 clock/quirk state is reusable after a DWC3 core soft reset
+//!   (`DCTL.CSFTRST`) and device-mode re-initialisation.
+//! * No `dma-coherent`: the DMA pool is Normal-NC, accessed with volatile
+//!   loads/stores and `dmb ish` (Rust `fence`) around device hand-offs.
+
+use core::sync::atomic::{fence, Ordering};
+
+use usb_acm::{
+    ByteRing, ControlPipe, DeviceEventKind, EndpointEventKind, Event, Next, SetupOutcome, Trb, TrbType,
+    EP_STATUS_BUS_ERROR, EP_STATUS_CONTROL_DATA, EP_STATUS_CONTROL_STATUS, MAX_REPLY,
+    TRB_STATUS_SETUP_PENDING,
+};
+
+/// DWC3 core MMIO window size (`dwc3@a600000`, reg 0xd93c; wrapper 0x100000).
+pub const CORE_MMIO_SIZE: usize = 0x10_0000;
+
+/// DMA pool used bytes: 4 KiB event buffer + 6 x 64 B TRBs + 6 x 4 KiB buffers.
+pub const DMA_USED_BYTES: usize = 32 * 1024;
+const EVENT_BUF_OFFSET: usize = 0;
+const EVENT_BUF_SIZE: usize = 4096;
+const TRB_OFFSET: usize = 4096;
+const TRB_STRIDE: usize = 64;
+const BUFFER_OFFSET: usize = 8192;
+const EP_BUFFER_SIZE: usize = 4096;
+const EP_COUNT: usize = 6;
+
+const EP0_OUT: usize = 0;
+const EP0_IN: usize = 1;
+const EP_NOTIFY: usize = 3;
+const EP_BULK_OUT: usize = 4;
+const EP_BULK_IN: usize = 5;
+
+const TX_RING_BYTES: usize = 4096;
+const RX_RING_BYTES: usize = 2048;
+/// One short packet per bulk IN transfer (maxpacket 512 at HS) avoids needing
+/// zero-length-packet termination on the CDC-ACM IN endpoint.
+const BULK_IN_CHUNK: usize = 511;
+const EVENT_BUDGET: usize = 64;
+
+// ----------------------------------------------------------- DWC3 registers
+const GCTL: u32 = 0xc110;
+const GSNPSID: u32 = 0xc120;
+const GHWPARAMS0: u32 = 0xc140;
+const GHWPARAMS1: u32 = 0xc144;
+const GHWPARAMS3: u32 = 0xc14c;
+const GUSB2PHYCFG0: u32 = 0xc200;
+const GTXFIFOSIZ0: u32 = 0xc300;
+const GRXFIFOSIZ0: u32 = 0xc380;
+const GEVNTADRLO0: u32 = 0xc400;
+const GEVNTADRHI0: u32 = 0xc404;
+const GEVNTSIZ0: u32 = 0xc408;
+const GEVNTCOUNT0: u32 = 0xc40c;
+
+const DCFG: u32 = 0xc700;
+const DCTL: u32 = 0xc704;
+const DEVTEN: u32 = 0xc708;
+const DSTS: u32 = 0xc70c;
+const DALEPENA: u32 = 0xc720;
+
+const fn gevntsiz(n: u32) -> u32 {
+    0xc408 + n * 0x10
+}
+const fn gevntcount(n: u32) -> u32 {
+    0xc40c + n * 0x10
+}
+const fn gevntadrlo(n: u32) -> u32 {
+    0xc400 + n * 0x10
+}
+const fn gevntadrhi(n: u32) -> u32 {
+    0xc404 + n * 0x10
+}
+const fn depcmdp0(ep: u32) -> u32 {
+    0xc808 + ep * 0x10
+}
+const fn depcmdp1(ep: u32) -> u32 {
+    0xc804 + ep * 0x10
+}
+const fn depcmdp2(ep: u32) -> u32 {
+    0xc800 + ep * 0x10
+}
+const fn depcmd(ep: u32) -> u32 {
+    0xc80c + ep * 0x10
+}
+
+// GCTL
+const GCTL_PRTCAPDIR_MASK: u32 = 3 << 12;
+const GCTL_PRTCAPDIR_DEVICE: u32 = 2 << 12;
+const GCTL_GBLHIBERNATIONEN: u32 = 1 << 1;
+// GEVNTSIZ / GEVNTCOUNT
+const GEVNTSIZ_INTMASK: u32 = 1 << 31;
+const GEVNTCOUNT_MASK: u32 = 0xfffc;
+// DCTL
+const DCTL_RUN_STOP: u32 = 1 << 31;
+const DCTL_CSFTRST: u32 = 1 << 30;
+// DCFG
+const DCFG_SPEED_MASK: u32 = 7;
+const DCFG_DEVADDR_MASK: u32 = 0x7f << 3;
+const DCFG_LPM_CAP: u32 = 1 << 22;
+const DCFG_HIGHSPEED: u32 = 0;
+// DEVTEN
+const DEVTEN_DISCONNECT: u32 = 1 << 0;
+const DEVTEN_USBRST: u32 = 1 << 1;
+const DEVTEN_CONNECTDONE: u32 = 1 << 2;
+const DEVTEN_ERRTICERR: u32 = 1 << 9;
+const DEVTEN_EVNTOVERFLOW: u32 = 1 << 11;
+// DSTS
+const DSTS_DEVCTRLHLT: u32 = 1 << 22;
+const DSTS_CONNECTSPD_MASK: u32 = 7;
+// Qualcomm QSCRATCH wrapper (offsets/bits as documented by the mainline
+// dwc3-qcom binding/driver; facts only, see docs/provenance.md). In device
+// mode the core only connects (D+ pull-up) once VBUS/session valid is
+// signalled; with no PMIC/extcon driver we assert the software override.
+const QSCRATCH_OFFSET: usize = 0xf_8800;
+const QSCRATCH_SIZE: usize = 0x400;
+const QSCRATCH_HS_PHY_CTRL: u32 = 0x10;
+const HS_UTMI_OTG_VBUS_VALID: u32 = 1 << 20;
+const HS_SW_SESSVLD_SEL: u32 = 1 << 28;
+const QSCRATCH_SS_PHY_CTRL: u32 = 0x30;
+const SS_LANE0_PWR_PRESENT: u32 = 1 << 24;
+
+// GUSB2PHYCFG
+const GUSB2PHYCFG_SUSPHY: u32 = 1 << 6;
+const GUSB2PHYCFG_ENBLSLPM: u32 = 1 << 8;
+// DEPCFG parameter 0/1
+const fn depcfg_ep_type(n: u32) -> u32 {
+    (n & 3) << 1
+}
+const fn depcfg_max_packet_size(n: u32) -> u32 {
+    (n & 0x7ff) << 3
+}
+const fn depcfg_fifo_number(n: u32) -> u32 {
+    (n & 0x1f) << 17
+}
+const DEPCFG_ACTION_MODIFY: u32 = 2 << 30;
+const DEPCFG_XFER_COMPLETE_EN: u32 = 1 << 8;
+const DEPCFG_XFER_NOT_READY_EN: u32 = 1 << 10;
+const fn depcfg_binterval_m1(n: u32) -> u32 {
+    (n & 0xff) << 16
+}
+const fn depcfg_ep_number(n: u32) -> u32 {
+    (n & 0x1f) << 25
+}
+// DEPCMD
+const DEPCMD_CMDACT: u32 = 1 << 10;
+const DEPCMD_HIPRI_FORCERM: u32 = 1 << 11;
+const DEPCMD_DEPSTARTCFG: u32 = 0x09;
+const DEPCMD_ENDTRANSFER: u32 = 0x08;
+const DEPCMD_STARTTRANSFER: u32 = 0x06;
+const DEPCMD_CLEARSTALL: u32 = 0x05;
+const DEPCMD_SETSTALL: u32 = 0x04;
+const DEPCMD_SETTRANSFRESOURCE: u32 = 0x02;
+const DEPCMD_SETEPCONFIG: u32 = 0x01;
+const DEPCMD_PARAM_SHIFT: u32 = 16;
+// Endpoint types
+const TYPE_CONTROL: u32 = 0;
+const TYPE_BULK: u32 = 2;
+const TYPE_INTR: u32 = 3;
+
+const COMMAND_TIMEOUT_US: u64 = 100_000;
+const HALT_TIMEOUT_US: u64 = 100_000;
+const RESET_TIMEOUT_US: u64 = 200_000;
+
+fn now_ticks() -> u64 {
+    crate::timer::counter_value()
+}
+
+fn ticks_for_us(us: u64) -> u64 {
+    let freq = crate::board::TIMER_FREQ_HZ.max(1);
+    us.saturating_mul(freq) / 1_000_000
+}
+
+fn spin_delay_us(us: u64) {
+    let ticks = ticks_for_us(us).max(1);
+    let start = now_ticks();
+    while now_ticks().wrapping_sub(start) < ticks {
+        core::hint::spin_loop();
+    }
+}
+
+/// Init / command errors with a human-readable reason for the screen console.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UsbError {
+    InvalidDmaPool,
+    InvalidId(u32),
+    InvalidHwParams { hwparams1: u32, hwparams3: u32 },
+    HaltTimeout,
+    ResetTimeout,
+    CommandTimeout { ep: u8, cmd: u8 },
+    CommandStatus { ep: u8, cmd: u8, status: u8 },
+    UnsupportedSpeed(u32),
+}
+
+impl core::fmt::Display for UsbError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match *self {
+            Self::InvalidDmaPool => f.write_str("DMA pool invalid/too small"),
+            Self::InvalidId(id) => write!(
+                f,
+                "DWC3 GSNPSID=0x{id:08x} (unsupported ID; clocks/PHY gated?)"
+            ),
+            Self::InvalidHwParams {
+                hwparams1,
+                hwparams3,
+            } => write!(
+                f,
+                "DWC3 HWPARAMS unexpected (GHWPARAMS1=0x{hwparams1:08x} GHWPARAMS3=0x{hwparams3:08x})"
+            ),
+            Self::HaltTimeout => f.write_str("DWC3 did not halt (DSTS.DEVCTRLHLT timeout)"),
+            Self::ResetTimeout => f.write_str("DWC3 core soft reset timeout (DCTL.CSFTRST)"),
+            Self::CommandTimeout { ep, cmd } => {
+                write!(f, "DWC3 EP{ep} command 0x{cmd:x} timeout")
+            }
+            Self::CommandStatus { ep, cmd, status } => {
+                write!(f, "DWC3 EP{ep} command 0x{cmd:x} failed status={status}")
+            }
+            Self::UnsupportedSpeed(speed) => {
+                write!(f, "DWC3 unsupported connect speed {speed} (high-speed only)")
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ep0Stage {
+    Setup,
+    InDataWait,
+    InDataActive,
+    StatusOutWait,
+    StatusOutActive,
+    OutDataWait,
+    OutDataActive,
+    StatusInWait,
+    StatusInActive,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EpAction {
+    Init,
+    Reinit,
+    Modify,
+}
+
+/// Polled DWC3 device-mode driver state.
+#[derive(Debug)]
+pub struct Dwc3 {
+    base: usize,
+    dma_base: usize,
+    dma_size: usize,
+    usb31: bool,
+    packet_size: u16,
+    configured: bool,
+    control: ControlPipe,
+    ep0_stage: Ep0Stage,
+    control_three_stage: bool,
+    control_in_len: u16,
+    control_out_len: u16,
+    ep_active: [bool; EP_COUNT],
+    ep_resource: [u8; EP_COUNT],
+    in_length: u32,
+    event_offset: usize,
+    events_processed: u64,
+    event_errors: u64,
+    last_event: u32,
+    fault: Option<UsbError>,
+    tx_ring: ByteRing<TX_RING_BYTES>,
+    rx_ring: ByteRing<RX_RING_BYTES>,
+    tx_dropped: u64,
+    rx_overflow: u64,
+}
+
+impl Dwc3 {
+    fn new(base: usize, dma_base: usize, dma_size: usize) -> Self {
+        Self {
+            base,
+            dma_base,
+            dma_size,
+            usb31: false,
+            packet_size: 512,
+            configured: false,
+            control: ControlPipe::default(),
+            ep0_stage: Ep0Stage::Setup,
+            control_three_stage: false,
+            control_in_len: 0,
+            control_out_len: 0,
+            ep_active: [false; EP_COUNT],
+            ep_resource: [0; EP_COUNT],
+            in_length: 0,
+            event_offset: 0,
+            events_processed: 0,
+            event_errors: 0,
+            last_event: 0,
+            fault: None,
+            tx_ring: ByteRing::new(),
+            rx_ring: ByteRing::new(),
+            tx_dropped: 0,
+            rx_overflow: 0,
+        }
+    }
+
+    // ------------------------------------------------------------ MMIO / DMA
+
+    /// Reads a Qualcomm QSCRATCH wrapper register (`base + 0xf8800 + off`),
+    /// inside the 1 MiB `ssusb@a600000` window mapped Device-nGnRE.
+    fn qscratch_read(&self, off: u32) -> u32 {
+        assert!(off as usize + 4 <= QSCRATCH_SIZE);
+        let ptr = (self.base + QSCRATCH_OFFSET + off as usize) as *const u32;
+        // SAFETY: `base + QSCRATCH_OFFSET + off` lies inside the wrapper
+        // window `[0xa600000, +0x100000)` mapped Device-nGnRE by the stage-2
+        // MMU (`usb::DWC3_MMIO_SIZE`); 4-byte aligned register.
+        unsafe { ptr.read_volatile() }
+    }
+
+    fn qscratch_write(&self, off: u32, value: u32) {
+        assert!(off as usize + 4 <= QSCRATCH_SIZE);
+        let ptr = (self.base + QSCRATCH_OFFSET + off as usize) as *mut u32;
+        // SAFETY: as `qscratch_read`.
+        unsafe { ptr.write_volatile(value) }
+    }
+
+    fn read32(&self, off: u32) -> u32 {
+        debug_assert!((off as usize) + 4 <= CORE_MMIO_SIZE);
+        let ptr = (self.base + off as usize) as *const u32;
+        // SAFETY: `base` is the alioth DWC3 core MMIO base (0xa600000),
+        // mapped Device-nGnRE by the stage-2 alioth MMU, and every `off` is a
+        // fixed 4-byte-aligned DWC3 register offset within the 1 MiB wrapper
+        // window (`debug_assert` above).
+        unsafe { core::ptr::read_volatile(ptr) }
+    }
+
+    fn write32(&self, off: u32, value: u32) {
+        debug_assert!((off as usize) + 4 <= CORE_MMIO_SIZE);
+        let ptr = (self.base + off as usize) as *mut u32;
+        // SAFETY: as `read32`; writes only documented DWC3 core registers at
+        // fixed offsets inside the Device-nGnRE-mapped core window.
+        unsafe { core::ptr::write_volatile(ptr, value) }
+    }
+
+    fn dma_read_bytes(&self, off: usize, out: &mut [u8]) {
+        debug_assert!(off + out.len() <= DMA_USED_BYTES.min(self.dma_size));
+        for (i, slot) in out.iter_mut().enumerate() {
+            let ptr = (self.dma_base + off + i) as *const u8;
+            // SAFETY: the DMA pool is the labelled Normal-NC heap exclusion
+            // validated to be at least DMA_USED_BYTES in `init`; all callers
+            // use fixed layout offsets (event buffer, TRB slots, per-EP
+            // buffers) inside `DMA_USED_BYTES`, so `ptr` is valid and owned.
+            *slot = unsafe { core::ptr::read_volatile(ptr) };
+        }
+    }
+
+    fn dma_write_bytes(&self, off: usize, data: &[u8]) {
+        debug_assert!(off + data.len() <= DMA_USED_BYTES.min(self.dma_size));
+        for (i, &byte) in data.iter().enumerate() {
+            let ptr = (self.dma_base + off + i) as *mut u8;
+            // SAFETY: as `dma_read_bytes`; offsets stay inside the Normal-NC
+            // DMA pool and the region is exclusively owned by this driver.
+            unsafe { core::ptr::write_volatile(ptr, byte) };
+        }
+    }
+
+    fn zero_dma(&self) {
+        let zeros = [0u8; 64];
+        let mut off = 0usize;
+        while off < DMA_USED_BYTES {
+            self.dma_write_bytes(off, &zeros);
+            off += zeros.len();
+        }
+        fence(Ordering::SeqCst);
+    }
+
+    fn trb_offset(ep: usize) -> usize {
+        TRB_OFFSET + ep * TRB_STRIDE
+    }
+
+    fn buffer_offset(ep: usize) -> usize {
+        BUFFER_OFFSET + ep * EP_BUFFER_SIZE
+    }
+
+    // --------------------------------------------------------- diagnostics
+
+    fn log_initial_registers(&self) {
+        crate::uart::print(format_args!(
+            "BMLLM: usb-acm DWC3 handoff GSNPSID=0x{:08x} GCTL=0x{:08x} DCFG=0x{:08x} DCTL=0x{:08x} DSTS=0x{:08x}\n",
+            self.read32(GSNPSID),
+            self.read32(GCTL),
+            self.read32(DCFG),
+            self.read32(DCTL),
+            self.read32(DSTS),
+        ));
+        crate::uart::print(format_args!(
+            "BMLLM: usb-acm DWC3 handoff GUSB2PHYCFG=0x{:08x} GHWPARAMS0=0x{:08x} GHWPARAMS1=0x{:08x} GHWPARAMS3=0x{:08x}\n",
+            self.read32(GUSB2PHYCFG0),
+            self.read32(GHWPARAMS0),
+            self.read32(GHWPARAMS1),
+            self.read32(GHWPARAMS3),
+        ));
+        crate::uart::print(format_args!(
+            "BMLLM: usb-acm DWC3 handoff GTXFIFOSIZ0=0x{:08x} GRXFIFOSIZ0=0x{:08x} GEVNTCOUNT=0x{:08x} DALEPENA=0x{:08x}\n",
+            self.read32(GTXFIFOSIZ0),
+            self.read32(GRXFIFOSIZ0),
+            self.read32(GEVNTCOUNT0),
+            self.read32(DALEPENA),
+        ));
+    }
+
+    // ---------------------------------------------------------- endpoint cmds
+
+    fn ep_command(
+        &mut self,
+        ep: usize,
+        cmd: u32,
+        p0: u32,
+        p1: u32,
+        p2: u32,
+    ) -> Result<u32, UsbError> {
+        let ep_u32 = ep as u32;
+        let phy = self.read32(GUSB2PHYCFG0);
+        let suspend = GUSB2PHYCFG_SUSPHY | GUSB2PHYCFG_ENBLSLPM;
+        if phy & suspend != 0 {
+            self.write32(GUSB2PHYCFG0, phy & !suspend);
+        }
+        self.write32(depcmdp0(ep_u32), p0);
+        self.write32(depcmdp1(ep_u32), p1);
+        self.write32(depcmdp2(ep_u32), p2);
+        fence(Ordering::SeqCst);
+        self.write32(depcmd(ep_u32), cmd | DEPCMD_CMDACT);
+
+        let cmd_type = cmd & 0xf;
+        if self.usb31 && cmd_type == DEPCMD_ENDTRANSFER {
+            // DWC_usb31 databook: do not poll CMDACT for ENDTRANSFER; wait
+            // the documented no-IOC delay before reusing the endpoint.
+            spin_delay_us(1000);
+            if phy & suspend != 0 {
+                self.write32(GUSB2PHYCFG0, phy);
+            }
+            return Ok(0);
+        }
+
+        let start = now_ticks();
+        let timeout = ticks_for_us(COMMAND_TIMEOUT_US).max(1);
+        let result = loop {
+            let reg = self.read32(depcmd(ep_u32));
+            if reg & DEPCMD_CMDACT == 0 {
+                break reg;
+            }
+            if now_ticks().wrapping_sub(start) >= timeout {
+                if phy & suspend != 0 {
+                    self.write32(GUSB2PHYCFG0, phy);
+                }
+                return Err(UsbError::CommandTimeout {
+                    ep: ep as u8,
+                    cmd: cmd_type as u8,
+                });
+            }
+            core::hint::spin_loop();
+        };
+        if phy & suspend != 0 {
+            self.write32(GUSB2PHYCFG0, phy);
+        }
+        let status = ((result >> 12) & 0xf) as u8;
+        if status != 0 {
+            return Err(UsbError::CommandStatus {
+                ep: ep as u8,
+                cmd: cmd_type as u8,
+                status,
+            });
+        }
+        if cmd_type == DEPCMD_STARTTRANSFER {
+            self.ep_resource[ep] = ((result >> 16) & 0x7f) as u8;
+        }
+        Ok(result)
+    }
+
+    fn configure_ep(
+        &mut self,
+        ep: usize,
+        ep_type: u32,
+        max_packet: u32,
+        interval_m1: u32,
+        action: EpAction,
+    ) -> Result<(), UsbError> {
+        let mut p0 = depcfg_ep_type(ep_type) | depcfg_max_packet_size(max_packet);
+        if ep & 1 != 0 {
+            p0 |= depcfg_fifo_number((ep >> 1) as u32);
+        }
+        if action == EpAction::Modify {
+            p0 |= DEPCFG_ACTION_MODIFY;
+        }
+        let mut p1 =
+            DEPCFG_XFER_COMPLETE_EN | DEPCFG_XFER_NOT_READY_EN | depcfg_ep_number(ep as u32);
+        if interval_m1 != 0 {
+            p1 |= depcfg_binterval_m1(interval_m1.min(13));
+        }
+        self.ep_command(ep, DEPCMD_SETEPCONFIG, p0, p1, 0)?;
+        if action == EpAction::Init {
+            self.ep_command(ep, DEPCMD_SETTRANSFRESOURCE, 1, 0, 0)?;
+        }
+        Ok(())
+    }
+
+    fn start_transfer(
+        &mut self,
+        ep: usize,
+        buffer_off: usize,
+        len: u32,
+        trb_type: TrbType,
+    ) -> Result<(), UsbError> {
+        let trb_addr = self.dma_base as u64 + Self::trb_offset(ep) as u64;
+        let buffer_addr = self.dma_base as u64 + buffer_off as u64;
+        let trb = Trb::new(buffer_addr, len, trb_type);
+        self.dma_write_bytes(Self::trb_offset(ep), &trb.encode());
+        fence(Ordering::SeqCst);
+        self.ep_command(
+            ep,
+            DEPCMD_STARTTRANSFER,
+            (trb_addr >> 32) as u32,
+            trb_addr as u32,
+            0,
+        )?;
+        Ok(())
+    }
+
+    fn end_transfer(&mut self, ep: usize) -> Result<(), UsbError> {
+        if !self.ep_active[ep] {
+            return Ok(());
+        }
+        let resource = u32::from(self.ep_resource[ep]);
+        let cmd = DEPCMD_ENDTRANSFER | DEPCMD_HIPRI_FORCERM | (resource << DEPCMD_PARAM_SHIFT);
+        self.ep_command(ep, cmd, 0, 0, 0)?;
+        self.ep_active[ep] = false;
+        self.ep_resource[ep] = 0;
+        Ok(())
+    }
+
+    fn end_noncontrol(&mut self) -> Result<(), UsbError> {
+        for ep in EP_NOTIFY..EP_COUNT {
+            if self.ep_active[ep] {
+                self.end_transfer(ep)?;
+            }
+        }
+        self.in_length = 0;
+        Ok(())
+    }
+
+    fn arm_setup(&mut self) -> Result<(), UsbError> {
+        if self.ep_active[EP0_OUT] {
+            let _ = self.end_transfer(EP0_OUT);
+        }
+        self.start_transfer(
+            EP0_OUT,
+            Self::buffer_offset(EP0_OUT),
+            8,
+            TrbType::ControlSetup,
+        )?;
+        self.ep_active[EP0_OUT] = true;
+        self.ep0_stage = Ep0Stage::Setup;
+        Ok(())
+    }
+
+    fn ep0_stall_restart(&mut self) {
+        if let Err(err) = self.ep_command(EP0_OUT, DEPCMD_SETSTALL, 0, 0, 0) {
+            if self.fault.is_none() {
+                self.fault = Some(err);
+            }
+        }
+        self.control.abort();
+        if let Err(err) = self.arm_setup() {
+            if self.fault.is_none() {
+                self.fault = Some(err);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------- events
+
+    fn handle_bus_reset(&mut self) {
+        self.configured = false;
+        self.in_length = 0;
+        let setup_armed = self.ep0_stage == Ep0Stage::Setup && self.ep_active[EP0_OUT];
+        for ep in EP_NOTIFY..EP_COUNT {
+            if self.ep_active[ep] {
+                if let Err(err) = self.end_transfer(ep) {
+                    if self.fault.is_none() {
+                        self.fault = Some(err);
+                    }
+                }
+                self.ep_active[ep] = false;
+            }
+        }
+        if self.ep_active[EP0_IN] {
+            let _ = self.end_transfer(EP0_IN);
+            self.ep_active[EP0_IN] = false;
+        }
+        if !setup_armed && self.ep_active[EP0_OUT] {
+            let _ = self.end_transfer(EP0_OUT);
+            self.ep_active[EP0_OUT] = false;
+        }
+        self.ep_active[2] = false;
+        self.write32(DALEPENA, 0x3);
+        let dcfg = self.read32(DCFG) & !DCFG_DEVADDR_MASK;
+        self.write32(DCFG, dcfg);
+        self.rx_ring.clear();
+        self.ep0_stage = Ep0Stage::Setup;
+        self.ep_active[EP0_OUT] = setup_armed;
+    }
+
+    fn handle_connect_done(&mut self) -> Result<(), UsbError> {
+        let dsts = self.read32(DSTS);
+        let speed = dsts & DSTS_CONNECTSPD_MASK;
+        self.packet_size = match speed {
+            0 => 512,
+            1 | 2 => 64,
+            other => return Err(UsbError::UnsupportedSpeed(other)),
+        };
+        self.configured = false;
+        let pkt = u32::from(self.packet_size);
+        self.configure_ep(EP0_OUT, TYPE_CONTROL, 64, 0, EpAction::Modify)?;
+        self.configure_ep(EP0_IN, TYPE_CONTROL, 64, 0, EpAction::Modify)?;
+        self.configure_ep(EP_NOTIFY, TYPE_INTR, 16, 9, EpAction::Modify)?;
+        self.configure_ep(EP_BULK_OUT, TYPE_BULK, pkt, 0, EpAction::Modify)?;
+        self.configure_ep(EP_BULK_IN, TYPE_BULK, pkt, 0, EpAction::Modify)?;
+        self.write32(DALEPENA, 0x3);
+        if !(self.ep0_stage == Ep0Stage::Setup && self.ep_active[EP0_OUT]) {
+            self.arm_setup()?;
+        } else {
+            self.ep0_stage = Ep0Stage::Setup;
+        }
+        Ok(())
+    }
+
+    fn apply_configuration(&mut self, value: u8) -> Result<(), UsbError> {
+        if self.configured {
+            self.end_noncontrol()?;
+        }
+        if value != 0 {
+            let pkt = u32::from(self.packet_size);
+            self.configure_ep(EP_NOTIFY, TYPE_INTR, 16, 9, EpAction::Reinit)?;
+            self.configure_ep(EP_BULK_OUT, TYPE_BULK, pkt, 0, EpAction::Reinit)?;
+            self.configure_ep(EP_BULK_IN, TYPE_BULK, pkt, 0, EpAction::Reinit)?;
+        }
+        self.write32(DALEPENA, if value != 0 { 0x3b } else { 0x3 });
+        self.configured = value != 0;
+        self.ep_active[EP_NOTIFY] = false;
+        self.ep_active[EP_BULK_OUT] = false;
+        self.ep_active[EP_BULK_IN] = false;
+        self.in_length = 0;
+        Ok(())
+    }
+
+    fn handle_setup(&mut self) -> Result<(), UsbError> {
+        let mut raw = [0u8; 8];
+        self.dma_read_bytes(Self::buffer_offset(EP0_OUT), &mut raw);
+        match self.control.on_setup(&raw) {
+            SetupOutcome::DataIn { len } => {
+                let n = self.control.reply().len().min(len as usize).min(MAX_REPLY);
+                let mut tmp = [0u8; MAX_REPLY];
+                tmp[..n].copy_from_slice(&self.control.reply()[..n]);
+                self.dma_write_bytes(Self::buffer_offset(EP0_IN), &tmp[..n]);
+                fence(Ordering::SeqCst);
+                self.control_in_len = len;
+                self.control_three_stage = true;
+                self.ep0_stage = Ep0Stage::InDataWait;
+            }
+            SetupOutcome::DataOut { len } => {
+                self.control_out_len = len;
+                self.control_three_stage = true;
+                self.ep0_stage = Ep0Stage::OutDataWait;
+            }
+            SetupOutcome::StatusIn => {
+                self.control_three_stage = false;
+                self.ep0_stage = Ep0Stage::StatusInWait;
+            }
+            SetupOutcome::SetAddress(addr) => {
+                let dcfg =
+                    (self.read32(DCFG) & !DCFG_DEVADDR_MASK) | ((u32::from(addr) & 0x7f) << 3);
+                self.write32(DCFG, dcfg);
+                self.control_three_stage = false;
+                self.ep0_stage = Ep0Stage::StatusInWait;
+            }
+            SetupOutcome::SetConfiguration(value) => {
+                self.apply_configuration(value)?;
+                self.control_three_stage = false;
+                self.ep0_stage = Ep0Stage::StatusInWait;
+            }
+            SetupOutcome::ClearEndpointHalt(addr) => {
+                if let Some(ep) = physical_endpoint(addr) {
+                    let _ = self.ep_command(ep, DEPCMD_CLEARSTALL, 0, 0, 0);
+                }
+                self.control_three_stage = false;
+                self.ep0_stage = Ep0Stage::StatusInWait;
+            }
+            SetupOutcome::Stall => self.ep0_stall_restart(),
+        }
+        Ok(())
+    }
+
+    fn handle_ep_xfer_complete(&mut self, ep: usize) {
+        if ep >= EP_COUNT || !self.ep_active[ep] {
+            return;
+        }
+        self.ep_active[ep] = false;
+        let mut bytes = [0u8; 16];
+        self.dma_read_bytes(Self::trb_offset(ep), &mut bytes);
+        let trb = Trb::decode(&bytes);
+        let residual = trb.residual();
+        let trb_status = trb.status();
+
+        if ep < 2 {
+            if trb_status == TRB_STATUS_SETUP_PENDING {
+                self.control.abort();
+                if let Err(err) = self.arm_setup() {
+                    if self.fault.is_none() {
+                        self.fault = Some(err);
+                    }
+                }
+                return;
+            }
+            match self.ep0_stage {
+                Ep0Stage::Setup => {
+                    if ep != EP0_OUT || residual != 0 {
+                        self.ep0_stall_restart();
+                        return;
+                    }
+                    if let Err(err) = self.handle_setup() {
+                        if self.fault.is_none() {
+                            self.fault = Some(err);
+                        }
+                        self.ep0_stall_restart();
+                    }
+                }
+                Ep0Stage::InDataActive => {
+                    if ep != EP0_IN || residual != 0 {
+                        self.ep0_stall_restart();
+                        return;
+                    }
+                    match self.control.data_in_done() {
+                        Next::StatusOut => {
+                            self.ep0_stage = Ep0Stage::StatusOutWait;
+                        }
+                        _ => self.ep0_stall_restart(),
+                    }
+                }
+                Ep0Stage::OutDataActive => {
+                    let expected = usize::from(self.control_out_len);
+                    if ep != EP0_OUT || expected > 64 || residual != (64 - expected) as u32 {
+                        self.ep0_stall_restart();
+                        return;
+                    }
+                    let mut data = [0u8; 64];
+                    self.dma_read_bytes(Self::buffer_offset(EP0_OUT), &mut data[..expected]);
+                    match self.control.data_out(&data[..expected]) {
+                        Next::StatusIn => {
+                            self.ep0_stage = Ep0Stage::StatusInWait;
+                        }
+                        _ => self.ep0_stall_restart(),
+                    }
+                }
+                Ep0Stage::StatusInActive | Ep0Stage::StatusOutActive => {
+                    let expected_ep = if self.ep0_stage == Ep0Stage::StatusInActive {
+                        EP0_IN
+                    } else {
+                        EP0_OUT
+                    };
+                    if ep != expected_ep {
+                        self.ep0_stall_restart();
+                        return;
+                    }
+                    self.control.status_complete();
+                    if let Err(err) = self.arm_setup() {
+                        if self.fault.is_none() {
+                            self.fault = Some(err);
+                        }
+                    }
+                }
+                _ => self.ep0_stall_restart(),
+            }
+            return;
+        }
+
+        if trb_status != 0 {
+            return;
+        }
+        if ep == EP_BULK_OUT {
+            if residual > EP_BUFFER_SIZE as u32 {
+                return;
+            }
+            let actual = EP_BUFFER_SIZE - residual as usize;
+            let mut chunk = [0u8; 64];
+            let mut remaining = actual;
+            let mut off = 0usize;
+            while remaining > 0 {
+                let n = remaining.min(chunk.len());
+                self.dma_read_bytes(Self::buffer_offset(EP_BULK_OUT) + off, &mut chunk[..n]);
+                for &b in &chunk[..n] {
+                    if !self.rx_ring.push_drop_newest(b) {
+                        self.rx_overflow = self.rx_overflow.saturating_add(1);
+                    }
+                }
+                off += n;
+                remaining -= n;
+            }
+        } else if ep == EP_BULK_IN {
+            // The bytes were already removed from the TX ring when the
+            // transfer was started (drop-oldest semantics); nothing left to
+            // account for except clearing the in-flight length.
+            self.in_length = 0;
+        }
+    }
+
+    fn handle_endpoint_event(&mut self, ev: usb_acm::EndpointEvent) {
+        let ep = usize::from(ev.endpoint);
+        if ep >= EP_COUNT {
+            return;
+        }
+        match ev.kind {
+            EndpointEventKind::XferComplete => {
+                if ev.status & EP_STATUS_BUS_ERROR != 0 {
+                    if ep < 2 {
+                        self.ep_active[ep] = false;
+                        self.ep0_stall_restart();
+                    } else {
+                        self.ep_active[ep] = false;
+                        if ep == EP_BULK_IN {
+                            self.in_length = 0;
+                        }
+                    }
+                    return;
+                }
+                self.handle_ep_xfer_complete(ep);
+            }
+            EndpointEventKind::XferNotReady => {
+                let status_kind = ev.status & 0x3;
+                match self.ep0_stage {
+                    Ep0Stage::InDataWait
+                        if ep == EP0_IN && status_kind == EP_STATUS_CONTROL_DATA =>
+                    {
+                        let len = u32::from(self.control_in_len);
+                        if let Err(err) = self.start_transfer(
+                            EP0_IN,
+                            Self::buffer_offset(EP0_IN),
+                            len,
+                            TrbType::ControlData,
+                        ) {
+                            if self.fault.is_none() {
+                                self.fault = Some(err);
+                            }
+                            self.ep0_stall_restart();
+                            return;
+                        }
+                        self.ep_active[EP0_IN] = true;
+                        self.ep0_stage = Ep0Stage::InDataActive;
+                    }
+                    Ep0Stage::OutDataWait
+                        if ep == EP0_OUT && status_kind == EP_STATUS_CONTROL_DATA =>
+                    {
+                        if let Err(err) = self.start_transfer(
+                            EP0_OUT,
+                            Self::buffer_offset(EP0_OUT),
+                            64,
+                            TrbType::ControlData,
+                        ) {
+                            if self.fault.is_none() {
+                                self.fault = Some(err);
+                            }
+                            self.ep0_stall_restart();
+                            return;
+                        }
+                        self.ep_active[EP0_OUT] = true;
+                        self.ep0_stage = Ep0Stage::OutDataActive;
+                    }
+                    Ep0Stage::StatusInWait
+                        if ep == EP0_IN && status_kind == EP_STATUS_CONTROL_STATUS =>
+                    {
+                        let trb_type = if self.control_three_stage {
+                            TrbType::ControlStatus3
+                        } else {
+                            TrbType::ControlStatus2
+                        };
+                        if let Err(err) =
+                            self.start_transfer(EP0_IN, Self::buffer_offset(EP0_IN), 0, trb_type)
+                        {
+                            if self.fault.is_none() {
+                                self.fault = Some(err);
+                            }
+                            self.ep0_stall_restart();
+                            return;
+                        }
+                        self.ep_active[EP0_IN] = true;
+                        self.ep0_stage = Ep0Stage::StatusInActive;
+                    }
+                    Ep0Stage::StatusOutWait
+                        if ep == EP0_OUT && status_kind == EP_STATUS_CONTROL_STATUS =>
+                    {
+                        if let Err(err) = self.start_transfer(
+                            EP0_OUT,
+                            Self::buffer_offset(EP0_OUT),
+                            0,
+                            TrbType::ControlStatus3,
+                        ) {
+                            if self.fault.is_none() {
+                                self.fault = Some(err);
+                            }
+                            self.ep0_stall_restart();
+                            return;
+                        }
+                        self.ep_active[EP0_OUT] = true;
+                        self.ep0_stage = Ep0Stage::StatusOutActive;
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn handle_event(&mut self, ev: Event) {
+        match ev {
+            Event::Device(dev) => match dev.kind {
+                kind if self.control.reset_on_event(kind) => self.handle_bus_reset(),
+                DeviceEventKind::ConnectDone => {
+                    if let Err(err) = self.handle_connect_done() {
+                        if self.fault.is_none() {
+                            self.fault = Some(err);
+                        }
+                    }
+                }
+                DeviceEventKind::Overflow | DeviceEventKind::ErraticError => {
+                    self.event_errors = self.event_errors.saturating_add(1);
+                }
+                _ => {}
+            },
+            Event::Endpoint(ep) => self.handle_endpoint_event(ep),
+            Event::Unknown(raw) => {
+                self.event_errors = self.event_errors.saturating_add(1);
+                self.last_event = raw;
+            }
+        }
+    }
+
+    fn pump(&mut self) -> Result<(), UsbError> {
+        if !self.configured {
+            return Ok(());
+        }
+        if !self.ep_active[EP_BULK_OUT] {
+            self.start_transfer(
+                EP_BULK_OUT,
+                Self::buffer_offset(EP_BULK_OUT),
+                EP_BUFFER_SIZE as u32,
+                TrbType::Normal,
+            )?;
+            self.ep_active[EP_BULK_OUT] = true;
+        }
+        if !self.ep_active[EP_BULK_IN] && !self.tx_ring.is_empty() {
+            let n = self.tx_ring.len().min(BULK_IN_CHUNK);
+            let mut chunk = [0u8; BULK_IN_CHUNK];
+            let count = self.tx_ring.take_into(n, &mut chunk);
+            if count > 0 {
+                self.dma_write_bytes(Self::buffer_offset(EP_BULK_IN), &chunk[..count]);
+                fence(Ordering::SeqCst);
+                self.start_transfer(
+                    EP_BULK_IN,
+                    Self::buffer_offset(EP_BULK_IN),
+                    count as u32,
+                    TrbType::Normal,
+                )?;
+                self.ep_active[EP_BULK_IN] = true;
+                self.in_length = count as u32;
+            }
+        }
+        Ok(())
+    }
+
+    // ------------------------------------------------------------- public
+
+    /// Stop and soft-reset the DWC3 core, then initialise device mode and
+    /// start the controller. The handoff register dump is printed first.
+    pub fn init(base: usize, dma_base: usize, dma_size: usize) -> Result<Self, UsbError> {
+        if dma_base == 0 || dma_size < DMA_USED_BYTES || dma_base & 0xfff != 0 {
+            return Err(UsbError::InvalidDmaPool);
+        }
+        let mut d = Self::new(base, dma_base, dma_size);
+        d.log_initial_registers();
+
+        let id = d.read32(GSNPSID);
+        let ip = id & 0xffff_0000;
+        if ip != 0x5533_0000 && ip != 0x3331_0000 {
+            return Err(UsbError::InvalidId(id));
+        }
+        d.usb31 = ip == 0x3331_0000;
+
+        let hwparams1 = d.read32(GHWPARAMS1);
+        let hwparams3 = d.read32(GHWPARAMS3);
+        let interrupters = (hwparams1 >> 15) & 0x3f;
+        let total_eps = (hwparams3 >> 12) & 0x3f;
+        let in_eps = (hwparams3 >> 18) & 0x1f;
+        if interrupters == 0
+            || interrupters > 32
+            || total_eps < EP_COUNT as u32
+            || in_eps < 3
+            || total_eps - in_eps < 3
+        {
+            return Err(UsbError::InvalidHwParams {
+                hwparams1,
+                hwparams3,
+            });
+        }
+
+        // Stop the device side, then halt with a bounded wait, draining any
+        // events left by the previous USB owner so the halt can complete.
+        let dctl = d.read32(DCTL);
+        d.write32(DCTL, dctl & !DCTL_RUN_STOP);
+        let halt_start = now_ticks();
+        let halt_timeout = ticks_for_us(HALT_TIMEOUT_US).max(1);
+        loop {
+            if d.read32(DSTS) & DSTS_DEVCTRLHLT != 0 {
+                break;
+            }
+            for ring in 0..interrupters {
+                let pending = d.read32(gevntcount(ring)) & GEVNTCOUNT_MASK;
+                if pending != 0 {
+                    d.write32(gevntcount(ring), pending);
+                }
+            }
+            if now_ticks().wrapping_sub(halt_start) >= halt_timeout {
+                return Err(UsbError::HaltTimeout);
+            }
+            core::hint::spin_loop();
+        }
+
+        // Core soft reset limited to the DWC3 core (no GCC/GDSC/PHY reset).
+        let dctl = d.read32(DCTL);
+        d.write32(DCTL, (dctl | DCTL_CSFTRST) & !DCTL_RUN_STOP);
+        let reset_start = now_ticks();
+        let reset_timeout = ticks_for_us(RESET_TIMEOUT_US).max(1);
+        loop {
+            if d.read32(DCTL) & DCTL_CSFTRST == 0 {
+                break;
+            }
+            if now_ticks().wrapping_sub(reset_start) >= reset_timeout {
+                return Err(UsbError::ResetTimeout);
+            }
+            core::hint::spin_loop();
+        }
+
+        d.write32(DEVTEN, 0);
+        d.write32(DALEPENA, 0);
+        for ring in 0..interrupters {
+            d.write32(gevntsiz(ring), GEVNTSIZ_INTMASK);
+            let pending = d.read32(gevntcount(ring)) & GEVNTCOUNT_MASK;
+            d.write32(gevntcount(ring), pending);
+            d.write32(gevntadrlo(ring), 0);
+            d.write32(gevntadrhi(ring), 0);
+        }
+        d.zero_dma();
+
+        // Device role, high-speed DCFG, address 0.
+        let gctl = (d.read32(GCTL) & !(GCTL_PRTCAPDIR_MASK | GCTL_GBLHIBERNATIONEN))
+            | GCTL_PRTCAPDIR_DEVICE;
+        d.write32(GCTL, gctl);
+        let dcfg = (d.read32(DCFG) & !(DCFG_SPEED_MASK | DCFG_DEVADDR_MASK | DCFG_LPM_CAP))
+            | DCFG_HIGHSPEED;
+        d.write32(DCFG, dcfg);
+
+        // VBUS/session-valid override in the Qualcomm wrapper (see consts).
+        super::step(format_args!("Q1 reading QSCRATCH"));
+        let hs = d.qscratch_read(QSCRATCH_HS_PHY_CTRL);
+        let ss = d.qscratch_read(QSCRATCH_SS_PHY_CTRL);
+        crate::uart::print(format_args!(
+            "BMLLM: usb-acm QSCRATCH handoff HS_PHY_CTRL=0x{:08x} SS_PHY_CTRL=0x{:08x}\n",
+            hs, ss
+        ));
+        d.qscratch_write(
+            QSCRATCH_HS_PHY_CTRL,
+            hs | HS_UTMI_OTG_VBUS_VALID | HS_SW_SESSVLD_SEL,
+        );
+        d.qscratch_write(QSCRATCH_SS_PHY_CTRL, ss | SS_LANE0_PWR_PRESENT);
+        fence(Ordering::SeqCst);
+        super::step(format_args!(
+            "Q2 override written DSTS=0x{:08x} GEVNTCOUNT=0x{:x}",
+            d.read32(DSTS),
+            d.read32(GEVNTCOUNT0)
+        ));
+        crate::uart::print(format_args!(
+            "BMLLM: usb-acm QSCRATCH vbus override HS_PHY_CTRL=0x{:08x} SS_PHY_CTRL=0x{:08x}\n",
+            d.qscratch_read(QSCRATCH_HS_PHY_CTRL),
+            d.qscratch_read(QSCRATCH_SS_PHY_CTRL)
+        ));
+
+        // Event ring 0 in the Normal-NC DMA pool; interrupt masked (polled).
+        let ev_addr = dma_base as u64;
+        d.write32(GEVNTADRLO0, ev_addr as u32);
+        d.write32(GEVNTADRHI0, (ev_addr >> 32) as u32);
+        d.write32(GEVNTSIZ0, EVENT_BUF_SIZE as u32 | GEVNTSIZ_INTMASK);
+        d.write32(GEVNTCOUNT0, 0);
+        fence(Ordering::SeqCst);
+
+        let devten = if super::no_dma_test() {
+            0
+        } else {
+            DEVTEN_DISCONNECT
+                | DEVTEN_USBRST
+                | DEVTEN_CONNECTDONE
+                | DEVTEN_ERRTICERR
+                | DEVTEN_EVNTOVERFLOW
+        };
+        d.write32(DEVTEN, devten);
+
+        d.ep_command(EP0_OUT, DEPCMD_DEPSTARTCFG, 0, 0, 0)?;
+        d.configure_ep(EP0_OUT, TYPE_CONTROL, 64, 0, EpAction::Init)?;
+        d.configure_ep(EP0_IN, TYPE_CONTROL, 64, 0, EpAction::Init)?;
+        d.configure_ep(EP_NOTIFY, TYPE_INTR, 16, 9, EpAction::Init)?;
+        d.configure_ep(EP_BULK_OUT, TYPE_BULK, 512, 0, EpAction::Init)?;
+        d.configure_ep(EP_BULK_IN, TYPE_BULK, 512, 0, EpAction::Init)?;
+        d.write32(DALEPENA, if super::no_dma_test() { 0 } else { 0x3 });
+
+        super::step(format_args!("R1 endpoints configured; setting RUN_STOP"));
+        let dctl = d.read32(DCTL);
+        d.write32(DCTL, dctl | DCTL_RUN_STOP);
+        fence(Ordering::SeqCst);
+        super::step(format_args!(
+            "R2 RUN_STOP set DSTS=0x{:08x} GEVNTCOUNT=0x{:x}",
+            d.read32(DSTS),
+            d.read32(GEVNTCOUNT0)
+        ));
+        Ok(d)
+    }
+
+    /// (pending event-ring bytes, DSTS) without consuming anything.
+    pub fn peek(&self) -> (u32, u32) {
+        (
+            self.read32(GEVNTCOUNT0) & GEVNTCOUNT_MASK,
+            self.read32(DSTS),
+        )
+    }
+
+    /// Poll the event ring and re-arm bulk endpoints. Never prints.
+    pub fn poll(&mut self) {
+        let mut pending = self.read32(GEVNTCOUNT0) & GEVNTCOUNT_MASK;
+        if pending > EVENT_BUF_SIZE as u32 {
+            self.event_errors = self.event_errors.saturating_add(1);
+            self.write32(GEVNTCOUNT0, pending);
+            self.event_offset = 0;
+            pending = 0;
+        }
+        fence(Ordering::SeqCst);
+        let mut consumed = 0usize;
+        while pending >= 4 && consumed < EVENT_BUDGET {
+            let mut raw_bytes = [0u8; 4];
+            self.dma_read_bytes(EVENT_BUF_OFFSET + self.event_offset, &mut raw_bytes);
+            let raw = u32::from_le_bytes(raw_bytes);
+            self.event_offset = (self.event_offset + 4) % EVENT_BUF_SIZE;
+            self.last_event = raw;
+            self.events_processed = self.events_processed.saturating_add(1);
+            self.handle_event(Event::decode(raw));
+            self.write32(GEVNTCOUNT0, 4);
+            pending -= 4;
+            consumed += 1;
+        }
+        if let Err(err) = self.pump() {
+            if self.fault.is_none() {
+                self.fault = Some(err);
+            }
+        }
+    }
+
+    /// Queue console bytes into the TX ring (drop-oldest when full).
+    pub fn tx_push(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            if self.tx_ring.push_drop_oldest(b) {
+                self.tx_dropped = self.tx_dropped.saturating_add(1);
+            }
+        }
+    }
+
+    pub fn rx_pop(&mut self) -> Option<u8> {
+        self.rx_ring.pop()
+    }
+
+    pub fn is_configured(&self) -> bool {
+        self.configured
+    }
+
+    pub fn fault(&self) -> Option<UsbError> {
+        self.fault
+    }
+
+    pub fn rx_pending(&self) -> usize {
+        self.rx_ring.len()
+    }
+
+    pub fn tx_pending(&self) -> usize {
+        self.tx_ring.len()
+    }
+
+    /// Free bytes in the console TX ring.
+    pub fn tx_free(&self) -> usize {
+        TX_RING_BYTES - self.tx_ring.len()
+    }
+
+    pub fn stats(&self) -> (u64, u64, u64, u64, u32) {
+        (
+            self.events_processed,
+            self.event_errors,
+            self.tx_dropped,
+            self.rx_overflow,
+            self.last_event,
+        )
+    }
+}
+
+fn physical_endpoint(address: u8) -> Option<usize> {
+    let num = usize::from((address & 0x0f) << 1);
+    let ep = if address & 0x80 != 0 { num | 1 } else { num };
+    if ep < EP_COUNT {
+        Some(ep)
+    } else {
+        None
+    }
+}

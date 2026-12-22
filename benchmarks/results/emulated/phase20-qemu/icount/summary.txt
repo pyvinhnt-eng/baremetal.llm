@@ -1,0 +1,4 @@
+pre-smp1: prefill_ms=1797.6 decode_tokens=63 calls=64 per_call_ms=13.178 result=PASS
+post-smp1: prefill_ms=1784.4 decode_tokens=63 calls=64 per_call_ms=13.120 result=PASS
+pre-smp4: prefill_ms=1985.6 decode_tokens=63 calls=64 per_call_ms=16.864 result=PASS
+post-smp4: prefill_ms=1983.2 decode_tokens=63 calls=64 per_call_ms=15.949 result=PASS

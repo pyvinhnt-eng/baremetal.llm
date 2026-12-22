@@ -1,0 +1,9 @@
+What is the capital of France?
+BMLLM: THERMAL ok mode=chat state=Ok reason=StartOk no_sensor_policy=refuse temp=43800
+bot> The capital of France is **Paris**.
+
+It is the largest city in Europe and the second most populous city in the world.
+BMLLM: THERMAL summary mode=chat last=47700 min=43800 max=47700 samples=4 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: CHAT turn prompt=19 reply=27 stop=eot prefill_tok_s=13.15 decode_tok_s=12.86 ttft_ms=1446.608 ctx=46/1024
+BMLLM: PROFILE mode=chat label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":39630810208,"fs_mount_ns":340981760990,"model_discovery_ns":340981760990,"model_load_ns":341529427239,"model_load_bytes":447418944,"storage_bytes_per_s":1312149.1973675434,"tokenization_ns":266407,"tokenization_tokens":19,"prefill_ns":1445270521,"prefill_tokens":19,"prompt_tok_s":13.146327780112523,"ttft_ns":1446607656,"ttft_ms":1446.607656,"decode_ns":2021226511,"decode_tokens":26,"decode_tok_s":12.863476635845492,"layer_ns":[117286138,117423804,117326877,70665103,117415730,117394583,117327447,70454948,117466097,117438959,117363540,70347599,117295314,117336147,117455833,70456146,117492084,117428491,117618647,70244270,117336041,117280310,117534324,995915577],"layer_calls":[45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45,45],"peak_heap_bytes":514064470,"kv_cache_bytes":45367296,"kv_cache_used_tokens":46,"kv_cache_capacity_tokens":1024,"kv_cache_used_permille":44,"alloc_failures":0}
+you> 

@@ -1,0 +1,53 @@
+[package]
+name = "bmllm-android"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "bmllm_android"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+# OpenUnifiedNPU runtime adapter (dlopen C ABI v1 + libcdsprpc.so at run
+# time). Off by default; never adds a cargo dependency on the private OUNPU
+# repository and never touches bare-metal targets.
+npu = []
+
+[dependencies]
+platform-api = { path = "../../crates/platform-api" }
+compute = { path = "../../crates/compute" }
+backend-api = { path = "../../crates/backend-api" }
+model-format = { path = "../../crates/model-format" }
+tokenizer = { path = "../../crates/tokenizer" }
+inference-core = { path = "../../crates/inference-core" }
+benchmark = { path = "../../crates/benchmark" }
+telemetry = { path = "../../crates/telemetry" }
+backend-scalar = { path = "../../backends/scalar" }
+backend-aarch64 = { path = "../../backends/aarch64" }
+platform-hosted = { path = "../../platform/hosted" }
+jni = "0.21"
+
+[dev-dependencies]
+mock-accel = { path = "../../backends/mock-accel" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+# Same optimisation flags as the root workspace release profile; panic is
+# unwind rather than abort so the JNI boundary can catch panics and turn them
+# into Java exceptions as required by the Android edition.
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+debug = 1
+panic = "unwind"
+
+[workspace]

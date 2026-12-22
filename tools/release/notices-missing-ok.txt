@@ -1,0 +1,7 @@
+# Crates whose Cargo package directory contains no LICENSE*/COPYING*/UNLICENSE*/
+# LICENCE* file, accepted without a licence file.
+# Format: <crate name> <version> - <reason>
+#
+# Keep this list small; every entry should be reviewed when a crate is updated.
+cesu8 1.1.0 - published crate tarball ships no licence file; Cargo.toml declares Apache-2.0/MIT
+jni-sys-macros 0.4.1 - published crate tarball ships no licence file; Cargo.toml declares MIT OR Apache-2.0

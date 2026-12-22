@@ -1,0 +1,9 @@
+commit=ecae0fc87d770b4d4c31bc378053b92c2a849e93 dirty=True
+model=models/smollm2-135m-q8_0.gguf sha256=8833bee0ec29a661ef38e1969d75d38dc6a7d86ca80c76a90c75297545efa5ec
+context_len=1024 workers=4 repeats=5 max_load=8 phases=sustained
+host-bmllm sustained p32: sustained_tok_s median=483.399 min=480.709 max=486.298 spread=5.58893 n=5
+host-bmllm sustained p512: sustained_tok_s median=376.394 min=370.104 max=380.003 spread=9.89888 n=5
+host-llamacpp sustained p32: sustained_tok_s median=452.239 min=452.041 max=454.418 spread=2.37695 n=5
+host-llamacpp sustained p512: sustained_tok_s median=345.274 min=342.686 max=345.865 spread=3.17942 n=5
+compare host-bmllm vs host-llamacpp sustained p32 sustained_tok_s: host-bmllm faster than host-llamacpp
+compare host-bmllm vs host-llamacpp sustained p512 sustained_tok_s: host-bmllm faster than host-llamacpp

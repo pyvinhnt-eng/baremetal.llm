@@ -1,0 +1,6 @@
+512-4 prefill A 1787 B 1856 paired median 1.042 range 1.025-1.145 faster in 8/8
+512-4 decode A 541 B 544 paired median 1.011 range 0.982-1.149 faster in 5/8
+512-2 prefill A 1210 B 1219 paired median 1.008 range 0.993-1.027 faster in 7/8
+512-2 decode A 418 B 419 paired median 1.002 range 0.970-1.007 faster in 5/8
+32-4 prefill A 1602 B 1628 paired median 1.030 range 0.998-1.085 faster in 7/8
+32-4 decode A 721 B 683 paired median 0.997 range 0.888-1.005 faster in 4/8

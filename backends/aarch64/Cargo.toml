@@ -1,0 +1,13 @@
+[package]
+name = "backend-aarch64"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+compute.workspace = true
+platform-api.workspace = true
+backend-scalar.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,195 @@
+{
+  "schema": "phase14-ui-responsiveness-v1",
+  "evidence": "HostDevelopment",
+  "device": "hosted-macos",
+  "backend": "aarch64",
+  "sampler": "greedy",
+  "framebuffer": {"width": 1080, "height": 2400, "format": "Xrgb8888", "keyboard_visible": true},
+  "warmup_reps": 1,
+  "measured_reps": 5,
+  "note": "HostDevelopment only, not a physical-device claim; baseline configs p32/g64/c128 and p64/g64/c512.",
+  "configs": [
+    {
+      "model": "stories15M-q4_0",
+      "context_len": 128,
+      "prompt_tokens_requested": 32,
+      "output_tokens_requested": 64,
+      "workers": 1,
+      "prompt_chars": 127,
+      "generated_tokens": 64,
+      "memory": {"measured": true, "ui_total_alloc_delta_bytes": 10429625, "framebuffer_bytes": 10368000, "app_alloc_after_new_bytes": 43313, "app_alloc_after_render_bytes": 61625},
+      "modes": {
+        "headless": {
+          "wall_tok_s_median": 1163.859,
+          "wall_ns_median": 54989500,
+          "reps": [
+            {"wall_ns": 55143500, "generated_tokens": 64, "wall_tok_s": 1160.608, "engine_prefill_tok_s": 4580.153, "engine_decode_tok_s": 1340.611, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 54985000, "generated_tokens": 64, "wall_tok_s": 1163.954, "engine_prefill_tok_s": 4615.492, "engine_decode_tok_s": 1343.023, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 54918333, "generated_tokens": 64, "wall_tok_s": 1165.367, "engine_prefill_tok_s": 4623.954, "engine_decode_tok_s": 1343.142, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 54989500, "generated_tokens": 64, "wall_tok_s": 1163.859, "engine_prefill_tok_s": 4621.390, "engine_decode_tok_s": 1341.070, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 55058042, "generated_tokens": 64, "wall_tok_s": 1162.410, "engine_prefill_tok_s": 4623.468, "engine_decode_tok_s": 1340.194, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0}
+          ]
+        },
+        "ui": {
+          "wall_tok_s_median": 867.030,
+          "wall_ns_median": 73815250,
+          "render_ns_per_token_median": 182563,
+          "presents_per_token_median": 3.125,
+          "render_percent_of_turn_median": 15.817,
+          "render_alloc_calls_per_frame_median": 288.939,
+          "render_alloc_bytes_per_frame_median": 7979.091,
+          "render_alloc_calls_per_token_median": 297.969,
+          "render_alloc_bytes_per_token_median": 8228.438,
+          "tick_alloc_calls_per_token_median": 3.234,
+          "tick_alloc_bytes_per_token_median": 91.422,
+          "reps": [
+            {"wall_ns": 68943167, "generated_tokens": 64, "wall_tok_s": 928.301, "engine_prefill_tok_s": 4609.100, "engine_decode_tok_s": 1263.676, "render_ns_total": 10902210, "render_ns_per_token": 170347, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851},
+            {"wall_ns": 72503709, "generated_tokens": 64, "wall_tok_s": 882.713, "engine_prefill_tok_s": 4078.312, "engine_decode_tok_s": 1218.883, "render_ns_total": 11704622, "render_ns_per_token": 182884, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851},
+            {"wall_ns": 74222041, "generated_tokens": 64, "wall_tok_s": 862.278, "engine_prefill_tok_s": 4087.953, "engine_decode_tok_s": 1185.608, "render_ns_total": 11962296, "render_ns_per_token": 186910, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851},
+            {"wall_ns": 73868541, "generated_tokens": 64, "wall_tok_s": 866.404, "engine_prefill_tok_s": 4082.116, "engine_decode_tok_s": 1187.075, "render_ns_total": 11684078, "render_ns_per_token": 182563, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851},
+            {"wall_ns": 73815250, "generated_tokens": 64, "wall_tok_s": 867.030, "engine_prefill_tok_s": 4089.409, "engine_decode_tok_s": 1185.784, "render_ns_total": 11600086, "render_ns_per_token": 181251, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851}
+          ]
+        }
+      }
+    },
+    {
+      "model": "stories15M-q4_0",
+      "context_len": 128,
+      "prompt_tokens_requested": 32,
+      "output_tokens_requested": 64,
+      "workers": 4,
+      "prompt_chars": 127,
+      "generated_tokens": 64,
+      "memory": {"measured": true, "ui_total_alloc_delta_bytes": 10429625, "framebuffer_bytes": 10368000, "app_alloc_after_new_bytes": 43313, "app_alloc_after_render_bytes": 61625},
+      "modes": {
+        "headless": {
+          "wall_tok_s_median": 1572.970,
+          "wall_ns_median": 40687375,
+          "reps": [
+            {"wall_ns": 39979500, "generated_tokens": 64, "wall_tok_s": 1600.820, "engine_prefill_tok_s": 6597.085, "engine_decode_tok_s": 1838.481, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 40687375, "generated_tokens": 64, "wall_tok_s": 1572.970, "engine_prefill_tok_s": 6613.558, "engine_decode_tok_s": 1802.055, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 40391792, "generated_tokens": 64, "wall_tok_s": 1584.480, "engine_prefill_tok_s": 6463.301, "engine_decode_tok_s": 1822.862, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 40764291, "generated_tokens": 64, "wall_tok_s": 1570.002, "engine_prefill_tok_s": 6483.884, "engine_decode_tok_s": 1803.018, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 40698417, "generated_tokens": 64, "wall_tok_s": 1572.543, "engine_prefill_tok_s": 6412.955, "engine_decode_tok_s": 1809.885, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0}
+          ]
+        },
+        "ui": {
+          "wall_tok_s_median": 1125.876,
+          "wall_ns_median": 56844625,
+          "render_ns_per_token_median": 212599,
+          "presents_per_token_median": 3.125,
+          "render_percent_of_turn_median": 24.203,
+          "render_alloc_calls_per_frame_median": 288.939,
+          "render_alloc_bytes_per_frame_median": 7979.091,
+          "render_alloc_calls_per_token_median": 297.969,
+          "render_alloc_bytes_per_token_median": 8228.438,
+          "tick_alloc_calls_per_token_median": 3.234,
+          "tick_alloc_bytes_per_token_median": 91.422,
+          "reps": [
+            {"wall_ns": 54318792, "generated_tokens": 64, "wall_tok_s": 1178.229, "engine_prefill_tok_s": 6585.785, "engine_decode_tok_s": 1801.666, "render_ns_total": 13589333, "render_ns_per_token": 212333, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851},
+            {"wall_ns": 56844625, "generated_tokens": 64, "wall_tok_s": 1125.876, "engine_prefill_tok_s": 6384.779, "engine_decode_tok_s": 1688.037, "render_ns_total": 13606338, "render_ns_per_token": 212599, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851},
+            {"wall_ns": 57080917, "generated_tokens": 64, "wall_tok_s": 1121.215, "engine_prefill_tok_s": 6097.749, "engine_decode_tok_s": 1699.062, "render_ns_total": 13815539, "render_ns_per_token": 215867, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851},
+            {"wall_ns": 54094417, "generated_tokens": 64, "wall_tok_s": 1183.117, "engine_prefill_tok_s": 6485.213, "engine_decode_tok_s": 1811.957, "render_ns_total": 13451750, "render_ns_per_token": 210183, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851},
+            {"wall_ns": 68540458, "generated_tokens": 64, "wall_tok_s": 933.755, "engine_prefill_tok_s": 6359.505, "engine_decode_tok_s": 1342.924, "render_ns_total": 15455704, "render_ns_per_token": 241495, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 19070, "render_alloc_bytes_total": 526620, "tick_alloc_calls_total": 207, "tick_alloc_bytes_total": 5851}
+          ]
+        }
+      }
+    },
+    {
+      "model": "smollm2-135m-q4_0",
+      "context_len": 512,
+      "prompt_tokens_requested": 64,
+      "output_tokens_requested": 64,
+      "workers": 1,
+      "prompt_chars": 334,
+      "generated_tokens": 64,
+      "memory": {"measured": true, "ui_total_alloc_delta_bytes": 10429625, "framebuffer_bytes": 10368000, "app_alloc_after_new_bytes": 43313, "app_alloc_after_render_bytes": 61625},
+      "modes": {
+        "headless": {
+          "wall_tok_s_median": 87.124,
+          "wall_ns_median": 734584333,
+          "reps": [
+            {"wall_ns": 734584333, "generated_tokens": 64, "wall_tok_s": 87.124, "engine_prefill_tok_s": 282.118, "engine_decode_tok_s": 126.166, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 728522250, "generated_tokens": 64, "wall_tok_s": 87.849, "engine_prefill_tok_s": 285.745, "engine_decode_tok_s": 126.897, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 735044875, "generated_tokens": 64, "wall_tok_s": 87.070, "engine_prefill_tok_s": 289.935, "engine_decode_tok_s": 124.685, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 723911833, "generated_tokens": 64, "wall_tok_s": 88.409, "engine_prefill_tok_s": 290.495, "engine_decode_tok_s": 127.418, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 739386083, "generated_tokens": 64, "wall_tok_s": 86.558, "engine_prefill_tok_s": 287.536, "engine_decode_tok_s": 124.138, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0}
+          ]
+        },
+        "ui": {
+          "wall_tok_s_median": 86.947,
+          "wall_ns_median": 736080041,
+          "render_ns_per_token_median": 195761,
+          "presents_per_token_median": 3.125,
+          "render_percent_of_turn_median": 1.700,
+          "render_alloc_calls_per_frame_median": 285.909,
+          "render_alloc_bytes_per_frame_median": 7873.030,
+          "render_alloc_calls_per_token_median": 294.844,
+          "render_alloc_bytes_per_token_median": 8119.062,
+          "tick_alloc_calls_per_token_median": 3.328,
+          "tick_alloc_bytes_per_token_median": 101.672,
+          "reps": [
+            {"wall_ns": 736080041, "generated_tokens": 64, "wall_tok_s": 86.947, "engine_prefill_tok_s": 290.469, "engine_decode_tok_s": 127.281, "render_ns_total": 12635500, "render_ns_per_token": 197429, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 69120, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507},
+            {"wall_ns": 749685875, "generated_tokens": 64, "wall_tok_s": 85.369, "engine_prefill_tok_s": 282.288, "engine_decode_tok_s": 125.477, "render_ns_total": 12742245, "render_ns_per_token": 199097, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 69120, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507},
+            {"wall_ns": 718603000, "generated_tokens": 64, "wall_tok_s": 89.062, "engine_prefill_tok_s": 288.333, "engine_decode_tok_s": 132.236, "render_ns_total": 12095207, "render_ns_per_token": 188987, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507},
+            {"wall_ns": 693308375, "generated_tokens": 64, "wall_tok_s": 92.311, "engine_prefill_tok_s": 322.186, "engine_decode_tok_s": 132.792, "render_ns_total": 12151501, "render_ns_per_token": 189867, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 69120, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507},
+            {"wall_ns": 742156833, "generated_tokens": 64, "wall_tok_s": 86.235, "engine_prefill_tok_s": 274.542, "engine_decode_tok_s": 129.006, "render_ns_total": 12528752, "render_ns_per_token": 195761, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 69120, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507}
+          ]
+        }
+      }
+    },
+    {
+      "model": "smollm2-135m-q4_0",
+      "context_len": 512,
+      "prompt_tokens_requested": 64,
+      "output_tokens_requested": 64,
+      "workers": 4,
+      "prompt_chars": 334,
+      "generated_tokens": 64,
+      "memory": {"measured": true, "ui_total_alloc_delta_bytes": 10429625, "framebuffer_bytes": 10368000, "app_alloc_after_new_bytes": 43313, "app_alloc_after_render_bytes": 61625},
+      "modes": {
+        "headless": {
+          "wall_tok_s_median": 131.595,
+          "wall_ns_median": 486341791,
+          "reps": [
+            {"wall_ns": 449861584, "generated_tokens": 64, "wall_tok_s": 142.266, "engine_prefill_tok_s": 498.087, "engine_decode_tok_s": 200.403, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 486582625, "generated_tokens": 64, "wall_tok_s": 131.530, "engine_prefill_tok_s": 465.825, "engine_decode_tok_s": 183.510, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 486341791, "generated_tokens": 64, "wall_tok_s": 131.595, "engine_prefill_tok_s": 465.995, "engine_decode_tok_s": 184.006, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 456760542, "generated_tokens": 64, "wall_tok_s": 140.117, "engine_prefill_tok_s": 481.513, "engine_decode_tok_s": 197.853, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0},
+            {"wall_ns": 487214708, "generated_tokens": 64, "wall_tok_s": 131.359, "engine_prefill_tok_s": 426.189, "engine_decode_tok_s": 189.922, "render_ns_total": 0, "render_ns_per_token": 0, "presents_total": 0, "renders": 0, "max_dirty_rect_area": 0, "min_dirty_rect_area": 0, "render_alloc_calls_total": 0, "render_alloc_bytes_total": 0, "tick_alloc_calls_total": 0, "tick_alloc_bytes_total": 0}
+          ]
+        },
+        "ui": {
+          "wall_tok_s_median": 137.886,
+          "wall_ns_median": 464153167,
+          "render_ns_per_token_median": 232472,
+          "presents_per_token_median": 3.125,
+          "render_percent_of_turn_median": 3.190,
+          "render_alloc_calls_per_frame_median": 285.909,
+          "render_alloc_bytes_per_frame_median": 7873.030,
+          "render_alloc_calls_per_token_median": 294.844,
+          "render_alloc_bytes_per_token_median": 8119.062,
+          "tick_alloc_calls_per_token_median": 3.328,
+          "tick_alloc_bytes_per_token_median": 101.672,
+          "reps": [
+            {"wall_ns": 466427750, "generated_tokens": 64, "wall_tok_s": 137.213, "engine_prefill_tok_s": 463.546, "engine_decode_tok_s": 204.683, "render_ns_total": 14878210, "render_ns_per_token": 232472, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 69120, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507},
+            {"wall_ns": 464153167, "generated_tokens": 64, "wall_tok_s": 137.886, "engine_prefill_tok_s": 480.614, "engine_decode_tok_s": 202.779, "render_ns_total": 14715371, "render_ns_per_token": 229927, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507},
+            {"wall_ns": 461424834, "generated_tokens": 64, "wall_tok_s": 138.701, "engine_prefill_tok_s": 495.440, "engine_decode_tok_s": 202.099, "render_ns_total": 15271586, "render_ns_per_token": 238618, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 69120, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507},
+            {"wall_ns": 447823833, "generated_tokens": 64, "wall_tok_s": 142.913, "engine_prefill_tok_s": 509.474, "engine_decode_tok_s": 208.381, "render_ns_total": 14751501, "render_ns_per_token": 230492, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507},
+            {"wall_ns": 475340958, "generated_tokens": 64, "wall_tok_s": 134.640, "engine_prefill_tok_s": 488.975, "engine_decode_tok_s": 194.652, "render_ns_total": 14907544, "render_ns_per_token": 232930, "presents_total": 200, "renders": 66, "max_dirty_rect_area": 34560, "min_dirty_rect_area": 34560, "render_alloc_calls_total": 18870, "render_alloc_bytes_total": 519620, "tick_alloc_calls_total": 213, "tick_alloc_bytes_total": 6507}
+          ]
+        }
+      }
+    }
+  ],
+  "tui_allocation_probe": {
+    "fixture": "synthetic one-token-per-tick App, not a model run",
+    "steps": 200,
+    "fixture_engine_token_string_calls_per_token": 1.000,
+    "fixture_engine_token_string_bytes_per_token": 4.000,
+    "token_append_calls_per_token": 1.040,
+    "token_append_bytes_per_token": 74.120,
+    "render_calls_per_frame": 193.360,
+    "render_bytes_per_frame": 4951.825
+  }
+}

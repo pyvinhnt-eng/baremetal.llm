@@ -1,0 +1,64 @@
+[package]
+name = "bmllm-kernel"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "bmllm_kernel"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bmllm-kernel"
+path = "src/main.rs"
+
+[features]
+default = []
+# QEMU-virt default board (no feature): embedded model support.
+embed-model = ["platform-qemu-virt/embed-model"]
+# alioth board build: kernel package for POCO F3 (SM8250) with embedded model.
+# Default image: stage-1 paint boot only (stage 2 off).
+alioth = ["platform-alioth/embed-model"]
+# alioth with stage 2 forced on at compile time (default OFF; opt-in only).
+alioth-stage2 = ["alioth", "platform-alioth/stage2"]
+# alioth stage 2 plus PSCI CPU_ON secondaries over SMC (default OFF).
+alioth-smp = ["alioth-stage2", "platform-alioth/smp"]
+
+[dependencies]
+platform-api = { path = "../crates/platform-api" }
+platform-qemu-virt = { path = "../platform/qemu-virt" }
+platform-alioth = { path = "../platform/alioth" }
+benchmark = { path = "../crates/benchmark" }
+compute = { path = "../crates/compute" }
+backend-scalar = { path = "../backends/scalar" }
+backend-aarch64 = { path = "../backends/aarch64" }
+backend-api = { path = "../crates/backend-api" }
+model-format = { path = "../crates/model-format" }
+model-store = { path = "../crates/model-store" }
+storage-api = { path = "../crates/storage-api" }
+telemetry = { path = "../crates/telemetry" }
+tokenizer = { path = "../crates/tokenizer" }
+inference-core = { path = "../crates/inference-core" }
+tui = { path = "../crates/tui" }
+fb-drivers = { path = "../drivers/framebuffer" }
+input-drivers = { path = "../drivers/input" }
+block-device = { path = "../crates/block-device" }
+fs-fat32 = { path = "../crates/fs-fat32" }
+fs-mount = { path = "../crates/fs-mount" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+panic = "abort"
+debug = 1
+
+[profile.dev]
+panic = "abort"

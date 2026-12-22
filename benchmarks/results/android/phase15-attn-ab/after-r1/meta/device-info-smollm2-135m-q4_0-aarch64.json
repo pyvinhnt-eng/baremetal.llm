@@ -1,0 +1,1091 @@
+{
+  "adb_serial": "device-A",
+  "apk_sha256": "2afe3d90921dabfde01695d610ae147340463023a23762e49c04d99a4638d593",
+  "backend": "aarch64",
+  "captured_at_end": {
+    "battery": {
+      "level_percent": 100,
+      "status": 5,
+      "temperature_tenths_c": 355
+    },
+    "captured_at_utc": "2026-12-16T00:22:55+00:00",
+    "cpufreq_policies": [
+      {
+        "cur_khz": 1708800,
+        "governor": "schedutil",
+        "max_khz": 1804800,
+        "min_khz": 691200,
+        "policy": "policy0",
+        "related_cpus": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      {
+        "cur_khz": 710400,
+        "governor": "schedutil",
+        "max_khz": 2246400,
+        "min_khz": 710400,
+        "policy": "policy4",
+        "related_cpus": [
+          "4",
+          "5",
+          "6"
+        ]
+      },
+      {
+        "cur_khz": 844800,
+        "governor": "schedutil",
+        "max_khz": 2745600,
+        "min_khz": 844800,
+        "policy": "policy7",
+        "related_cpus": [
+          "7"
+        ]
+      }
+    ],
+    "kernel": {
+      "proc_version": "Linux version 4.19.325-cip135-st19-perf-g2fbe35cee4e6 (ci@PixelOS-CI) (Android (15071444, +pgo, +bolt, +lto, +mlgo, based on r596125) clang version 22.0.2 (https://android.googlesource.com/toolchain/llvm-project de03d430485c884861198b25459851f429cbdbad), LLD 22.0.2 (/mnt/disks/build-disk/src/googleplex-android/llvm-r596125-release/out/llvm-project/llvm de03d430485c884861198b25459851f429cbdbad)) #1 SMP PREEMPT Tue Sep 22 17:03:44 CEST 2026",
+      "uname_r": "4.19.325-cip135-st19-perf-g2fbe35cee4e6"
+    },
+    "loadavg": "0.00 0.00 0.00 2/6535 29037",
+    "props": {
+      "ro.board.platform": "kona",
+      "ro.boot.hardware": "qcom",
+      "ro.build.display.id": "CP2A.260605.016",
+      "ro.build.fingerprint": "POCO/alioth_global/alioth:13/TKQ1.221114.001/V816.0.3.0.TKHMIXM:user/release-keys",
+      "ro.build.id": "CP2A.260605.016",
+      "ro.build.tags": "release-keys",
+      "ro.build.type": "user",
+      "ro.build.version.release": "17",
+      "ro.build.version.sdk": "37",
+      "ro.hardware": "qcom",
+      "ro.product.board": "kona",
+      "ro.product.device": "alioth",
+      "ro.product.manufacturer": "Xiaomi",
+      "ro.product.model": "M2012K11AG",
+      "ro.product.name": "alioth_global"
+    },
+    "screen_brightness": "18",
+    "stay_on_while_plugged_in": "0",
+    "thermal_zones": [
+      {
+        "temp_mc": 43800,
+        "type": "aoss0-usr",
+        "zone": "thermal_zone0"
+      },
+      {
+        "temp_mc": 46900,
+        "type": "cpu-0-0-usr",
+        "zone": "thermal_zone1"
+      },
+      {
+        "temp_mc": 45700,
+        "type": "cpu-1-3-usr",
+        "zone": "thermal_zone10"
+      },
+      {
+        "temp_mc": 45700,
+        "type": "cpu-1-4-usr",
+        "zone": "thermal_zone11"
+      },
+      {
+        "temp_mc": 45300,
+        "type": "cpu-1-5-usr",
+        "zone": "thermal_zone12"
+      },
+      {
+        "temp_mc": 45300,
+        "type": "cpu-1-6-usr",
+        "zone": "thermal_zone13"
+      },
+      {
+        "temp_mc": 45700,
+        "type": "cpu-1-7-usr",
+        "zone": "thermal_zone14"
+      },
+      {
+        "temp_mc": 42200,
+        "type": "gpuss-0-usr",
+        "zone": "thermal_zone15"
+      },
+      {
+        "temp_mc": 43400,
+        "type": "aoss-1-usr",
+        "zone": "thermal_zone16"
+      },
+      {
+        "temp_mc": 42200,
+        "type": "cwlan-usr",
+        "zone": "thermal_zone17"
+      },
+      {
+        "temp_mc": 43400,
+        "type": "video-usr",
+        "zone": "thermal_zone18"
+      },
+      {
+        "temp_mc": 43400,
+        "type": "ddr-usr",
+        "zone": "thermal_zone19"
+      },
+      {
+        "temp_mc": 45300,
+        "type": "cpu-0-1-usr",
+        "zone": "thermal_zone2"
+      },
+      {
+        "temp_mc": 43000,
+        "type": "q6-hvx-usr",
+        "zone": "thermal_zone20"
+      },
+      {
+        "temp_mc": 42600,
+        "type": "camera-usr",
+        "zone": "thermal_zone21"
+      },
+      {
+        "temp_mc": 43000,
+        "type": "cmpss-usr",
+        "zone": "thermal_zone22"
+      },
+      {
+        "temp_mc": 42200,
+        "type": "npu-usr",
+        "zone": "thermal_zone23"
+      },
+      {
+        "temp_mc": 43000,
+        "type": "gpuss-1-usr",
+        "zone": "thermal_zone24"
+      },
+      {
+        "temp_mc": 43000,
+        "type": "gpuss-max-step",
+        "zone": "thermal_zone25"
+      },
+      {
+        "temp_mc": 45700,
+        "type": "apc-0-max-step",
+        "zone": "thermal_zone26"
+      },
+      {
+        "temp_mc": 45300,
+        "type": "apc-1-max-step",
+        "zone": "thermal_zone27"
+      },
+      {
+        "temp_mc": 43000,
+        "type": "pop-mem-step",
+        "zone": "thermal_zone28"
+      },
+      {
+        "temp_mc": 45300,
+        "type": "cpu-0-0-step",
+        "zone": "thermal_zone29"
+      },
+      {
+        "temp_mc": 44200,
+        "type": "cpu-0-2-usr",
+        "zone": "thermal_zone3"
+      },
+      {
+        "temp_mc": 45300,
+        "type": "cpu-0-1-step",
+        "zone": "thermal_zone30"
+      },
+      {
+        "temp_mc": 44200,
+        "type": "cpu-0-2-step",
+        "zone": "thermal_zone31"
+      },
+      {
+        "temp_mc": 44900,
+        "type": "cpu-0-3-step",
+        "zone": "thermal_zone32"
+      },
+      {
+        "temp_mc": 44200,
+        "type": "cpu-1-0-step",
+        "zone": "thermal_zone33"
+      },
+      {
+        "temp_mc": 43800,
+        "type": "cpu-1-1-step",
+        "zone": "thermal_zone34"
+      },
+      {
+        "temp_mc": 43400,
+        "type": "cpu-1-2-step",
+        "zone": "thermal_zone35"
+      },
+      {
+        "temp_mc": 43800,
+        "type": "cpu-1-3-step",
+        "zone": "thermal_zone36"
+      },
+      {
+        "temp_mc": 43400,
+        "type": "cpu-1-4-step",
+        "zone": "thermal_zone37"
+      },
+      {
+        "temp_mc": 43000,
+        "type": "cpu-1-5-step",
+        "zone": "thermal_zone38"
+      },
+      {
+        "temp_mc": 43400,
+        "type": "cpu-1-6-step",
+        "zone": "thermal_zone39"
+      },
+      {
+        "temp_mc": 44600,
+        "type": "cpu-0-3-usr",
+        "zone": "thermal_zone4"
+      },
+      {
+        "temp_mc": 43400,
+        "type": "cpu-1-7-step",
+        "zone": "thermal_zone40"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "cwlan-step",
+        "zone": "thermal_zone41"
+      },
+      {
+        "temp_mc": 41800,
+        "type": "video-step",
+        "zone": "thermal_zone42"
+      },
+      {
+        "temp_mc": 42200,
+        "type": "ddr-step",
+        "zone": "thermal_zone43"
+      },
+      {
+        "temp_mc": 41800,
+        "type": "q6-hvx-step",
+        "zone": "thermal_zone44"
+      },
+      {
+        "temp_mc": 41500,
+        "type": "camera-step",
+        "zone": "thermal_zone45"
+      },
+      {
+        "temp_mc": 41800,
+        "type": "cmpss-step",
+        "zone": "thermal_zone46"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "npu-step",
+        "zone": "thermal_zone47"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "modem1_pa0",
+        "zone": "thermal_zone48"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "modem1_pa1",
+        "zone": "thermal_zone49"
+      },
+      {
+        "temp_mc": 43800,
+        "type": "cpuss-0-usr",
+        "zone": "thermal_zone5"
+      },
+      {
+        "temp_mc": -273000,
+        "type": "modem-mmw0-usr",
+        "zone": "thermal_zone50"
+      },
+      {
+        "temp_mc": -273000,
+        "type": "modem-mmw1-usr",
+        "zone": "thermal_zone51"
+      },
+      {
+        "temp_mc": -273000,
+        "type": "modem-mmw2-usr",
+        "zone": "thermal_zone52"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw3-usr",
+        "zone": "thermal_zone53"
+      },
+      {
+        "temp_mc": 37000,
+        "type": "modem1_xo",
+        "zone": "thermal_zone54"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "modem1_wifi",
+        "zone": "thermal_zone55"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "modem1_quiet",
+        "zone": "thermal_zone56"
+      },
+      {
+        "temp_mc": 41000,
+        "type": "modem-0-usr",
+        "zone": "thermal_zone57"
+      },
+      {
+        "temp_mc": 41000,
+        "type": "modem-1-usr",
+        "zone": "thermal_zone58"
+      },
+      {
+        "temp_mc": -273000,
+        "type": "modem-streamer-usr",
+        "zone": "thermal_zone59"
+      },
+      {
+        "temp_mc": 43400,
+        "type": "cpuss-1-usr",
+        "zone": "thermal_zone6"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw0-mod-usr",
+        "zone": "thermal_zone60"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw1-mod-usr",
+        "zone": "thermal_zone61"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw2-mod-usr",
+        "zone": "thermal_zone62"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw3-mod-usr",
+        "zone": "thermal_zone63"
+      },
+      {
+        "temp_mc": 43653,
+        "type": "pm8150_tz",
+        "zone": "thermal_zone64"
+      },
+      {
+        "temp_mc": 42583,
+        "type": "pm8150b_tz",
+        "zone": "thermal_zone65"
+      },
+      {
+        "temp_mc": -78,
+        "type": "pm8150b-ibat-lvl0",
+        "zone": "thermal_zone66"
+      },
+      {
+        "temp_mc": -468,
+        "type": "pm8150b-ibat-lvl1",
+        "zone": "thermal_zone67"
+      },
+      {
+        "temp_mc": 4334,
+        "type": "pm8150b-vbat-lvl0",
+        "zone": "thermal_zone68"
+      },
+      {
+        "temp_mc": 4334,
+        "type": "pm8150b-vbat-lvl1",
+        "zone": "thermal_zone69"
+      },
+      {
+        "temp_mc": 42600,
+        "type": "cpu-1-0-usr",
+        "zone": "thermal_zone7"
+      },
+      {
+        "temp_mc": 4334,
+        "type": "pm8150b-vbat-lvl2",
+        "zone": "thermal_zone70"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150b-bcl-lvl0",
+        "zone": "thermal_zone71"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150b-bcl-lvl1",
+        "zone": "thermal_zone72"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150b-bcl-lvl2",
+        "zone": "thermal_zone73"
+      },
+      {
+        "temp_mc": null,
+        "type": "soc",
+        "zone": "thermal_zone74"
+      },
+      {
+        "temp_mc": 44918,
+        "type": "pm8150l_tz",
+        "zone": "thermal_zone75"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150l-vph-lvl0",
+        "zone": "thermal_zone76"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150l-vph-lvl1",
+        "zone": "thermal_zone77"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150l-vph-lvl2",
+        "zone": "thermal_zone78"
+      },
+      {
+        "temp_mc": -274000,
+        "type": "pm8150l-bcl-lvl0",
+        "zone": "thermal_zone79"
+      },
+      {
+        "temp_mc": 42200,
+        "type": "cpu-1-1-usr",
+        "zone": "thermal_zone8"
+      },
+      {
+        "temp_mc": -274000,
+        "type": "pm8150l-bcl-lvl1",
+        "zone": "thermal_zone80"
+      },
+      {
+        "temp_mc": -274000,
+        "type": "pm8150l-bcl-lvl2",
+        "zone": "thermal_zone81"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "wireless_therm",
+        "zone": "thermal_zone82"
+      },
+      {
+        "temp_mc": 32293,
+        "type": "conn_therm",
+        "zone": "thermal_zone83"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "xo-therm-adc",
+        "zone": "thermal_zone84"
+      },
+      {
+        "temp_mc": 40820,
+        "type": "cpu_therm",
+        "zone": "thermal_zone85"
+      },
+      {
+        "temp_mc": 39224,
+        "type": "quiet_therm",
+        "zone": "thermal_zone86"
+      },
+      {
+        "temp_mc": 38707,
+        "type": "pa_therm0",
+        "zone": "thermal_zone87"
+      },
+      {
+        "temp_mc": 38578,
+        "type": "pa_therm1",
+        "zone": "thermal_zone88"
+      },
+      {
+        "temp_mc": 39910,
+        "type": "charger_therm0",
+        "zone": "thermal_zone89"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "cpu-1-2-usr",
+        "zone": "thermal_zone9"
+      },
+      {
+        "temp_mc": 41872,
+        "type": "wifi_therm",
+        "zone": "thermal_zone90"
+      },
+      {
+        "temp_mc": 35500,
+        "type": "bms",
+        "zone": "thermal_zone91"
+      },
+      {
+        "temp_mc": 35500,
+        "type": "battery",
+        "zone": "thermal_zone92"
+      }
+    ],
+    "wakefulness": "Dozing"
+  },
+  "captured_at_start": {
+    "battery": {
+      "level_percent": 100,
+      "status": 5,
+      "temperature_tenths_c": 345
+    },
+    "captured_at_utc": "2026-12-16T00:14:58+00:00",
+    "cpufreq_policies": [
+      {
+        "cur_khz": 1612800,
+        "governor": "schedutil",
+        "max_khz": 1804800,
+        "min_khz": 691200,
+        "policy": "policy0",
+        "related_cpus": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      {
+        "cur_khz": 710400,
+        "governor": "schedutil",
+        "max_khz": 2246400,
+        "min_khz": 710400,
+        "policy": "policy4",
+        "related_cpus": [
+          "4",
+          "5",
+          "6"
+        ]
+      },
+      {
+        "cur_khz": 844800,
+        "governor": "schedutil",
+        "max_khz": 2745600,
+        "min_khz": 844800,
+        "policy": "policy7",
+        "related_cpus": [
+          "7"
+        ]
+      }
+    ],
+    "kernel": {
+      "proc_version": "Linux version 4.19.325-cip135-st19-perf-g2fbe35cee4e6 (ci@PixelOS-CI) (Android (15071444, +pgo, +bolt, +lto, +mlgo, based on r596125) clang version 22.0.2 (https://android.googlesource.com/toolchain/llvm-project de03d430485c884861198b25459851f429cbdbad), LLD 22.0.2 (/mnt/disks/build-disk/src/googleplex-android/llvm-r596125-release/out/llvm-project/llvm de03d430485c884861198b25459851f429cbdbad)) #1 SMP PREEMPT Tue Sep 22 17:03:44 CEST 2026",
+      "uname_r": "4.19.325-cip135-st19-perf-g2fbe35cee4e6"
+    },
+    "loadavg": "0.00 0.00 0.00 1/6551 28255",
+    "props": {
+      "ro.board.platform": "kona",
+      "ro.boot.hardware": "qcom",
+      "ro.build.display.id": "CP2A.260605.016",
+      "ro.build.fingerprint": "POCO/alioth_global/alioth:13/TKQ1.221114.001/V816.0.3.0.TKHMIXM:user/release-keys",
+      "ro.build.id": "CP2A.260605.016",
+      "ro.build.tags": "release-keys",
+      "ro.build.type": "user",
+      "ro.build.version.release": "17",
+      "ro.build.version.sdk": "37",
+      "ro.hardware": "qcom",
+      "ro.product.board": "kona",
+      "ro.product.device": "alioth",
+      "ro.product.manufacturer": "Xiaomi",
+      "ro.product.model": "M2012K11AG",
+      "ro.product.name": "alioth_global"
+    },
+    "screen_brightness": "18",
+    "stay_on_while_plugged_in": "0",
+    "thermal_zones": [
+      {
+        "temp_mc": 39100,
+        "type": "aoss0-usr",
+        "zone": "thermal_zone0"
+      },
+      {
+        "temp_mc": 42600,
+        "type": "cpu-0-0-usr",
+        "zone": "thermal_zone1"
+      },
+      {
+        "temp_mc": 40700,
+        "type": "cpu-1-3-usr",
+        "zone": "thermal_zone10"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "cpu-1-4-usr",
+        "zone": "thermal_zone11"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "cpu-1-5-usr",
+        "zone": "thermal_zone12"
+      },
+      {
+        "temp_mc": 40700,
+        "type": "cpu-1-6-usr",
+        "zone": "thermal_zone13"
+      },
+      {
+        "temp_mc": 40700,
+        "type": "cpu-1-7-usr",
+        "zone": "thermal_zone14"
+      },
+      {
+        "temp_mc": 38400,
+        "type": "gpuss-0-usr",
+        "zone": "thermal_zone15"
+      },
+      {
+        "temp_mc": 39100,
+        "type": "aoss-1-usr",
+        "zone": "thermal_zone16"
+      },
+      {
+        "temp_mc": 38000,
+        "type": "cwlan-usr",
+        "zone": "thermal_zone17"
+      },
+      {
+        "temp_mc": 39500,
+        "type": "video-usr",
+        "zone": "thermal_zone18"
+      },
+      {
+        "temp_mc": 39500,
+        "type": "ddr-usr",
+        "zone": "thermal_zone19"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "cpu-0-1-usr",
+        "zone": "thermal_zone2"
+      },
+      {
+        "temp_mc": 38700,
+        "type": "q6-hvx-usr",
+        "zone": "thermal_zone20"
+      },
+      {
+        "temp_mc": 38700,
+        "type": "camera-usr",
+        "zone": "thermal_zone21"
+      },
+      {
+        "temp_mc": 39500,
+        "type": "cmpss-usr",
+        "zone": "thermal_zone22"
+      },
+      {
+        "temp_mc": 38700,
+        "type": "npu-usr",
+        "zone": "thermal_zone23"
+      },
+      {
+        "temp_mc": 38700,
+        "type": "gpuss-1-usr",
+        "zone": "thermal_zone24"
+      },
+      {
+        "temp_mc": 39100,
+        "type": "gpuss-max-step",
+        "zone": "thermal_zone25"
+      },
+      {
+        "temp_mc": 41500,
+        "type": "apc-0-max-step",
+        "zone": "thermal_zone26"
+      },
+      {
+        "temp_mc": 41500,
+        "type": "apc-1-max-step",
+        "zone": "thermal_zone27"
+      },
+      {
+        "temp_mc": 39100,
+        "type": "pop-mem-step",
+        "zone": "thermal_zone28"
+      },
+      {
+        "temp_mc": 40700,
+        "type": "cpu-0-0-step",
+        "zone": "thermal_zone29"
+      },
+      {
+        "temp_mc": 41500,
+        "type": "cpu-0-2-usr",
+        "zone": "thermal_zone3"
+      },
+      {
+        "temp_mc": 40700,
+        "type": "cpu-0-1-step",
+        "zone": "thermal_zone30"
+      },
+      {
+        "temp_mc": 40300,
+        "type": "cpu-0-2-step",
+        "zone": "thermal_zone31"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "cpu-0-3-step",
+        "zone": "thermal_zone32"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "cpu-1-0-step",
+        "zone": "thermal_zone33"
+      },
+      {
+        "temp_mc": 40700,
+        "type": "cpu-1-1-step",
+        "zone": "thermal_zone34"
+      },
+      {
+        "temp_mc": 39900,
+        "type": "cpu-1-2-step",
+        "zone": "thermal_zone35"
+      },
+      {
+        "temp_mc": 40300,
+        "type": "cpu-1-3-step",
+        "zone": "thermal_zone36"
+      },
+      {
+        "temp_mc": 40300,
+        "type": "cpu-1-4-step",
+        "zone": "thermal_zone37"
+      },
+      {
+        "temp_mc": 40300,
+        "type": "cpu-1-5-step",
+        "zone": "thermal_zone38"
+      },
+      {
+        "temp_mc": 40300,
+        "type": "cpu-1-6-step",
+        "zone": "thermal_zone39"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "cpu-0-3-usr",
+        "zone": "thermal_zone4"
+      },
+      {
+        "temp_mc": 40300,
+        "type": "cpu-1-7-step",
+        "zone": "thermal_zone40"
+      },
+      {
+        "temp_mc": 38000,
+        "type": "cwlan-step",
+        "zone": "thermal_zone41"
+      },
+      {
+        "temp_mc": 38700,
+        "type": "video-step",
+        "zone": "thermal_zone42"
+      },
+      {
+        "temp_mc": 39100,
+        "type": "ddr-step",
+        "zone": "thermal_zone43"
+      },
+      {
+        "temp_mc": 38400,
+        "type": "q6-hvx-step",
+        "zone": "thermal_zone44"
+      },
+      {
+        "temp_mc": 38400,
+        "type": "camera-step",
+        "zone": "thermal_zone45"
+      },
+      {
+        "temp_mc": 39100,
+        "type": "cmpss-step",
+        "zone": "thermal_zone46"
+      },
+      {
+        "temp_mc": 38400,
+        "type": "npu-step",
+        "zone": "thermal_zone47"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "modem1_pa0",
+        "zone": "thermal_zone48"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "modem1_pa1",
+        "zone": "thermal_zone49"
+      },
+      {
+        "temp_mc": 40300,
+        "type": "cpuss-0-usr",
+        "zone": "thermal_zone5"
+      },
+      {
+        "temp_mc": -273000,
+        "type": "modem-mmw0-usr",
+        "zone": "thermal_zone50"
+      },
+      {
+        "temp_mc": -273000,
+        "type": "modem-mmw1-usr",
+        "zone": "thermal_zone51"
+      },
+      {
+        "temp_mc": -273000,
+        "type": "modem-mmw2-usr",
+        "zone": "thermal_zone52"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw3-usr",
+        "zone": "thermal_zone53"
+      },
+      {
+        "temp_mc": 38000,
+        "type": "modem1_xo",
+        "zone": "thermal_zone54"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "modem1_wifi",
+        "zone": "thermal_zone55"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "modem1_quiet",
+        "zone": "thermal_zone56"
+      },
+      {
+        "temp_mc": 45000,
+        "type": "modem-0-usr",
+        "zone": "thermal_zone57"
+      },
+      {
+        "temp_mc": 45000,
+        "type": "modem-1-usr",
+        "zone": "thermal_zone58"
+      },
+      {
+        "temp_mc": -273000,
+        "type": "modem-streamer-usr",
+        "zone": "thermal_zone59"
+      },
+      {
+        "temp_mc": 41100,
+        "type": "cpuss-1-usr",
+        "zone": "thermal_zone6"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw0-mod-usr",
+        "zone": "thermal_zone60"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw1-mod-usr",
+        "zone": "thermal_zone61"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw2-mod-usr",
+        "zone": "thermal_zone62"
+      },
+      {
+        "temp_mc": null,
+        "type": "modem-mmw3-mod-usr",
+        "zone": "thermal_zone63"
+      },
+      {
+        "temp_mc": 41382,
+        "type": "pm8150_tz",
+        "zone": "thermal_zone64"
+      },
+      {
+        "temp_mc": 40766,
+        "type": "pm8150b_tz",
+        "zone": "thermal_zone65"
+      },
+      {
+        "temp_mc": -78,
+        "type": "pm8150b-ibat-lvl0",
+        "zone": "thermal_zone66"
+      },
+      {
+        "temp_mc": -468,
+        "type": "pm8150b-ibat-lvl1",
+        "zone": "thermal_zone67"
+      },
+      {
+        "temp_mc": 4334,
+        "type": "pm8150b-vbat-lvl0",
+        "zone": "thermal_zone68"
+      },
+      {
+        "temp_mc": 4334,
+        "type": "pm8150b-vbat-lvl1",
+        "zone": "thermal_zone69"
+      },
+      {
+        "temp_mc": 40300,
+        "type": "cpu-1-0-usr",
+        "zone": "thermal_zone7"
+      },
+      {
+        "temp_mc": 4334,
+        "type": "pm8150b-vbat-lvl2",
+        "zone": "thermal_zone70"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150b-bcl-lvl0",
+        "zone": "thermal_zone71"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150b-bcl-lvl1",
+        "zone": "thermal_zone72"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150b-bcl-lvl2",
+        "zone": "thermal_zone73"
+      },
+      {
+        "temp_mc": null,
+        "type": "soc",
+        "zone": "thermal_zone74"
+      },
+      {
+        "temp_mc": 42907,
+        "type": "pm8150l_tz",
+        "zone": "thermal_zone75"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150l-vph-lvl0",
+        "zone": "thermal_zone76"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150l-vph-lvl1",
+        "zone": "thermal_zone77"
+      },
+      {
+        "temp_mc": 0,
+        "type": "pm8150l-vph-lvl2",
+        "zone": "thermal_zone78"
+      },
+      {
+        "temp_mc": -274000,
+        "type": "pm8150l-bcl-lvl0",
+        "zone": "thermal_zone79"
+      },
+      {
+        "temp_mc": 39900,
+        "type": "cpu-1-1-usr",
+        "zone": "thermal_zone8"
+      },
+      {
+        "temp_mc": -274000,
+        "type": "pm8150l-bcl-lvl1",
+        "zone": "thermal_zone80"
+      },
+      {
+        "temp_mc": -274000,
+        "type": "pm8150l-bcl-lvl2",
+        "zone": "thermal_zone81"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "wireless_therm",
+        "zone": "thermal_zone82"
+      },
+      {
+        "temp_mc": 31610,
+        "type": "conn_therm",
+        "zone": "thermal_zone83"
+      },
+      {
+        "temp_mc": -40000,
+        "type": "xo-therm-adc",
+        "zone": "thermal_zone84"
+      },
+      {
+        "temp_mc": 39082,
+        "type": "cpu_therm",
+        "zone": "thermal_zone85"
+      },
+      {
+        "temp_mc": 38595,
+        "type": "quiet_therm",
+        "zone": "thermal_zone86"
+      },
+      {
+        "temp_mc": 38318,
+        "type": "pa_therm0",
+        "zone": "thermal_zone87"
+      },
+      {
+        "temp_mc": 38379,
+        "type": "pa_therm1",
+        "zone": "thermal_zone88"
+      },
+      {
+        "temp_mc": 38602,
+        "type": "charger_therm0",
+        "zone": "thermal_zone89"
+      },
+      {
+        "temp_mc": 39100,
+        "type": "cpu-1-2-usr",
+        "zone": "thermal_zone9"
+      },
+      {
+        "temp_mc": 40273,
+        "type": "wifi_therm",
+        "zone": "thermal_zone90"
+      },
+      {
+        "temp_mc": 34500,
+        "type": "bms",
+        "zone": "thermal_zone91"
+      },
+      {
+        "temp_mc": 34500,
+        "type": "battery",
+        "zone": "thermal_zone92"
+      }
+    ],
+    "wakefulness": "Dozing"
+  },
+  "device_class_heuristic": "physical",
+  "matrix": "$SCRATCH/matrix-attn.toml",
+  "model_bytes": 77570592,
+  "model_file": "smollm2-135m-q4_0.gguf",
+  "model_sha256": "49c84fe2890d8ddeefd3ad21d1034eb1dfc0a1da533a48f0218ad0818c198bd1",
+  "notes": [
+    "Device write scope: installs/replaces the release app + instrumentation APKs, pushes the model to /data/local/tmp and sets its mode 644, copies it into app-private filesDir/models, and writes cell JSON under app-private filesDir/results. Sysfs/property/battery/power reads are read-only; the script never runs adb root/su, changes device settings/governors, or touches partitions.",
+    "thermal_zone temp_mc is the raw kernel millidegree-Celsius value when readable.",
+    "Battery temperature comes from dumpsys battery (tenths C); per-run BatteryManager values are in each record."
+  ],
+  "schema": "bmllm-android-device-info-v1",
+  "test_apk_sha256": "1936aeabc678789276d0558e0065d30217463670eaf18727710d20182a10b679"
+}

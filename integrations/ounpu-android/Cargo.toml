@@ -1,0 +1,51 @@
+[workspace]
+resolver = "3"
+members = ["jni"]
+default-members = [".", "jni"]
+
+[package]
+name = "ounpu-android-adapter"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "ounpu_android_adapter"
+path = "src/lib.rs"
+
+[features]
+default = []
+# Enables OUNPU's Vulkan backend and the optional Vulkan bound device.
+vulkan = ["openunifiednpu/vulkan", "dep:ounpu-backend-vulkan"]
+
+[dependencies]
+backend-api = { path = "../../crates/backend-api" }
+openunifiednpu = { git = "https://github.com/quanliew28/OpenUnifiedNPU", rev = "361cc5230198d683d03e3084a714cbc7526858f2", default-features = false, features = ["cpu"] }
+ounpu-backend-cpu = { git = "https://github.com/quanliew28/OpenUnifiedNPU", rev = "361cc5230198d683d03e3084a714cbc7526858f2" }
+ounpu-backend-vulkan = { git = "https://github.com/quanliew28/OpenUnifiedNPU", rev = "361cc5230198d683d03e3084a714cbc7526858f2", optional = true }
+
+[dev-dependencies]
+backend-aarch64 = { path = "../../backends/aarch64" }
+backend-scalar = { path = "../../backends/scalar" }
+compute = { path = "../../crates/compute" }
+inference-core = { path = "../../crates/inference-core" }
+model-format = { path = "../../crates/model-format" }
+ounpu-core = { git = "https://github.com/quanliew28/OpenUnifiedNPU", rev = "361cc5230198d683d03e3084a714cbc7526858f2" }
+paged-weights = { path = "../../crates/paged-weights" }
+platform-api = { path = "../../crates/platform-api" }
+storage-api = { path = "../../crates/storage-api" }
+telemetry = { path = "../../crates/telemetry" }
+tokenizer = { path = "../../crates/tokenizer" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+debug = 1

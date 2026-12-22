@@ -1,0 +1,228 @@
+# Release artifact workflow for baremetal.llm (draft artifacts only).
+#
+# This workflow builds release artifacts and uploads them as GitHub Actions
+# workflow artifacts. It NEVER creates a GitHub Release, pushes images/stores or
+# publishes anything: publication requires separate owner approval. The
+# workflow has read-only repository permissions on purpose.
+#
+# Provenance / checksum layout: each job uploads its own artifact set with a
+# PROVENANCE.json (commit, ref, workflow run id, toolchain versions) and a
+# SHA256SUMS file covering every file in that artifact set.
+name: release
+
+"on":
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  preflight:
+    name: version preflight
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout pinned SHA reused from .github/workflows/ci.yml.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Check VERSION and tag consistency
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          if [ -z "$version" ]; then
+            echo "::error title=VERSION empty::VERSION must contain the release version"
+            exit 1
+          fi
+          echo "Release version: $version"
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+            if [ "$REF_NAME" != "v$version" ]; then
+              echo "::error title=Tag mismatch::tag $REF_NAME does not match VERSION v$version"
+              exit 1
+            fi
+          fi
+
+
+  stage:
+    name: staged release artifacts
+    needs: preflight
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout pinned SHA reused from .github/workflows/ci.yml.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Add aarch64-unknown-none target and llvm-tools
+        run: |
+          rustup target add aarch64-unknown-none
+          rustup component add llvm-tools
+      - name: Install cargo-cyclonedx 0.5.10
+        run: cargo install --locked cargo-cyclonedx --version 0.5.10
+      - name: Stage and verify release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/release-stage"
+          tools/release/stage.sh --out "$out"
+          tools/release/verify-stage.sh "$out"
+      # Source: git ls-remote https://github.com/actions/upload-artifact refs/tags/v4.6.2
+      - name: Upload staged release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-stage
+          path: ${{ runner.temp }}/release-stage/**
+          if-no-files-found: error
+
+  android-apk:
+    name: standard APK (dev-signed unless production secrets are configured)
+    needs: preflight
+    environment: release-signing
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout pinned SHA reused from .github/workflows/ci.yml.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Use runner preinstalled Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-${ANDROID_NDK:-}}}"
+          if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+            ndk=""
+            for base in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk; do
+              if [ -z "$base" ] || [ ! -d "$base/ndk" ]; then continue; fi
+              candidate=$(find "$base/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+              if [ -n "$candidate" ]; then ndk="$candidate"; break; fi
+            done
+          fi
+          if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+            echo "no preinstalled Android NDK found under ANDROID_HOME/ANDROID_SDK_ROOT" >&2
+            exit 1
+          fi
+          echo "Using preinstalled Android NDK: $ndk"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - name: Add aarch64-linux-android target
+        run: rustup target add aarch64-linux-android
+      - name: Install cargo-ndk 4.1.2
+        run: cargo install cargo-ndk --version 4.1.2
+      - name: Build standard APK
+        shell: bash
+        env:
+          PROD_KEYSTORE_BASE64: ${{ secrets.BMLLM_RELEASE_KEYSTORE_BASE64 }}
+          PROD_STORE_PASSWORD: ${{ secrets.BMLLM_RELEASE_STORE_PASSWORD }}
+          PROD_KEY_ALIAS: ${{ secrets.BMLLM_RELEASE_KEY_ALIAS }}
+          PROD_KEY_PASSWORD: ${{ secrets.BMLLM_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          any=0
+          for value in \
+            "${PROD_KEYSTORE_BASE64:-}" \
+            "${PROD_STORE_PASSWORD:-}" \
+            "${PROD_KEY_ALIAS:-}" \
+            "${PROD_KEY_PASSWORD:-}"; do
+            if [ -n "$value" ]; then any=1; fi
+          done
+          if [ "$any" -eq 1 ]; then
+            # Production is only attempted with a complete credential set;
+            # partial secrets fail closed instead of falling back silently.
+            for var in PROD_KEYSTORE_BASE64 PROD_STORE_PASSWORD PROD_KEY_ALIAS; do
+              if [ -z "${!var:-}" ]; then
+                echo "::error title=Incomplete production signing secrets::$var is missing (keystore, store password and key alias secrets are required together)."
+                exit 1
+              fi
+            done
+            echo "Production signing secrets are configured; building production APK."
+            umask 077
+            keystore="$RUNNER_TEMP/bmllm-release.keystore"
+            printf '%s' "$PROD_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            export BMLLM_RELEASE_STORE_FILE="$keystore"
+            export BMLLM_RELEASE_STORE_PASSWORD="$PROD_STORE_PASSWORD"
+            export BMLLM_RELEASE_KEY_ALIAS="$PROD_KEY_ALIAS"
+            if [ -n "${PROD_KEY_PASSWORD:-}" ]; then
+              export BMLLM_RELEASE_KEY_PASSWORD="$PROD_KEY_PASSWORD"
+            fi
+            apps/android/build-release.sh
+            rm -f "$keystore"
+          else
+            # No production secrets: never run default/production mode.
+            echo "No production signing secrets configured; building dev-signed APK (--dev)."
+            apps/android/build-release.sh --dev
+          fi
+      - name: Package APK, provenance and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          apkdir="apps/android/app/build/outputs/apk/release"
+          version="$(tr -d '[:space:]' < VERSION)"
+          devapk="$apkdir/baremetal.llm-${version}-android-arm64-dev-signed.apk"
+          if [ -s "$apkdir/app-release.apk" ]; then
+            apk="$apkdir/app-release.apk"
+          elif [ -s "$devapk" ]; then
+            apk="$devapk"
+          else
+            echo "::error title=APK missing::no release APK produced under $apkdir"
+            exit 1
+          fi
+          test -s "${apk}.sha256"
+          out="target/release-dry"
+          mkdir -p "$out"
+          cp "$apk" "$out/"
+          cp "${apk}.sha256" "$out/"
+          echo "APK_FILE=$(basename "$apk")" >> "$GITHUB_ENV"
+          echo "APK_SHA_FILE=$(basename "$apk").sha256" >> "$GITHUB_ENV"
+
+          python3 - "$out/PROVENANCE.json" <<'PY'
+          import json, os, subprocess, sys
+
+          def cmd(args):
+              return subprocess.check_output(args, text=True).strip()
+
+          rustc_verbose = cmd(["rustc", "-vV"])
+          provenance = {
+              "schema": "bmllm-release-provenance-v1",
+              "artifact_set": "android-apk",
+              "version": open("VERSION", encoding="utf-8").read().strip(),
+              "artifact": os.environ.get("APK_FILE", ""),
+              "commit": os.environ.get("GITHUB_SHA", ""),
+              "ref": os.environ.get("GITHUB_REF", ""),
+              "ref_name": os.environ.get("GITHUB_REF_NAME", ""),
+              "event_name": os.environ.get("GITHUB_EVENT_NAME", ""),
+              "workflow": os.environ.get("GITHUB_WORKFLOW", ""),
+              "workflow_run_id": os.environ.get("GITHUB_RUN_ID", ""),
+              "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT", ""),
+              "runner_os": os.environ.get("RUNNER_OS", ""),
+              "runner_arch": os.environ.get("RUNNER_ARCH", ""),
+              "rustc": rustc_verbose.splitlines()[0] if rustc_verbose else "",
+              "cargo": cmd(["cargo", "--version"]),
+              "rustc_verbose": rustc_verbose,
+          }
+          with open(sys.argv[1], "w", encoding="utf-8") as fh:
+              json.dump(provenance, fh, indent=2, sort_keys=True)
+              fh.write("\n")
+          PY
+          names=("PROVENANCE.json" "$APK_FILE" "$APK_SHA_FILE")
+          python3 - "$out" SHA256SUMS "${names[@]}" <<'PY'
+          import hashlib, os, sys
+
+          out, sumfile = sys.argv[1], sys.argv[2]
+          lines = []
+          for name in sys.argv[3:]:
+              digest = hashlib.sha256(open(os.path.join(out, name), "rb").read()).hexdigest()
+              lines.append(f"{digest}  {name}")
+          with open(os.path.join(out, sumfile), "w", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+          ls -l "$out"
+          cat "$out/SHA256SUMS"
+      # Source: git ls-remote https://github.com/actions/upload-artifact refs/tags/v4.6.2
+      - name: Upload APK artifact set
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-apk-dev-or-production
+          path: target/release-dry/*
+          if-no-files-found: error

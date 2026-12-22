@@ -1,0 +1,1069 @@
+PASS  fmt
+    Checking compute v0.1.0 ($REPO/crates/compute)
+    Checking storage-api v0.1.0 ($REPO/crates/storage-api)
+    Checking platform-api v0.1.0 ($REPO/crates/platform-api)
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+    Checking block-device v0.1.0 ($REPO/crates/block-device)
+    Checking usb-acm v0.1.0 ($REPO/crates/usb-acm)
+    Checking benchcmp v0.1.0 ($REPO/tools/benchcmp)
+    Checking telemetry v0.1.0 ($REPO/crates/telemetry)
+    Checking touch-transform v0.1.0 ($REPO/crates/touch-transform)
+    Checking backend-scalar v0.1.0 ($REPO/backends/scalar)
+    Checking model-format v0.1.0 ($REPO/crates/model-format)
+    Checking fs-exfat v0.1.0 ($REPO/crates/fs-exfat)
+    Checking fs-fat32 v0.1.0 ($REPO/crates/fs-fat32)
+    Checking sm8250 v0.1.0 ($REPO/drivers/sm8250)
+    Checking backend-api v0.1.0 ($REPO/crates/backend-api)
+    Checking backend-aarch64 v0.1.0 ($REPO/backends/aarch64)
+    Checking paged-weights v0.1.0 ($REPO/crates/paged-weights)
+    Checking tokenizer v0.1.0 ($REPO/crates/tokenizer)
+    Checking mkdisk v0.1.0 ($REPO/tools/mkdisk)
+    Checking exec-graph v0.1.0 ($REPO/crates/exec-graph)
+    Checking fs-mount v0.1.0 ($REPO/crates/fs-mount)
+    Checking inference-core v0.1.0 ($REPO/crates/inference-core)
+    Checking mock-accel v0.1.0 ($REPO/backends/mock-accel)
+    Checking persist v0.1.0 ($REPO/crates/persist)
+    Checking model-store v0.1.0 ($REPO/crates/model-store)
+    Checking tui v0.1.0 ($REPO/crates/tui)
+    Checking gpt v0.1.0 ($REPO/crates/gpt)
+    Checking platform-hosted v0.1.0 ($REPO/platform/hosted)
+    Checking input-drivers v0.1.0 ($REPO/drivers/input)
+    Checking reliability v0.1.0 ($REPO/tests/reliability)
+    Checking fb-drivers v0.1.0 ($REPO/drivers/framebuffer)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 37.18s
+PASS  clippy
+   Compiling backend-api v0.1.0 ($REPO/crates/backend-api)
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+   Compiling exec-graph v0.1.0 ($REPO/crates/exec-graph)
+   Compiling mock-accel v0.1.0 ($REPO/backends/mock-accel)
+   Compiling inference-core v0.1.0 ($REPO/crates/inference-core)
+   Compiling persist v0.1.0 ($REPO/crates/persist)
+   Compiling model-store v0.1.0 ($REPO/crates/model-store)
+   Compiling tui v0.1.0 ($REPO/crates/tui)
+   Compiling gpt v0.1.0 ($REPO/crates/gpt)
+   Compiling benchcmp v0.1.0 ($REPO/tools/benchcmp)
+   Compiling platform-hosted v0.1.0 ($REPO/platform/hosted)
+   Compiling fs-exfat v0.1.0 ($REPO/crates/fs-exfat)
+   Compiling reliability v0.1.0 ($REPO/tests/reliability)
+   Compiling input-drivers v0.1.0 ($REPO/drivers/input)
+   Compiling fs-fat32 v0.1.0 ($REPO/crates/fs-fat32)
+   Compiling telemetry v0.1.0 ($REPO/crates/telemetry)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.39s
+     Running unittests src/lib.rs (target/debug/deps/backend_aarch64-2da6bf9db711ed93)
+
+running 18 tests
+test tests::dot_parity ... ok
+test tests::axpy_parity ... ok
+test tests::attention_head_matches_default_trait_impl ... ok
+test tests::matvec_tails_f32_f16 ... ok
+test tests::names_report_active_path ... ok
+test tests::q4_0_extreme_nibbles_exact ... ok
+test tests::quantize_exact_ties_and_widths ... ok
+test tests::silu_mul_parity ... ok
+test tests::attention_head_f16_matches_scalar ... ok
+test tests::quantize_row_q8_0_bit_identical ... ok
+test tests::softmax_parity ... ok
+test tests::rmsnorm_parity ... ok
+test tests::exp_vector_max_error_vs_scalar ... ok
+test tests::attention_head_q8_matches_scalar ... ok
+test tests::delta_net_step_matches_scalar ... ok
+test tests::q4_0x4_bit_identical_to_q4_0 ... ok
+test tests::matvec_parity_all_types_and_shapes ... ok
+test tests::batched_matmul_matches_default_trait_impl ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running unittests src/lib.rs (target/debug/deps/backend_api-b11b9a41e16f9fc8)
+
+running 14 tests
+test tests::capabilities_and_alignment_queries ... ok
+test tests::fake_backend_error_propagation_is_sticky_and_isolated ... ok
+test tests::fake_backend_wait_has_bounded_timeout_and_keeps_fence_pending ... ok
+test tests::fake_backend_whole_graph_and_per_op_are_equivalent ... ok
+test tests::device_buffer_lifecycle_bounds_and_limits ... ok
+test tests::cpu_executor_counts_new_direct_ops_and_kv_attention ... ok
+test tests::fake_backend_cpu_fallback_policy_is_explicit ... ok
+test tests::cpu_adapter_counters_q4_0x4_and_delta_net_graph_ops ... ok
+test tests::graph_validation_rejects_bad_descriptions ... ok
+test tests::op_counters_fallback_snapshot_tracks_reason_and_resets ... ok
+test tests::scalar_adapter_accepts_graphs_and_reports_fences ... ok
+test tests::scalar_adapter_matches_direct_backend_for_every_op ... ok
+test tests::cpu_executor_matches_aarch64_bit_for_bit_for_every_op ... ok
+test tests::cpu_executor_matches_scalar_bit_for_bit_for_every_op ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/backend_scalar-06530089138cd3b5)
+
+running 2 tests
+test tests::q8_roundtrip_matvec ... ok
+test tests::math_helpers ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/benchcmp-af9d8a7e82c4df0d)
+
+running 2 tests
+test hash::tests::sha256_known_vectors ... ok
+test hash::tests::token_hash_is_order_sensitive ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/benchcmp-684b8a21f6e4c848)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/benchcmp.rs (target/debug/deps/benchcmp-3cf79e001f483283)
+
+running 8 tests
+test roundtrip_benchmark_to_json_is_parsed_by_benchcmp ... ok
+test refuses_quantization_mismatch_between_groups ... ok
+test parity_reports_first_divergence ... ok
+test host_and_qemu_are_never_hardware ... ok
+test missing_runs_and_values_render_as_na ... ok
+test synthetic_pair_metrics_speedup_and_files ... ok
+test primary_comparison_and_cross_platform_parity ... ok
+test refuses_backend_mismatch_and_prints_reason ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/integrity.rs (target/debug/deps/integrity-cb2fefbb598060b7)
+
+running 11 tests
+test end_to_end_throughput_handles_one_token_and_missing_ttft ... ok
+test different_model_hash_refused ... ok
+test cancelled_or_incomplete_runs_do_not_produce_ratios ... ok
+test strict_checks_tagged_identity_and_does_not_require_matching_platform_artifacts ... ok
+test mismatched_devices_refused ... ok
+test historical_mode_relaxes_revision_checks_but_not_identity ... ok
+test strict_refuses_model_setting_and_build_provenance_differences ... ok
+test metrics_include_variability_tail_and_sustained_throughput ... ok
+test old_schema_v1_records_load_with_unavailable_fields_and_refuse_strict ... ok
+test token_divergence_is_prominent_and_blocks_speedup ... ok
+test mismatched_revisions_refused_in_strict_and_labelled_in_historical ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/provenance.rs (target/debug/deps/provenance-1f744e64198ee96f)
+
+running 4 tests
+test build_time_provenance_is_populated_and_missing_facts_are_unavailable ... ok
+test provenance_measured_and_unavailable_roundtrip ... ok
+test loads_every_existing_record_under_benchmarks_results ... ok
+test v1_record_without_provenance_loads_all_unavailable ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/run_fields.rs (target/debug/deps/run_fields-e7239532b95207a8)
+
+running 3 tests
+test parses_new_provenance_fields_and_accepts_matching_pair ... ok
+test refuses_mixed_environment_classes_on_same_platform_side ... ok
+test refuses_mismatched_run_provenance_fields ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/workload.rs (target/debug/deps/workload-6da6bd7a90de8a8e)
+
+running 2 tests
+test refuses_cold_vs_warm_and_affinity_workload_mismatch ... ok
+test refuses_model_sha_quant_prompt_tokens_context_and_gen_mismatches ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/deps/benchmark-7143b6b12c2677db)
+
+running 45 tests
+test prompt::tests::repeats_and_truncates ... ok
+test result_frame::tests::base64_matches_known_vectors ... ok
+test result_frame::tests::crc32_matches_standard_check_vector ... ok
+test json::tests::f64_formatting_normalizes ... ok
+test result_frame::tests::invalid_names_are_rejected ... ok
+test result_frame::tests::empty_payload_has_no_payload_lines ... ok
+test result_frame::tests::encode_frame_has_header_payload_end_and_wrapping ... ok
+test sha256::tests::prompt_digest_is_le_u32 ... ok
+test stats::tests::median_p95_mad ... ok
+test json::tests::deterministic_and_escaped ... ok
+test stats::tests::odd_and_small_samples ... ok
+test stats::tests::sqrt_accuracy ... ok
+test stats::tests::t_table_values ... ok
+test thermal_gate::tests::cancels_on_fast_temperature_rise ... ok
+test thermal_gate::tests::cancels_when_sensor_is_lost_mid_run ... ok
+test sha256::tests::streaming_matches_one_shot ... ok
+test thermal_gate::tests::cancels_when_temperature_exceeds_limit_via_step_hook ... ok
+test thermal_gate::tests::cooldown_waits_fixed_time_and_respects_resume_temperature ... ok
+test thermal_gate::tests::hot_sensor_refuses_admission ... ok
+test thermal_gate::tests::no_sensor_allows_only_short_bounded_runs ... ok
+test thermal_gate::tests::reset_clears_timing_and_stop_state ... ok
+test thermal_gate::tests::sensor_reads_are_throttled_by_poll_interval ... ok
+test thermal_gate::tests::token_budget_is_enforced ... ok
+test thermal_guard::tests::bootargs_require_explicit_bounded_opt_in ... ok
+test thermal_guard::tests::cooldown_observes_poll_and_can_recover_without_new_admission ... ok
+test thermal_guard::tests::cooldown_then_cool_recovery_allows_next_run ... ok
+test thermal_guard::tests::cpufreq_boot_requires_a_cool_plausible_reading ... ok
+test thermal_guard::tests::cpufreq_guard_sensor_fault_and_emergency_stop_drop_to_lowest_row ... ok
+test thermal_guard::tests::cpufreq_mode_throttle_holds_and_critical_reset_takes_priority ... ok
+test thermal_guard::tests::cpufreq_target_index_only_uses_hardware_lut_rows ... ok
+test thermal_guard::tests::cpufreq_throttle_recover_and_fault_drop ... ok
+test thermal_guard::tests::excessive_temperature_emergency_stops_and_telemetry_records_it ... ok
+test thermal_guard::tests::hot_sensor_admission_refusal_is_emergency_stop_for_cpufreq_observer ... ok
+test thermal_guard::tests::invalid_sensor_at_start_is_refused ... ok
+test thermal_guard::tests::missing_sensor_refuses_by_default_and_needs_explicit_bounded_opt_in ... ok
+test thermal_guard::tests::poll_interval_throttles_sensor_reads ... ok
+test thermal_guard::tests::rapid_rise_stops_before_ceiling ... ok
+test thermal_guard::tests::rapid_rise_uses_lowest_recent_sample_across_window_boundary ... ok
+test thermal_guard::tests::repeated_invalid_readings_during_run_fault_after_configured_count ... ok
+test thermal_guard::tests::reset_clears_fault_and_telemetry ... ok
+test thermal_guard::tests::sensor_lost_mid_run_is_sensor_fault_and_stops ... ok
+test thermal_guard::tests::slow_warm_survives_as_old_samples_expire ... ok
+test thermal_guard::tests::token_and_time_budgets_halt_the_run ... ok
+test thermal_guard::tests::unexpected_sensor_error_is_modeled_as_err_and_faults_fail_closed ... ok
+test sha256::tests::fips_180_4_vectors ... ok
+
+test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/result_frame.rs (target/debug/deps/result_frame-8d6c19c033b919e3)
+
+running 3 tests
+test encoding_rejects_invalid_names ... ok
+test extractor_records_boot_image_hash_in_schema_v2_record ... ok
+test host_extractor_verifies_and_rejects_corrupt_frames ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/runner.rs (target/debug/deps/runner-cbd992a11b1a3c3e)
+
+running 6 tests
+test stepper_memory_budget_fails_cleanly ... ok
+test runner_records_mid_run_min_max_samples_and_provenance ... ok
+test runner_cancellation_keeps_completed_runs ... ok
+test stepper_cancels_mid_prefill_and_mid_decode ... ok
+test stepper_matches_run_and_reference_tokens_progress ... ok
+test runner_warmup_fixed_work_and_record ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/schema_validation.rs (target/debug/deps/schema_validation-5cfb7d9f8586b54d)
+
+running 6 tests
+test legacy_v1_record_without_workload_or_provenance_validates ... ok
+test unavailable_runner_record_is_schema_valid ... ok
+test runner_record_variants_serialize_to_schema_valid_json ... ok
+test validator_rejects_unknown_environment_class ... ok
+test validator_rejects_malformed_or_incomplete_records ... ok
+test provenance_environment_and_run_fields_round_trip ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/block_device-6eef52e84314f462)
+
+running 3 tests
+test tests::bounds_and_buffers ... ok
+test tests::read_only_has_no_side_effect ... ok
+test tests::torn_write_and_timeout ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/compute-76f546cb93ade17a)
+
+running 9 tests
+test f16::tests::known_values ... ok
+test tests::dequant_q4_0 ... ok
+test tests::f32_weight_matrix_accessors_and_shape_checks ... ok
+test tests::quantized_weight_matrix_rejects_unblocked_width ... ok
+test tests::row_bytes ... ok
+test math::tests::math_helpers ... ok
+test tests::row_refuses_interleaved_layout - should panic ... ok
+test tests::q4_0x4_repack_round_trips_every_block ... ok
+test f16::tests::roundtrip_all_finite ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/exec_graph-908a1283de9c4e36)
+
+running 23 tests
+test scheduler::tests::thermal_snapshot_reads_platform_state_and_derates_cost ... ok
+test scheduler::tests::cost_table_placement_prefers_measured_faster_backend ... ok
+test tests::admission_refuses_over_budget_and_fragmentation ... ok
+test scheduler::tests::cancellation_stops_before_next_node_and_is_not_a_fallback ... ok
+test scheduler::tests::split_rule_rejects_transfer_dominated_splits ... ok
+test scheduler::tests::runtime_failure_timeout_and_poison_fall_back_explicitly_with_bounded_wait ... ok
+test scheduler::tests::capability_checks_record_dtype_limit_and_alignment_reasons ... ok
+test tests::admission_consumes_budget_and_largest_block_across_tensors ... ok
+test scheduler::tests::capability_gap_plans_explicit_fallback_and_counts_reason ... ok
+test scheduler::tests::cross_backend_sync_and_transfer_penalties_change_placement ... ok
+test tests::builds_chain_edges_liveness_layers_and_memory_plan ... ok
+test tests::empty_graph_executes_without_work ... ok
+test tests::cpu_executor_matches_direct_kernels_for_fused_and_pooled ... ok
+test tests::graph_validates_scale_and_moe_ffn_nodes ... ok
+test tests::in_place_and_scratch_reuse_are_declared ... ok
+test tests::matmul_node_validation_and_group_helper ... ok
+test tests::node_failure_propagates_and_next_run_resets ... ok
+test tests::null_executor_runs_dependencies_before_consumers_and_repeats ... ok
+test tests::rejects_consumer_before_producer_and_unproduced_tensor ... ok
+test tests::rejects_multiple_producers_for_activation_but_allows_state ... ok
+test tests::rejects_too_many_operands ... ok
+test tests::rejects_undeclared_alias_and_writes_to_weight ... ok
+test tests::rejects_unknown_tensor_duplicate_output_bad_id_and_shape ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/overhead.rs (target/debug/deps/overhead-cfffe608c3994752)
+
+running 1 test
+test null_scheduler_ns_per_node ... ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/zero_alloc.rs (target/debug/deps/zero_alloc-a4600776e76dd677)
+
+running 1 test
+test repeated_null_execution_allocates_nothing ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/deps/fb_drivers-d71ae0f12cfb8c67)
+
+running 6 tests
+test tests::geometry_validation_rejects_bad_sizes ... ok
+test tests::ramfb_cfg_is_big_endian_packed ... ok
+test tests::ramfb_descriptor_is_cleaned_and_status_is_invalidated ... ok
+test tests::simplefb_validates_constructor ... ok
+test tests::simplefb_writes_and_calls_clean_per_dirty_row ... ok
+test tests::ramfb_rejects_invalid_inputs_before_mmio_access ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/fs_exfat-415a8e2c708a1ec5)
+
+running 26 tests
+test integration_tests::macos_generated_image_if_present ... ok
+test dir::tests::set_checksum_skips_only_primary_checksum_bytes ... ok
+test integration_tests::builder_rejects_file_needing_more_than_u32_max_clusters ... ok
+test integration_tests::builder_rejects_bad_paths_and_small_images ... ok
+test fat::tests::chain_runs_and_contiguous_ranges ... ok
+test integration_tests::lists_reads_unicode_and_case_insensitive_paths ... ok
+test fat::tests::cyclic_truncated_bad_and_out_of_range_chains ... ok
+test integration_tests::fat_sector_cache_counts_hits_and_misses_on_fragmented_chain ... ok
+test integration_tests::corrupt_fat_chains_return_typed_errors_on_read ... ok
+test integration_tests::valid_data_length_reads_zero_past_vdl ... ok
+test layout::tests::falls_back_to_backup_boot_region ... ok
+test layout::tests::parses_valid_main_boot_region ... ok
+test layout::tests::rejects_wrong_block_size ... ok
+test layout::tests::two_fats_use_active_fat_flag ... ok
+test tests::mount_rejects_blank_and_tiny_devices ... ok
+test tests::probe_checks_signature_only ... ok
+test tests::path_validation_matches_frozen_storage_api_ascii_contract ... ok
+test upcase::tests::ascii_default_and_table_mapping ... ok
+test upcase::tests::name_hash_is_order_and_case_consistent ... ok
+test upcase::tests::table_checksum_matches_spec_rotate_add ... ok
+test layout::tests::rejects_bad_geometry_and_checksum ... ok
+test integration_tests::malformed_metadata_is_rejected_without_panics ... ok
+test integration_tests::many_entries_in_multiple_directory_clusters ... ok
+test integration_tests::sparse_five_gib_file_reads_beyond_four_gib ... ok
+test integration_tests::coalesced_read_splits_large_runs_and_copies_partial_reads ... ok
+test integration_tests::mutation_fuzz_never_panics ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/cache_invalidation.rs (target/debug/deps/cache_invalidation-edd5a99e31479091)
+
+running 2 tests
+test refresh_keeps_reads_working_on_unchanged_volume ... ok
+test same_size_replacement_invalidates_caches_and_refreshes_catalog ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/host_baseline.rs (target/debug/deps/host_baseline-71b6cc791c192ce4)
+
+running 1 test
+test host_baseline_reads_and_gguf_inspect_print_io_stats ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running unittests src/lib.rs (target/debug/deps/fs_fat32-f1aa38c15dc232e5)
+
+running 15 tests
+test tests::corrupt_directory_size_is_rejected_by_size_and_read_all ... ok
+test tests::corrupt_boot_and_cluster_chains_are_bounded ... ok
+test tests::coalesced_reads_split_at_max_request_bytes_and_copy_partial_edges ... ok
+test tests::timeout_and_read_only_device_errors ... ok
+test tests::paths_directories_partial_reads_and_free_space ... ok
+test tests::write_and_remount_invalidate_fat_cache_and_cursor ... ok
+test tests::out_of_range_directory_and_short_file_chains_are_rejected ... ok
+test tests::corrupt_directories_and_cross_links_are_bounded ... ok
+test tests::corrupt_long_names_fall_back_or_hide_without_panicking ... ok
+test tests::corrupt_file_entries_and_zero_cluster_edge_cases ... ok
+test tests::corrupt_file_chains_return_typed_errors_on_read ... ok
+test tests::malformed_bpb_corpus_is_rejected ... ok
+test tests::random_corruption_never_panics_and_reports_errors ... ok
+test tests::torn_replace_after_every_block_boundary ... ok
+test tests::torn_create_across_directory_extension_and_every_block_boundary ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+     Running tests/cache_invalidation.rs (target/debug/deps/cache_invalidation-0f607e6d2f65c65e)
+
+running 2 tests
+test refresh_rejects_missing_file_and_keeps_working_after_rewrite ... ok
+test same_size_replacement_invalidates_caches_and_refreshes_catalog ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/host_baseline.rs (target/debug/deps/host_baseline-2e484da3e71ef169)
+
+running 2 tests
+test host_baseline_reads_and_gguf_inspect_print_io_stats ... ok
+test host_baseline_inspects_real_models_print_io_stats ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+
+     Running unittests src/lib.rs (target/debug/deps/fs_mount-a8339e140fd8d76b)
+
+running 6 tests
+test tests::rejects_unsupported_block_size ... ok
+test tests::unknown_filesystem_and_device_error ... ok
+test tests::selects_exfat_path_from_signature_and_reports_mount_error ... ok
+test tests::fat32_signature_with_corrupt_bpb_returns_fat32_error ... ok
+test tests::mounts_exfat_image_and_reports_read_only_writes ... ok
+test tests::mounts_fat32_image_and_reads_files ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/refresh.rs (target/debug/deps/refresh-2b1f98439d4eec5f)
+
+running 2 tests
+test anyfs_refresh_forwards_exfat_same_size_replacement ... ok
+test anyfs_refresh_forwards_fat32_same_size_replacement ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (target/debug/deps/gpt-fcfc2c3d7d546653)
+
+running 24 tests
+test lp::tests::image_len_rejects_bad_magic_and_bounds ... ok
+test lp::tests::every_checksum_is_enforced ... ok
+test lp::tests::parses_a_dsu_style_image ... ok
+test lp::tests::malformed_magic_fields_and_layout_are_rejected ... ok
+test tests::backup_cannot_point_to_primary_array ... ok
+test tests::crc32_known_vector_and_guid_display ... ok
+test lp::tests::malformed_table_descriptors_and_extent_counts_are_rejected ... ok
+test tests::different_entry_sizes_and_block_geometries_validate ... ok
+test tests::corrupted_primary_header_falls_back_to_backup ... ok
+test tests::fatal_device_errors_propagate_instead_of_falling_back ... ok
+test tests::bad_entries_are_reported_not_trusted ... ok
+test tests::both_bad_is_an_error ... ok
+test tests::checked_open_and_find_by_name_reject_overlapping_entries ... ok
+test tests::never_writes ... ok
+test tests::missing_protective_mbr ... ok
+test tests::unsupported_block_sizes ... ok
+test tests::utf16_edge_cases ... ok
+test tests::truncated_device ... ok
+test tests::entry_array_pointing_off_device_or_over_header_is_rejected ... ok
+test tests::valid_image_4096_blocks ... ok
+test tests::valid_image_512 ... ok
+test tests::huge_entry_counts_and_sizes_are_rejected_without_reading ... ok
+test tests::zeroed_primary_and_corrupt_array_fall_back ... ok
+test tests::overlapping_entries_are_rejected_by_validate_entries ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/deps/inference_core-d5adabf50078740a)
+
+running 81 tests
+test conversation::measurement::measure_recurrent_checkpoint_cost ... ignored, measurement: needs the real Qwen3.5 0.8B model and --release
+test chat::tests::qwen35_detection_leaves_smolm2_chatml_alone ... ok
+test kv_tests::kv_three_turn_conversation_consistency ... ok
+test chat::tests::detect_templates ... ok
+test kv_tests::kv_greedy_matches_f32_on_parity_prompts ... ok
+test kv_tests::kv_long_context_drift_1024 ... ok
+test math::tests::ln_and_shared_exp ... ok
+test math::tests::trigonometry ... ok
+test math::tests::shared_sqrt ... ok
+test kv_tests::store_q8_0_row_matches_scalar_quantizer ... ok
+test chat::tests::qwen35_non_thinking_prompt_and_stop_tokens ... ok
+test chat::tests::qwen35_thinking_prompt_and_split ... ok
+test chat::tests::chatml_uses_special_ids_not_text ... ok
+test chat::tests::zephyr_uses_bos_eos_and_fallback_text_markers ... ok
+test chat::tests::raw_and_missing_specials ... ok
+test memory::tests::paged_model_ledger_counts_resident_bytes_not_file_size ... ok
+test moe::tests::expert_ffn_q8_0_matches_naive_dequantized ... ok
+test moe::tests::expert_ffn_rejects_bad_shapes_and_short_scratch ... ok
+test moe::tests::expert_slice_addressing_and_bounds ... ok
+test moe::tests::expert_ffn_f32_matches_naive ... ok
+test moe::tests::route_rejects_invalid_inputs ... ok
+test moe::tests::route_sigmoid_norm_on_off ... ok
+test moe::tests::route_softmax_topk_norm_and_scale ... ok
+test moe::tests::route_ties_k1_kn_and_scale ... ok
+test moe::tests::granite_moe_q4_0_repack_bit_identical_and_expert_stacks_stay_plain ... ok
+test mtp::tests::greedy_argmax_matches_sampler_policy ... ok
+test mtp::tests::mtp_admission_errors_and_cancellation ... ok
+test moe::tests::shared_expert_gated_and_ungated_match_naive ... ok
+test moe::tests::granite_moe_q8_0_repack_is_noop_and_adopt_succeeds ... ok
+test mtp::tests::mtp_real_model_smoke ... ignored, smoke: needs models/qwen3.5-0.8b-q4_0.gguf; run --release -- --ignored --nocapture
+test mtp::tests::mtp_catch_up_batch_matches_sequential_reference_and_drafts ... ok
+test mtp::tests::mtp_draft_math_matches_reference ... ok
+test mtp::tests::mtp_weights_load_validates_all_tensors_and_plan ... ok
+test mtp::tests::mtp_weights_reject_invalid_config_and_tensors ... ok
+test moe::tests::paged_expert_ffn_matches_resident_exactly ... ok
+test qwen35::tests::cancel_after_recurrent_layer_resets_session ... ok
+test qwen35::tests::conversation_enable_mtp_refusals_and_admission ... ok
+test moe::tests::granite_moe_routing_and_forward_are_deterministic ... ok
+test moe::tests::granite_moe_each_scalar_changes_output_like_reference ... ok
+test moe::tests::granite_moe_full_model_matches_naive_reference ... ok
+test qwen35::tests::delta_net_layer_hand_computed_two_tokens ... ok
+test qwen35::tests::delta_net_math_helpers_hand_computed ... ok
+test qwen35::tests::discarded_turn_recovers_committed_boundary_and_refused_checkpoint_resets ... ok
+test qwen35::tests::gated_attention_layer_hand_computed_two_tokens ... ok
+test qwen35::tests::conversation_mtp_hook_cancel_mid_round_rewinds_and_continues ... ok
+test qwen35::tests::conversation_mtp_eog_mid_draft_and_context_full ... ok
+test qwen35::tests::qwen35_cancel_mid_decode_commits_partial_and_matches_fresh ... ok
+test qwen35::tests::qwen35_checkpoint_bytes_count_as_recurrent_and_conv_in_ledger ... ok
+test qwen35::tests::qwen35_cancel_mid_decode_hook_rolls_back_and_matches_fresh ... ok
+test qwen35::tests::qwen35_real_model_mtp_matches_plain_greedy_64_tokens ... ignored, real model: needs models/qwen3.5-0.8b-q4_0.gguf; run --release -- --ignored --nocapture
+test qwen35::tests::qwen35_real_model_recovery_matches_committed_only_fresh ... ignored, needs models/qwen3.5-0.8b-q4_0.gguf; run --release -- --ignored
+test qwen35::tests::qwen35_real_model_verify_batch_matches_sequential_decode ... ignored, needs models/qwen3.5-0.8b-q4_0.gguf; run --release -- --ignored --nocapture
+test qwen35::tests::conversation_mtp_early_stop_and_cancel_rewind_synthetic ... ok
+test qwen35::tests::qwen35_template_replay_boundary_snapshot_and_cancel ... ok
+test qwen35::tests::rope_text_pairs_hand_computed ... ok
+test qwen35::tests::qwen35_cancel_mid_prefill_recovers_and_matches_committed_only_fresh ... ok
+test qwen35::tests::synthetic_f16_kv_halves_attention_state_and_runs ... ok
+test qwen35::tests::synthetic_graph_op_counters_match_logical_model ... ok
+test qwen35::tests::synthetic_model_loads_and_runs ... ok
+test qwen35::tests::speculative_snapshot_restore_replay_matches_fresh ... ok
+test qwen35::tests::synthetic_session_plan_matches_session_memory ... ok
+test qwen35::tests::qwen35_verify_batch_matches_sequential_decode_and_rows ... ok
+test qwen35::trace_dump::dump_layers ... ignored
+test repack::tests::qwen35_mtp_draft_matches_repacked_vs_plain ... ok
+test sampler::tests::deterministic_prng_sequence ... ok
+test qwen35::tests::workers_1_and_4_bit_identical ... ok
+test sampler::tests::greedy_argmax_and_ties ... ok
+test sampler::tests::nan_and_inf_logits_are_deterministic ... ok
+test sampler::tests::temperature_top_k_top_p ... ok
+test sampler::tests::tiny_or_negative_temperature_is_greedy ... ok
+test sampler::tests::top_p_zero_and_large_top_k ... ok
+test qwen35::tests::synthetic_paged_qwen35_matches_resident_tokens_and_logits ... ok
+test weights::tests::paged_llama_matches_resident_tokens_and_logits ... ok
+test sampler::tests::distribution_with_fixed_seed ... ok
+test plan_tests::llama_session_plan_matches_memory ... ok
+test plan_tests::qwen35_session_plan_matches_memory ... ok
+test kv_tests::plan_bytes_for_f32_f16_q8_0 ... ok
+test qwen35::tests::conversation_mtp_greedy_matches_plain_synthetic ... ok
+test memory::tests::llama_ledger_categories_and_totals ... ok
+test qwen35::tests::qwen35_real_model_graph_counters_match_logical_model ... ok
+test memory::tests::qwen35_ledger_categories_and_totals ... ok
+
+test result: ok. 75 passed; 0 failed; 6 ignored; 0 measured; 0 filtered out; finished in 5.64s
+
+     Running tests/conversation.rs (target/debug/deps/conversation-c7cde5db64b5e6d7)
+
+running 11 tests
+test restored_history_without_template_copy_is_never_replayed ... ok
+test layer_hook_cancels_chat_prefill_decode_and_turn_commit ... ok
+test cancel_mid_decode_rolls_back_when_end_token_does_not_fit ... ok
+test cancel_mid_prefill_rolls_back_whole_turn ... ok
+test retain_generated_ignores_recorded_history ... ok
+test rollback_never_samples_stale_logits ... ok
+test template_compatible_replays_recorded_history ... ok
+test cancelled_replay_is_replayed_again ... ok
+test cancel_mid_decode_commits_partial_turn_and_next_turn_matches_fresh ... ok
+test turn_close_and_suffix_are_committed_in_order ... ok
+test three_turn_conversation_matches_fresh_full_sequence ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/granite_parity.rs (target/debug/deps/granite_parity-ea432b03eb019f87)
+
+running 1 test
+test granite_llama_cpp_parity_vector ... ignored, requires downloaded Granite 3.1 1B-A400M Q8_0 model; run with --release -- --ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/naive_reference.rs (target/debug/deps/naive_reference-009a451826418b2f)
+
+running 9 tests
+test memory_budget_formula_and_options ... ok
+test session_plan_matches_session_memory_for_synthetic_llama ... ok
+test context_exhaustion_errors_and_invalid_inputs ... ok
+test truncate_rolls_back_position_and_overwrites_prefix ... ok
+test multi_chunk_context_exhaustion_inside_and_across_chunks ... ok
+test hook_called_between_layers_and_cancellation_is_consistent ... ok
+test multi_chunk_prefill_matches_token_by_token ... ok
+test matches_naive_f64_reference_tied_and_untied ... ok
+test multi_chunk_prefill_hook_is_interleaved_and_discards_only_active_chunk ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/op_counters.rs (target/debug/deps/op_counters-daa430aa5cc70d46)
+
+running 4 tests
+test llama_prefill_decode_counters_and_reset ... ok
+test scalar_and_aarch64_placements_produce_identical_tokens_on_synthetic_llama ... ok
+test synthetic_llama_all_kv_logits_match_pre_step_golden ... ok
+test qwen35_prefill_decode_counters_and_reset ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.62s
+
+     Running tests/q4_0x4_repack.rs (target/debug/deps/q4_0x4_repack-753a813b87d59159)
+
+running 4 tests
+test adopt_without_repack_is_refused ... ok
+test cancelled_repack_reports_cancelled ... ok
+test smollm2_q4_0x4_bit_identical ... ok
+test qwen35_q4_0x4_bit_identical ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.12s
+
+     Running tests/qwen35_parity.rs (target/debug/deps/qwen35_parity-caac05eea775108c)
+
+running 4 tests
+test qwen35_llama_cpp_parity_vectors ... ok
+test qwen35_batched_prefill_matches_token_by_token ... ok
+test qwen35_thinking_turn_matches_llama_cpp ... ok
+test qwen35_chat_turn_tokens_match_llama_cpp ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running tests/qwen35_zero_alloc.rs (target/debug/deps/qwen35_zero_alloc-7facf08bc39938ed)
+
+running 1 test
+test synthetic_qwen35_decode_allocates_nothing ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/thinking_history.rs (target/debug/deps/thinking_history-dbaaf934f89854c5)
+
+running 1 test
+test qwen35_history_turn_matches_chat_template_rendering ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+
+     Running unittests src/lib.rs (target/debug/deps/input_drivers-8dc024b79e68f880)
+
+running 37 tests
+test fdt::tests::finds_virtio_mmio_slots_and_skips_others ... ok
+test fdt::tests::rejects_bad_input_without_panicking ... ok
+test fdt::tests::respects_output_capacity ... ok
+test ft3658u::tests::crc_failure_is_retried ... ok
+test ft3658u::tests::crc_kermit_matches_reference_vector ... ok
+test ft3658u::tests::empty_and_invalid_reports ... ok
+test ft3658u::tests::init_pulses_reset_and_reads_chip_id ... ok
+test ft3658u::tests::end_to_end_mock_spi_to_queue_to_tui_tap ... ok
+test ft3658u::tests::end_to_end_drag_with_second_finger_ignored ... ok
+test ft3658u::tests::init_times_out_on_wrong_chip ... ok
+test ft3658u::tests::parse_malformed_reports_never_panic ... ok
+test ft3658u::tests::parse_multi_finger_report_keeps_all_points_and_ids ... ok
+test ft3658u::tests::parse_release_event_and_primary_missing ... ok
+test ft3658u::tests::persistent_crc_failure_is_an_error ... ok
+test fdt::tests::truncation_never_reads_out_of_bounds ... ok
+test ft3658u::tests::portrait_transform_edges_corners_and_clamping ... ok
+test ft3658u::tests::poll_emits_down_move_up_for_primary_only ... ok
+test ft3658u::tests::read_report_decodes_coordinates_and_events ... ok
+test touch_init::tests::clock_enable_by_power_then_ready ... ok
+test touch_init::tests::clock_off_with_refusing_power_fails_explicitly_without_writes ... ok
+test touch_init::tests::drive_is_bounded_and_non_fatal ... ok
+test touch_init::tests::failed_clock_enable_is_bounded_by_attempts ... ok
+test touch_init::tests::happy_path_reaches_ready ... ok
+test touch_init::tests::power_off_unsupported_reports_unsupported ... ok
+test touch_init::tests::power_off_with_refusing_power_fails_explicitly ... ok
+test touch_init::tests::refusing_power_never_writes ... ok
+test touch_init::tests::reset_timeout_and_bus_error_are_failed ... ok
+test touch_init::tests::state_timeout_is_bounded ... ok
+test virtio_input::tests::duplicate_syn_and_missing_btn_touch_emit_nothing ... ok
+test virtio_input::tests::editing_and_media_keycodes ... ok
+test virtio_input::tests::event_decoder_maps_both_axes_together_for_all_rotations ... ok
+test virtio_input::tests::keyboard_letters_shift_and_caps ... ok
+test virtio_input::tests::mt_position_codes_are_accepted ... ok
+test virtio_input::tests::shifted_number_row_and_punctuation ... ok
+test virtio_input::tests::tablet_down_move_up_sequence ... ok
+test virtio_input::tests::tablet_transform_rotation_and_swap ... ok
+test virtio_input::tests::virtio_mmio_v2_register_offsets_are_modern ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/mkdisk-647746834cb99f7e)
+
+running 2 tests
+test tests::alias_and_long_entry_layout ... ok
+test tests::geometry_limits ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/mkdisk-685d0ca3c4122c6e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/roundtrip.rs (target/debug/deps/roundtrip-89631afe47892996)
+
+running 4 tests
+test cli_fs_mode_defaults_to_fat32_and_accepts_exfat ... ok
+test rejects_too_small_and_bad_paths ... ok
+test created_exfat_image_mounts_and_reads_models_with_sidecar ... ok
+test created_image_mounts_and_replaces_files ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (target/debug/deps/mock_accel-15a0104227856a70)
+
+running 4 tests
+test tests::capability_gaps_and_failures_are_explicit ... ok
+test tests::latency_large_k_wraps_and_timeout_is_bounded ... ok
+test tests::matmul_i8_i32_is_exact_and_wrapping ... ok
+test tests::accelerator_backend_surface_owns_buffers_and_fences ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/model_format-bbf4df409b38ba67)
+
+running 23 tests
+test tests::limits_reject_oversized_counts ... ok
+test tests::custom_alignment ... ok
+test tests::config_rejects_other_architecture_and_missing_keys ... ok
+test tests::n_elements_is_checked_and_ranges_must_not_overlap ... ok
+test tests::all_value_types_and_arrays ... ok
+test tests::parse_shards_combines_tensors_and_metadata_from_first_shard ... ok
+test tests::parse_valid_and_config ... ok
+test tests::granite_moe_config_rejects_missing_or_zero_logit_scale ... ok
+test tests::granite_moe_config_header_matches_full_gguf_and_defaults ... ok
+test tests::parse_shards_rejects_inconsistent_sets ... ok
+test tests::qwen35_valid_config_and_header_view ... ok
+test tests::corrupt_tensor_table_never_panics ... ok
+test tests::qwen35_metadata_bounds_reject_malicious_values ... ok
+test tests::qwen35_missing_keys_and_wrong_types ... ok
+test tests::rejects_bad_magic_version_and_duplicate_keys ... ok
+test tests::rope_dimension_optional_defaults_to_head_dim ... ok
+test tests::shard_file_name_convention ... ok
+test tests::sixty_four_bit_ranges_and_overflow_are_checked ... ok
+test tests::qwen35_tensor_shapes_are_validated ... ok
+test tests::tensor_offset_validation ... ok
+test tests::qwen35_recurrent_fallback_and_metadata_validation ... ok
+test tests::truncation_every_offset_errors_never_panics ... ok
+test tests::qwen35_real_file_config ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running unittests src/lib.rs (target/debug/deps/model_store-188a285a14e36307)
+
+running 15 tests
+test estimate::tests::qwen35_estimator_formulas ... ok
+test estimate::tests::rejects_bad_geometry_and_context_overflow ... ok
+test estimate::tests::smollm2_geometry_formulas_match_inference_core ... ok
+test catalog::tests::single_file_identity_is_plain_sha256 ... ok
+test estimate::tests::qwen35_estimator_rejects_missing_or_inconsistent_geometry ... ok
+test identity::tests::single_identity_is_plain_sha256 ... ok
+test identity::tests::split_fingerprint_rejects_bad_inputs ... ok
+test identity::tests::split_fingerprint_known_answer ... ok
+test identity::tests::order_size_and_digest_changes_alter_fingerprint ... ok
+test reader::tests::bounded_window_never_refills_past_the_limit ... ok
+test reader::tests::window_handles_empty_file_and_large_request_across_windows ... ok
+test reader::tests::window_is_bounded_by_file_size_and_reports_truncation ... ok
+test reader::tests::window_serves_small_reads_from_one_aligned_refill ... ok
+test catalog::tests::split_catalog_identity_is_aggregate_fingerprint ... ok
+test reader::tests::window_crosses_64k_boundary_and_never_reads_past_eof ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cache.rs (target/debug/deps/cache-5d4a517338d8fdc6)
+
+running 4 tests
+test invalidate_drops_stale_blocks_after_same_size_replacement ... ok
+test lru_evicts_least_recently_used_and_respects_budget ... ok
+test reads_across_blocks_are_byte_exact_and_bounded ... ok
+test serves_file_store_reads_and_counts_actual_bytes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/catalog.rs (target/debug/deps/catalog-09d0dd18aa82f4d9)
+
+running 4 tests
+test malformed_or_unreadable_headers_return_errors ... ok
+test missing_sidecar_is_refused_when_integrity_is_required ... ok
+test streaming_verification_and_budgeted_load_handle_short_reads ... ok
+test discovers_and_inspects_real_headers_without_reading_weights ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/estimate.rs (target/debug/deps/estimate-77e5e3204f1ddf08)
+
+running 1 test
+test loader_refuses_over_budget_from_header_only_and_accepts_within_budget ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/estimate_alloc.rs (target/debug/deps/estimate_alloc-a54c557c23cbadf4)
+
+running 1 test
+test estimator_matches_counting_allocator ... FAILED
+
+failures:
+
+---- estimator_matches_counting_allocator stdout ----
+synthetic estimate: MemoryEstimate { weights: 7583, kv_cache: 2048, runtime_buffers: 6880, tokenizer: 4832, temporary: 330240, platform_reserve: 0, total: 351583, storage: 6720 }
+synthetic: total=351583 live=43007 peak=45327 resident=21343
+synthetic resident: estimated=21343 actual=43007 diff=21664 allowed=4096 (5% or 4096 B)
+
+thread 'estimator_matches_counting_allocator' (4601128) panicked at crates/model-store/tests/estimate_alloc.rs:31:5:
+synthetic resident: estimate 21343 vs actual 43007 outside tolerance 5% / 4096 B
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    estimator_matches_counting_allocator
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p model-store --test estimate_alloc`
+FAIL  host tests
+
+running 11 tests
+...........
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 9 tests
+.........
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+PASS  platform host tests (qemu-virt, alioth)
+   Compiling backend-api v0.1.0 ($REPO/crates/backend-api)
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+   Compiling exec-graph v0.1.0 ($REPO/crates/exec-graph)
+   Compiling inference-core v0.1.0 ($REPO/crates/inference-core)
+   Compiling persist v0.1.0 ($REPO/crates/persist)
+   Compiling tui v0.1.0 ($REPO/crates/tui)
+    Finished `release` profile [optimized + debuginfo] target(s) in 3.12s
+PASS  no_std core (aarch64-unknown-none)
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+    Checking backend-api v0.1.0 ($REPO/crates/backend-api)
+    Checking exec-graph v0.1.0 ($REPO/crates/exec-graph)
+    Checking inference-core v0.1.0 ($REPO/crates/inference-core)
+    Checking persist v0.1.0 ($REPO/crates/persist)
+    Checking tui v0.1.0 ($REPO/crates/tui)
+    Checking model-store v0.1.0 ($REPO/crates/model-store)
+    Checking platform-alioth v0.1.0 ($REPO/platform/alioth)
+    Checking bmllm-kernel v0.1.0 ($REPO/kernel)
+    Finished `release` profile [optimized + debuginfo] target(s) in 1.87s
+PASS  kernel clippy (aarch64-unknown-none)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+PASS  platform qemu-virt clippy (aarch64-unknown-none)
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+    Checking backend-api v0.1.0 ($REPO/crates/backend-api)
+    Checking exec-graph v0.1.0 ($REPO/crates/exec-graph)
+    Checking inference-core v0.1.0 ($REPO/crates/inference-core)
+    Checking persist v0.1.0 ($REPO/crates/persist)
+    Checking tui v0.1.0 ($REPO/crates/tui)
+    Checking platform-alioth v0.1.0 ($REPO/platform/alioth)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.39s
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+   Compiling backend-api v0.1.0 ($REPO/crates/backend-api)
+   Compiling exec-graph v0.1.0 ($REPO/crates/exec-graph)
+   Compiling inference-core v0.1.0 ($REPO/crates/inference-core)
+   Compiling persist v0.1.0 ($REPO/crates/persist)
+   Compiling tui v0.1.0 ($REPO/crates/tui)
+   Compiling platform-alioth v0.1.0 ($REPO/platform/alioth)
+    Finished `release` profile [optimized] target(s) in 3.74s
+PASS  platform alioth clippy/build (aarch64-unknown-none)
+   Compiling platform-qemu-virt v0.1.0 ($REPO/platform/qemu-virt)
+    Checking platform-alioth v0.1.0 ($REPO/platform/alioth)
+    Checking bmllm-kernel v0.1.0 ($REPO/kernel)
+    Finished `release` profile [optimized + debuginfo] target(s) in 1.23s
+PASS  alioth kernel clippy (aarch64-unknown-none)
+safety guard: scanned 8406 files, no forbidden device-write commands
+PASS  tools safety guard
+   Compiling backend-api v0.1.0 ($REPO/crates/backend-api)
+   Compiling exec-graph v0.1.0 ($REPO/crates/exec-graph)
+   Compiling inference-core v0.1.0 ($REPO/crates/inference-core)
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+   Compiling persist v0.1.0 ($REPO/crates/persist)
+   Compiling tui v0.1.0 ($REPO/crates/tui)
+   Compiling model-store v0.1.0 ($REPO/crates/model-store)
+   Compiling platform-alioth v0.1.0 ($REPO/platform/alioth)
+   Compiling bmllm-kernel v0.1.0 ($REPO/kernel)
+    Finished `release` profile [optimized + debuginfo] target(s) in 13.79s
+PASS  kernel build
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.01s
+qemu-smoke: PASS
+PASS  qemu smoke
+   Compiling platform-qemu-virt v0.1.0 ($REPO/platform/qemu-virt)
+   Compiling platform-alioth v0.1.0 ($REPO/platform/alioth)
+   Compiling bmllm-kernel v0.1.0 ($REPO/kernel)
+    Finished `release` profile [optimized + debuginfo] target(s) in 11.15s
+[smp4] BMLLM: PROMPT_TOKENS 1,9038,2501,263,931
+[smp4] BMLLM: TEXT , there was a little girl named Lily. She loved to play outside and explore the world around her. One day, she went on a walk in the forest and saw a big, scary bear. She was scared and didn't know what to do.
+[smp4] BMLLM: TOKENS 29892,727,471,263,2217,7826,4257,365,2354,29889,2296,18012,304,1708,5377,322,26987,278,3186,2820,902,29889,3118,2462,29892,1183,3512,373,263,6686,297,278,13569,322,4446,263,4802,29892,885,653,11460,29889,2296,471,885,1965,322,3282,29915,29873,1073,825,304,437,29889,13,29903,566,1145,368,29892,1183,6091,263
+[smp4] BMLLM: MODEL name=embedded-model.gguf weights=18350208 kv_cache=1769472 scratch=465536 peak_alloc=3553100 live_alloc=3551567 workers=4 backend=aarch64-neon-dotprod-fp16
+[smp4] BMLLM: TIMINGS label="Emulated (QEMU TCG) — not a hardware measurement" prefill_tok_s=259.01 decode_tok_s=203.81 ttft_ms=19.631 prefill_ns=19304000 decode_ns=309111968 decode_steps=63 generated=64 tokens=64
+[smp4] BMLLM: INFER PASS
+[smp1] BMLLM: PROMPT_TOKENS 1,9038,2501,263,931
+[smp1] BMLLM: TEXT , there was a little girl named Lily. She loved to play outside and explore the world around her. One day, she went on a walk in the forest and saw a big, scary bear. She was scared and didn't know what to do.
+[smp1] BMLLM: TOKENS 29892,727,471,263,2217,7826,4257,365,2354,29889,2296,18012,304,1708,5377,322,26987,278,3186,2820,902,29889,3118,2462,29892,1183,3512,373,263,6686,297,278,13569,322,4446,263,4802,29892,885,653,11460,29889,2296,471,885,1965,322,3282,29915,29873,1073,825,304,437,29889,13,29903,566,1145,368,29892,1183,6091,263
+[smp1] BMLLM: MODEL name=embedded-model.gguf weights=18350208 kv_cache=1769472 scratch=465536 peak_alloc=3553100 live_alloc=3551567 workers=1 backend=aarch64-neon-dotprod-fp16
+[smp1] BMLLM: TIMINGS label="Emulated (QEMU TCG) — not a hardware measurement" prefill_tok_s=129.29 decode_tok_s=67.92 ttft_ms=39.026 prefill_ns=38674000 decode_ns=927585968 decode_steps=63 generated=64 tokens=64
+[smp1] BMLLM: INFER PASS
+qemu-infer: PASS (smp4 == smp1 == llama.cpp reference vectors, 64 tokens)
+PASS  qemu inference parity
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.02s
+qemu-disk: PASS (selftest + persisted file verified after QEMU reboot)
+PASS  qemu disk selftest
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.01s
+BMLLM: TUI MODEL_SWITCH_TEST entry id=0 name=lifecycle.gguf arch=llama supported=true
+BMLLM: TUI MODEL_SWITCH_TEST iter=1 model=lifecycle.gguf free=2142271616 baseline=2142271616 free_delta=0 live=3498 live_baseline=3498 heap_lost=0
+BMLLM: TUI MODEL_SWITCH_TEST iter=2 model=lifecycle.gguf free=2142271616 baseline=2142271616 free_delta=0 live=3498 live_baseline=3498 heap_lost=0
+BMLLM: TUI MODEL_SWITCH_TEST iter=3 model=lifecycle.gguf free=2142271616 baseline=2142271616 free_delta=0 live=3498 live_baseline=3498 heap_lost=0
+BMLLM: TUI MODEL_SWITCH_TEST iter=4 model=lifecycle.gguf free=2142271616 baseline=2142271616 free_delta=0 live=3498 live_baseline=3498 heap_lost=0
+BMLLM: TUI MODEL_SWITCH_TEST summary iterations=4 entries=1 admission_refusals=0 free_baseline=2142271616 free_final=2142271616 free_delta=0 live_baseline=3498 live_final=3498 heap_lost=0 ok=true
+BMLLM: TUI MODEL_SWITCH_TEST PASS
+qemu-disk-lifecycle: PASS (4 load/drop cycles returned heap live bytes exactly to baseline; free-list drift bounded in kernel selftest)
+PASS  qemu model switch lifecycle
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.01s
+BMLLM: TUI MODEL_SWITCH_TEST entry id=0 name=lifecycle.gguf arch=llama supported=true
+BMLLM: TUI MODEL_SWITCH_TEST iter=1 model=lifecycle.gguf free=2142271600 baseline=2142271600 free_delta=0 live=3505 live_baseline=3505 heap_lost=0
+BMLLM: TUI MODEL_SWITCH_TEST iter=2 model=lifecycle.gguf free=2142271600 baseline=2142271600 free_delta=0 live=3505 live_baseline=3505 heap_lost=0
+BMLLM: TUI MODEL_SWITCH_TEST iter=3 model=lifecycle.gguf free=2142271600 baseline=2142271600 free_delta=0 live=3505 live_baseline=3505 heap_lost=0
+BMLLM: TUI MODEL_SWITCH_TEST summary iterations=3 entries=1 admission_refusals=0 free_baseline=2142271600 free_final=2142271600 free_delta=0 live_baseline=3505 live_final=3505 heap_lost=0 ok=true
+BMLLM: TUI MODEL_SWITCH_TEST PASS
+qemu-disk-lifecycle: PASS (3 load/drop cycles returned heap live bytes exactly to baseline; free-list drift bounded in kernel selftest)
+PASS  qemu model switch lifecycle (smollm2)
+qemu-qwen35: building 600 MiB FAT32 disk with models/qwen3.5-0.8b-q4_0.gguf
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.01s
+FAIL: missing BMLLM: INFER PASS (see $REPO/target/qemu-qwen35/qemu.log; elapsed 42.5s rc 0)
+BMLLM: image base=0x40080000 end=0x416a9940 boot_el=1
+BMLLM: hw dtb=0x48000000 size=1048576
+BMLLM: hw memory[0] base=0x40000000 size=0x100000000
+BMLLM: hw cpus=4 0x0 0x1 0x2 0x3 psci=Hvc enable_method=true
+BMLLM: hw gicv3 dist=0x8000000+0x10000 redist=0x80a0000+0xf60000
+BMLLM: hw timer intid=27 freq=62500000Hz
+BMLLM: hw uart pl011 base=0x9000000 size=0x1000
+BMLLM: hw stdout-path=/pl011@9000000
+BMLLM: hw serial0=/pl011@9000000
+BMLLM: hw fw_cfg base=0x9020000 size=0x18
+BMLLM: hw bootargs=bmllm.mode=infer bmllm.thermal=allow-nosensor bmllm.prompt=fox bmllm.model=models/qwen.gguf
+BMLLM: hw framebuffer none
+BMLLM: hw cpu_features neon=true fp16=true dotprod=true i8mm=false sve=false
+BMLLM: hw id_aa64pfr0=0x1100000011110012 id_aa64isar0=0x0000100010211120 id_aa64isar1=0x0000000000100001
+BMLLM: heap free=0xfe8d66c0 total=0xfe8d66c0 blocks=3
+BMLLM: smp online=4/4
+BMLLM: bmllm_main device=qemu-virt env=qemu-virt cpus=4 clock_freq=62500000Hz
+BMLLM: bootargs: bmllm.mode=infer bmllm.thermal=allow-nosensor bmllm.prompt=fox bmllm.model=models/qwen.gguf (+0 other)
+BMLLM: mode=infer prompt="The quick brown fox jumps over the lazy dog." tokens=64 label="Emulated (QEMU TCG) — not a hardware measurement"
+BMLLM: STORAGE fs=fat32 source=virtio-blk read_only=false device_bytes=629145600
+BMLLM: MODEL_SOURCE file path=models/qwen.gguf bytes=447418944 integrity=verified sha256=c538dee0f2f34c2beaa765001d9a385ab20d47f9ac0841c6740312c72270e1e3 est_total=634390851 est_weights=447655775 est_kv=70533120 est_runtime=2193120 est_tokenizer=46541092 est_temporary=358880 est_reserve=67108864
+BMLLM: MODEL_LOAD path=models/qwen.gguf bytes=447418944 ms=9927 mib_s=43.0 integrity=verified
+BMLLM: REPACK q4_0x4 tensors=159 bytes=434442240 ms=1449
+BMLLM: PROMPT_TOKENS 760,3841,13477,37550,33075,888,279,15217,5388,13
+BMLLM: THERMAL ok mode=infer state=Warning reason=NoSensorBounded no_sensor_policy=allow-bounded temp=N/A
+BMLLM: TEXT 
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The quick brown fox jumps over the lazy dog.
+The
+BMLLM: THERMAL STOP reason=TimeBudget temp=N/A state=Warning mode=infer
+BMLLM: THERMAL summary mode=infer last=N/A min=N/A max=N/A samples=0 invalid=0 throttle_events=0 termination=TimeBudget
+BMLLM: INFER FAIL: decode Cancelled
+BMLLM: PROFILE mode=infer label="Emulated (QEMU TCG) — not a hardware measurement" {"enabled":true,"compiled_in":true,"boot_ns":6870992,"fs_mount_ns":9928498992,"model_discovery_ns":9928498992,"model_load_ns":12399900992,"model_load_bytes":447418944,"storage_bytes_per_s":45064107.30972656,"tokenization_ns":2004000,"tokenization_tokens":10,"prefill_ns":2336670000,"prefill_tokens":10,"prompt_tok_s":4.2795944656284375,"ttft_ns":2338513008,"ttft_ms":2338.513008,"decode_ns":null,"decode_tokens":null,"decode_tok_s":null,"layer_ns":[1191910992,1156437984,1145724992,602890992,1157024032,1139518000,1133217040,588496976,1136739920,1109961008,1103364064,581154992,1126736016,1104505008,1099786032,578644928,1112667008,1092840992,1086073024,572564000,1095402976,1075734000,1071934032,6853905984],"layer_calls":[58,58,58,58,58,58,58,58,58,58,57,57,57,57,57,57,57,57,57,57,57,57,57,57],"peak_heap_bytes":null,"kv_cache_bytes":null,"kv_cache_used_tokens":null,"kv_cache_capacity_tokens":null,"kv_cache_used_permille":null,"alloc_failures":0}
+FAIL  qemu qwen3.5 infer + chat
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+BMLLM: TUI MODEL_SWITCH_TEST entry id=0 name=lifecycle.gguf arch=qwen35 supported=true
+BMLLM: TUI MODEL_SWITCH_TEST iter=1 model=lifecycle.gguf free=2142271520 baseline=2142271632 free_delta=-112 live=3490 live_baseline=3490 heap_lost=0
+BMLLM: TUI MODEL_SWITCH_TEST iter=2 model=lifecycle.gguf free=2142271520 baseline=2142271632 free_delta=-112 live=3490 live_baseline=3490 heap_lost=0
+BMLLM: TUI MODEL_SWITCH_TEST summary iterations=2 entries=1 admission_refusals=0 free_baseline=2142271632 free_final=2142271520 free_delta=-112 live_baseline=3490 live_final=3490 heap_lost=0 ok=true
+BMLLM: TUI MODEL_SWITCH_TEST PASS
+qemu-disk-lifecycle: PASS (2 load/drop cycles returned heap live bytes exactly to baseline; free-list drift bounded in kernel selftest)
+PASS  qemu model switch lifecycle (qwen3.5)
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+BMLLM: MODEL_SOURCE file path=models/smollm2.gguf bytes=77570592 integrity=verified sha256=49c84fe2890d8ddeefd3ad21d1034eb1dfc0a1da533a48f0218ad0818c198bd1 est_total=248991752 est_weights=77721247 est_kv=94371840 est_runtime=819200 est_tokenizer=8614889 est_temporary=355712 est_reserve=67108864
+PASS: 64 tokens vs tests/vectors/smollm2-135m-q4_0.json (smollm2-135m q4_0)
+BMLLM: MODEL_SOURCE refused path=models/smollm2.gguf reason=malformed .sha256 sidecar
+qemu-disk-model: PASS (disk model verified + corrupt-sidecar refusal)
+PASS  qemu model from disk (parity)
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.01s
+BMLLM: STORAGE fs=exfat source=virtio-blk read_only=true device_bytes=167772160
+BMLLM: MODEL_SOURCE file path=models/smollm2.gguf bytes=77570592 integrity=verified sha256=49c84fe2890d8ddeefd3ad21d1034eb1dfc0a1da533a48f0218ad0818c198bd1 est_total=248991752 est_weights=77721247 est_kv=94371840 est_runtime=819200 est_tokenizer=8614889 est_temporary=355712 est_reserve=67108864
+PASS: 64 tokens vs tests/vectors/smollm2-135m-q4_0.json (smollm2-135m q4_0)
+qemu-exfat-model: PASS (exFAT auto-detected, model verified and token parity matched)
+PASS  qemu model from exFAT disk (parity)
+    Building arm64-v8a (aarch64-linux-android)
+   Compiling model-format v0.1.0 ($REPO/crates/model-format)
+   Compiling backend-api v0.1.0 ($REPO/crates/backend-api)
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+   Compiling bmllm-android v0.1.0 ($REPO/platform/android)
+   Compiling exec-graph v0.1.0 ($REPO/crates/exec-graph)
+   Compiling tokenizer v0.1.0 ($REPO/crates/tokenizer)
+   Compiling paged-weights v0.1.0 ($REPO/crates/paged-weights)
+   Compiling inference-core v0.1.0 ($REPO/crates/inference-core)
+   Compiling persist v0.1.0 ($REPO/crates/persist)
+   Compiling model-store v0.1.0 ($REPO/crates/model-store)
+   Compiling platform-hosted v0.1.0 ($REPO/platform/hosted)
+    Finished `release` profile [optimized + debuginfo] target(s) in 13.49s
+PASS  android lib
+   Compiling model-format v0.1.0 ($REPO/crates/model-format)
+   Compiling backend-api v0.1.0 ($REPO/crates/backend-api)
+   Compiling exec-graph v0.1.0 ($REPO/crates/exec-graph)
+   Compiling paged-weights v0.1.0 ($REPO/crates/paged-weights)
+   Compiling tokenizer v0.1.0 ($REPO/crates/tokenizer)
+   Compiling inference-core v0.1.0 ($REPO/crates/inference-core)
+    Finished `release` profile [optimized + debuginfo] target(s) in 10.73s
+     Running tests/qwen35_parity.rs (target/release/deps/qwen35_parity-45b645aabe337098)
+
+running 4 tests
+test qwen35_chat_turn_tokens_match_llama_cpp ... ok
+test qwen35_batched_prefill_matches_token_by_token ... ok
+test qwen35_llama_cpp_parity_vectors has been running for over 60 seconds
+test qwen35_thinking_turn_matches_llama_cpp has been running for over 60 seconds
+test qwen35_llama_cpp_parity_vectors ... ok
+test qwen35_thinking_turn_matches_llama_cpp ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 246.12s
+
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+   Compiling persist v0.1.0 ($REPO/crates/persist)
+   Compiling model-store v0.1.0 ($REPO/crates/model-store)
+   Compiling tui v0.1.0 ($REPO/crates/tui)
+   Compiling platform-hosted v0.1.0 ($REPO/platform/hosted)
+    Finished `release` profile [optimized + debuginfo] target(s) in 11.25s
+     Running tests/thinking_history.rs (target/release/deps/thinking_history-fea7c9f9d0672775)
+
+running 1 test
+test template_compatible_replays_answer_only_history ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+
+   Compiling benchmark v0.1.0 ($REPO/crates/benchmark)
+   Compiling model-store v0.1.0 ($REPO/crates/model-store)
+   Compiling platform-hosted v0.1.0 ($REPO/platform/hosted)
+    Finished `release` profile [optimized + debuginfo] target(s) in 14.40s
+     Running tests/parity.rs (target/release/deps/parity-90530a5e531f6449)
+
+running 1 test
+test llama_cpp_parity_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 46.00s
+
+   Compiling tokenizer v0.1.0 ($REPO/crates/tokenizer)
+    Finished `release` profile [optimized + debuginfo] target(s) in 5.13s
+     Running tests/parity.rs (target/release/deps/parity-99e9e404eb27bf16)
+
+running 2 tests
+test llama_tokenize_parity ... ok
+test qwen35_tokenizer_parity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+PASS sampled hash 148182f7f7f9d57432a06f48f07ecf87
+PASS  release real-model parity

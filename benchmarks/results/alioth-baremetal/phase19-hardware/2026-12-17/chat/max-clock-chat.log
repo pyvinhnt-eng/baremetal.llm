@@ -1,0 +1,13 @@
+What is the capital of France?
+BMLLM: THERMAL ok mode=chat state=Ok reason=StartOk no_sensor_policy=refuse temp=49200
+bot> The capital of France is **Paris**.
+
+It is the largest
+BMLLM: THERMAL STOP reason=RapidRise temp=67100 state=EmergencyStop mode=chat
+BMLLM: THERMAL summary mode=chat last=67100 min=49200 max=67100 samples=2 invalid=0 throttle_events=1 termination=RapidRise
+BMLLM: CHAT turn prompt=19 reply=13 stop=thermal prefill_tok_s=31.68 decode_tok_s=30.84 ttft_ms=600.212 ctx=0/1024
+BMLLM: PROFILE mode=chat label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":39454485885,"fs_mount_ns":321098212188,"model_discovery_ns":321098212188,"model_load_ns":321295338437,"model_load_bytes":447418944,"storage_bytes_per_s":1393402.1648742172,"tokenization_ns":155729,"tokenization_tokens":19,"prefill_ns":599807760,"prefill_tokens":19,"prompt_tok_s":31.676815918486948,"ttft_ns":600212396,"ttft_ms":600.212396,"decode_ns":389113855,"decode_tokens":12,"decode_tok_s":30.83930280508773,"layer_ns":[33008019,33845364,33313023,22779945,32703856,32757135,32117450,21604693,32685045,32730625,32552554,21194530,32744532,32423435,32804898,21284270,32780261,32210783,33291977,20916615,32770886,32190573,33284476,289788493],"layer_calls":[32,32,32,32,31,31,31,31,31,31,31,31,31,31,31,31,31,31,31,31,31,31,31,31],"peak_heap_bytes":514064470,"kv_cache_bytes":45367296,"kv_cache_used_tokens":0,"kv_cache_capacity_tokens":1024,"kv_cache_used_permille":0,"alloc_failures":0}
+you> Write one sentence about the ocean.
+BMLLM: THERMAL REFUSED mode=chat reason=Cooldown state=Cooldown temp=65900 no_sensor_policy=refuse
+BMLLM: CHAT refused: thermal admission failed; no generation
+you> 

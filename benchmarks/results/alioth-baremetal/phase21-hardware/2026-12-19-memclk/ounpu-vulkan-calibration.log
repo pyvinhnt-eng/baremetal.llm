@@ -1,0 +1,18 @@
+calibration max=7.867813110e-5 prompt="Water boils at a lower temperature on a mountain because"
+calibration max=1.010894775e-4 prompt="def fibonacci(n):\n    if n < 2:\n        return n\n"
+calibration max=7.486343384e-5 prompt="The three primary colours are"
+calibration max=9.250640869e-5 prompt="Dear Sir or Madam,\n\nI am writing to"
+calibration max=1.734495163e-4 prompt="1, 1, 2, 3, 5, 8, 13,"
+calibration max=8.010864258e-5 prompt="In 1969, astronauts landed on the Moon."
+calibration max=7.629394531e-5 prompt="Ingredients: flour, sugar, butter and eggs. First,"
+calibration max=7.343292236e-5 prompt="Photosynthesis is the process by which"
+calibration max=1.156330109e-4 prompt="She opened the old wooden door and saw"
+calibration max=1.382827759e-4 prompt="SELECT name, age FROM users WHERE"
+calibration max=6.347894669e-5 prompt="The main difference between a virus and a bacterium is"
+calibration max=8.296966553e-5 prompt="La capitale de l'Italie est"
+calibration max=8.440017700e-5 prompt="Q: What is the largest ocean on Earth?\nA:"
+calibration max=7.343292236e-5 prompt="Yesterday the stock market fell sharply after"
+calibration max=9.012222290e-5 prompt="To change a flat tyre, you need to"
+calibration max=6.151199341e-5 prompt="Music has been part of every known human culture. Early instruments were made from bone, wood and animal skin, and they were played at gatherings, ceremonies and celebrations. Over time,"
+calibration aggregate max=1.734495163e-4 top1_disagreements=9/512
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 366.43s

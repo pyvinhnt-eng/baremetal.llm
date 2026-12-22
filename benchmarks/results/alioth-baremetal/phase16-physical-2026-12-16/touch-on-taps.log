@@ -1,0 +1,265 @@
+BMLLM: TUI screen= 1514 98 98
+BMLLM: TUI HIT chat_stop 592 1514 98 98
+BMLLM: TUI HIT chat_new 690 1514 98 98
+BMLLM: TUI HIT chat_clear 788 1514 98 98
+BMLLM: TUI HIT chat_telem 886 1514 98 98
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: touch stats edges=224 low_polls=157 reads=684 events=42 errors=105 irq_low=false gpio39=Ok(PinConfig { ctl: c3, io: 1, intr_cfg: fa })
+BMLLM: TUI thermal armed state=Ok reason=StartOk no_sensor=refuse max_tokens=64 temp_mc=Some(48400)
+BMLLM: TUI tokens=1 screen=chat ttft_ms=Some(22.53599) decode_tok_s=None
+BMLLM: TUI CHAT state=generating ctx=12 tokens=1
+BMLLM: TUI tokens=2 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.83419)
+BMLLM: TUI tokens=3 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.46071)
+BMLLM: TUI tokens=4 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.49177)
+BMLLM: TUI tokens=5 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.380295)
+BMLLM: TUI tokens=6 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.19136)
+BMLLM: TUI tokens=7 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.07016)
+BMLLM: TUI tokens=8 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.09343)
+BMLLM: TUI tokens=9 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.032005)
+BMLLM: TUI tokens=10 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.08336)
+BMLLM: TUI tokens=11 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.04577)
+BMLLM: touch stats edges=320 low_polls=215 reads=869 events=61 errors=105 irq_low=false gpio39=Ok(PinConfig { ctl: c3, io: 1, intr_cfg: fa })
+BMLLM: TUI tokens=12 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.01492)
+BMLLM: TUI tokens=13 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.1158)
+BMLLM: TUI tokens=14 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(88.031586)
+BMLLM: TUI tokens=15 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.978065)
+BMLLM: TUI tokens=16 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.979385)
+BMLLM: TUI tokens=17 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.944405)
+BMLLM: TUI tokens=18 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.93999)
+BMLLM: TUI tokens=19 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.904236)
+BMLLM: TUI tokens=20 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.838104)
+BMLLM: TUI tokens=21 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.895164)
+BMLLM: TUI tokens=22 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.88436)
+BMLLM: TUI tokens=23 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.87196)
+BMLLM: TUI tokens=24 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.81211)
+BMLLM: TUI tokens=25 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.75591)
+BMLLM: TUI tokens=26 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.727905)
+BMLLM: TUI tokens=27 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.66812)
+BMLLM: TUI tokens=28 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.64097)
+BMLLM: TUI tokens=29 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.63947)
+BMLLM: TUI tokens=30 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.61535)
+BMLLM: TUI tokens=31 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.64684)
+BMLLM: TUI tokens=32 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.61772)
+BMLLM: TUI tokens=33 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.61586)
+BMLLM: TUI tokens=34 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.549065)
+BMLLM: TUI tokens=35 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.527985)
+BMLLM: TUI tokens=36 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.5323)
+BMLLM: TUI tokens=37 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.53162)
+BMLLM: TUI tokens=38 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.53973)
+BMLLM: TUI tokens=39 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.540596)
+BMLLM: TUI tokens=40 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.51116)
+BMLLM: touch stats edges=320 low_polls=215 reads=884 events=61 errors=105 irq_low=false gpio39=Ok(PinConfig { ctl: c3, io: 1, intr_cfg: fa })
+BMLLM: TUI tokens=41 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.51272)
+BMLLM: TUI tokens=42 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.50412)
+BMLLM: TUI tokens=43 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.49834)
+BMLLM: TUI tokens=44 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.50483)
+BMLLM: TUI tokens=45 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.50183)
+BMLLM: TUI tokens=46 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.51222)
+BMLLM: TUI tokens=47 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.512314)
+BMLLM: TUI tokens=48 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.50908)
+BMLLM: TUI tokens=49 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.51061)
+BMLLM: TUI tokens=50 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.49225)
+BMLLM: TUI tokens=51 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.472725)
+BMLLM: TUI tokens=52 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.44074)
+BMLLM: TUI tokens=53 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.42579)
+BMLLM: TUI tokens=54 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.43246)
+BMLLM: TUI tokens=55 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.4096)
+BMLLM: TUI tokens=56 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.399605)
+BMLLM: TUI tokens=57 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.39877)
+BMLLM: TUI tokens=58 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.37207)
+BMLLM: TUI tokens=59 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.359146)
+BMLLM: TUI tokens=60 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.36511)
+BMLLM: TUI tokens=61 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.360596)
+BMLLM: TUI tokens=62 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.35525)
+BMLLM: TUI tokens=63 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.32566)
+BMLLM: TUI tokens=64 screen=chat ttft_ms=Some(22.53599) decode_tok_s=Some(87.31567)
+BMLLM: TUI CHAT state=idle ctx=77 tokens=64
+BMLLM: TUI PERF {"reason":"generation_end","tokens":64,"ctx_used":77,"input_to_render_ns_max":25529531,"input_to_render_ns_avg":5313175,"input_to_render_samples":28,"event_queue_depth_max":1,"prefill_max_ui_gap_ns":22778906,"decode_max_ui_gap_ns":1870782291,"stop_request_latency_ns":null,"render_calls":15005273,"present_calls":310,"render_ns_total":2383734877,"render_ns_per_call_avg":158,"gen_render_calls":64,"gen_render_ns":38177768,"gen_render_ns_max":2750885,"gen_render_ns_per_token":596527}
+BMLLM: touch stats edges=320 low_polls=215 reads=1009 events=61 errors=105 irq_low=false gpio39=Ok(PinConfig { ctl: c3, io: 1, intr_cfg: fa })
+BMLLM: touch stats edges=320 low_polls=215 reads=1134 events=61 errors=105 irq_low=false gpio39=Ok(PinConfig { ctl: c3, io: 1, intr_cfg: fa })
+BMLLM: touch stats edges=320 low_polls=215 reads=1259 events=61 errors=105 irq_low=false gpio39=Ok(PinConfig { ctl: c3, io: 1, intr_cfg: fa })
+BMLLM: touch stats edges=320 low_polls=215 reads=1384 events=61 errors=105 irq_low=false gpio39=Ok(PinConfig { ctl: c3, io: 1, intr_cfg: fa })
+BMLLM: touch stats edges=320 low_polls=215 reads=1509 events=61 errors=105 irq_low=false gpio39=Ok(PinConfig { ctl: c3, io: 1, intr_cfg: fa })
+BMLLM: TUI screen=benchmark
+BMLLM: TUI HIT bench_run 8 96 236 98
+BMLLM: TUI HIT bench_cancel 252 96 236 98
+BMLLM: TUI HIT bench_view 496 96 236 98
+BMLLM: TUI HIT bench_export 740 96 236 98
+BMLLM: TUI HIT bench_select_0 0 202 984 98
+BMLLM: TUI HIT bench_adjust_0_-1 356 202 98 98
+BMLLM: TUI HIT bench_adjust_0_1 886 202 98 98
+BMLLM: TUI HIT bench_select_1 0 300 984 98
+BMLLM: TUI HIT bench_adjust_1_-1 356 300 98 98
+BMLLM: TUI HIT bench_adjust_1_1 886 300 98 98
+BMLLM: TUI HIT bench_select_2 0 398 984 98
+BMLLM: TUI HIT bench_adjust_2_-1 356 398 98 98
+BMLLM: TUI HIT bench_adjust_2_1 886 398 98 98
+BMLLM: TUI HIT bench_select_3 0 496 984 98
+BMLLM: TUI HIT bench_adjust_3_-1 356 496 98 98
+BMLLM: TUI HIT bench_adjust_3_1 886 496 98 98
+BMLLM: TUI HIT bench_select_4 0 594 984 98
+BMLLM: TUI HIT bench_adjust_4_-1 356 594 98 98
+BMLLM: TUI HIT bench_adjust_4_1 886 594 98 98
+BMLLM: TUI HIT bench_select_5 0 692 984 98
+BMLLM: TUI HIT bench_adjust_5_-1 356 692 98 98
+BMLLM: TUI HIT bench_adjust_5_1 886 692 98 98
+BMLLM: TUI HIT bench_select_6 0 790 984 98
+BMLLM: TUI HIT bench_adjust_6_-1 356 790 98 98
+BMLLM: TUI HIT bench_adjust_6_1 886 790 98 98
+BMLLM: TUI HIT bench_select_7 0 888 984 98
+BMLLM: TUI HIT bench_adjust_7_-1 356 888 98 98
+BMLLM: TUI HIT bench_adjust_7_1 886 888 98 98
+BMLLM: TUI HIT bench_select_8 0 986 984 98
+BMLLM: TUI HIT bench_adjust_8_-1 356 986 98 98
+BMLLM: TUI HIT bench_adjust_8_1 886 986 98 98
+BMLLM: TUI HIT bench_select_9 0 1084 984 98
+BMLLM: TUI HIT bench_adjust_9_-1 356 1084 98 98
+BMLLM: TUI HIT bench_adjust_9_1 886 1084 98 98
+BMLLM: TUI HIT bench_select_10 0 1182 984 98
+BMLLM: TUI HIT bench_adjust_10_-1 356 1182 98 98
+BMLLM: TUI HIT bench_adjust_10_1 886 1182 98 98
+BMLLM: TUI HIT bench_select_11 0 1280 984 98
+BMLLM: TUI HIT bench_adjust_11_-1 356 1280 98 98
+BMLLM: TUI HIT bench_adjust_11_1 886 1280 98 98
+BMLLM: TUI HIT bench_select_12 0 1378 984 98
+BMLLM: TUI HIT bench_adjust_12_-1 356 1378 98 98
+BMLLM: TUI HIT bench_adjust_12_1 886 1378 98 98
+BMLLM: TUI HIT bench_select_13 0 1476 984 98
+BMLLM: TUI HIT bench_adjust_13_-1 356 1476 98 98
+BMLLM: TUI HIT bench_adjust_13_1 886 1476 98 98
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: TUI screen=system
+BMLLM: TUI HIT system_overview 8 34 480 94
+BMLLM: TUI HIT system_diagnostics 496 34 480 94
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: TUI screen=config
+BMLLM: TUI HIT reboot 0 2004 984 98
+BMLLM: TUI HIT config_select_0 0 240 984 98
+BMLLM: TUI HIT config_adjust_0_-1 356 240 98 98
+BMLLM: TUI HIT config_adjust_0_1 886 240 98 98
+BMLLM: TUI HIT config_select_1 0 338 984 98
+BMLLM: TUI HIT config_adjust_1_-1 356 338 98 98
+BMLLM: TUI HIT config_adjust_1_1 886 338 98 98
+BMLLM: TUI HIT config_select_2 0 436 984 98
+BMLLM: TUI HIT config_adjust_2_-1 356 436 98 98
+BMLLM: TUI HIT config_adjust_2_1 886 436 98 98
+BMLLM: TUI HIT config_select_3 0 534 984 98
+BMLLM: TUI HIT config_adjust_3_-1 356 534 98 98
+BMLLM: TUI HIT config_adjust_3_1 886 534 98 98
+BMLLM: TUI HIT config_select_4 0 632 984 98
+BMLLM: TUI HIT config_adjust_4_-1 356 632 98 98
+BMLLM: TUI HIT config_adjust_4_1 886 632 98 98
+BMLLM: TUI HIT config_select_5 0 730 984 98
+BMLLM: TUI HIT config_adjust_5_-1 356 730 98 98
+BMLLM: TUI HIT config_adjust_5_1 886 730 98 98
+BMLLM: TUI HIT config_select_6 0 828 984 98
+BMLLM: TUI HIT config_adjust_6_-1 356 828 98 98
+BMLLM: TUI HIT config_adjust_6_1 886 828 98 98
+BMLLM: TUI HIT config_select_7 0 926 984 98
+BMLLM: TUI HIT config_adjust_7_-1 356 926 98 98
+BMLLM: TUI HIT config_adjust_7_1 886 926 98 98
+BMLLM: TUI HIT config_select_8 0 1024 984 98
+BMLLM: TUI HIT config_adjust_8_-1 356 1024 98 98
+BMLLM: TUI HIT config_adjust_8_1 886 1024 98 98
+BMLLM: TUI HIT config_select_9 0 1122 984 98
+BMLLM: TUI HIT config_adjust_9_-1 356 1122 98 98
+BMLLM: TUI HIT config_adjust_9_1 886 1122 98 98
+BMLLM: TUI HIT config_select_10 0 1220 984 98
+BMLLM: TUI HIT config_adjust_10_-1 356 1220 98 98
+BMLLM: TUI HIT config_adjust_10_1 886 1220 98 98
+BMLLM: TUI HIT config_select_11 0 1318 984 98
+BMLLM: TUI HIT config_adjust_11_-1 356 1318 98 98
+BMLLM: TUI HIT config_adjust_11_1 886 1318 98 98
+BMLLM: TUI HIT config_select_12 0 1416 984 98
+BMLLM: TUI HIT config_adjust_12_-1 356 1416 98 98
+BMLLM: TUI HIT config_adjust_12_1 886 1416 98 98
+BMLLM: TUI HIT config_select_13 0 1514 984 98
+BMLLM: TUI HIT config_adjust_13_-1 356 1514 98 98
+BMLLM: TUI HIT config_adjust_13_1 886 1514 98 98
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: touch stats edges=356 low_polls=243 reads=1657 events=67 errors=105 irq_low=false gpio39=Ok(PinConfig { ctl: c3, io: 1, intr_cfg: fa })
+BMLLM: TUI screen=chat
+BMLLM: TUI HIT chat_prompt 0 1514 494 98
+BMLLM: TUI HIT chat_send 494 1514 98 98
+BMLLM: TUI HIT chat_stop 592 1514 98 98
+BMLLM: TUI HIT chat_new 690 1514 98 98
+BMLLM: TUI HIT chat_clear 788 1514 98 98
+BMLLM: TUI HIT chat_telem 886 1514 98 98
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: TUI screen=benchmark
+BMLLM: TUI HIT bench_run 8 96 236 98
+BMLLM: TUI HIT bench_cancel 252 96 236 98
+BMLLM: TUI HIT bench_view 496 96 236 98
+BMLLM: TUI HIT bench_export 740 96 236 98
+BMLLM: TUI HIT bench_select_0 0 202 984 98
+BMLLM: TUI HIT bench_adjust_0_-1 356 202 98 98
+BMLLM: TUI HIT bench_adjust_0_1 886 202 98 98
+BMLLM: TUI HIT bench_select_1 0 300 984 98
+BMLLM: TUI HIT bench_adjust_1_-1 356 300 98 98
+BMLLM: TUI HIT bench_adjust_1_1 886 300 98 98
+BMLLM: TUI HIT bench_select_2 0 398 984 98
+BMLLM: TUI HIT bench_adjust_2_-1 356 398 98 98
+BMLLM: TUI HIT bench_adjust_2_1 886 398 98 98
+BMLLM: TUI HIT bench_select_3 0 496 984 98
+BMLLM: TUI HIT bench_adjust_3_-1 356 496 98 98
+BMLLM: TUI HIT bench_adjust_3_1 886 496 98 98
+BMLLM: TUI HIT bench_select_4 0 594 984 98
+BMLLM: TUI HIT bench_adjust_4_-1 356 594 98 98
+BMLLM: TUI HIT bench_adjust_4_1 886 594 98 98
+BMLLM: TUI HIT bench_select_5 0 692 984 98
+BMLLM: TUI HIT bench_adjust_5_-1 356 692 98 98
+BMLLM: TUI HIT bench_adjust_5_1 886 692 98 98
+BMLLM: TUI HIT bench_select_6 0 790 984 98
+BMLLM: TUI HIT bench_adjust_6_-1 356 790 98 98
+BMLLM: TUI HIT bench_adjust_6_1 886 790 98 98
+BMLLM: TUI HIT bench_select_7 0 888 984 98
+BMLLM: TUI HIT bench_adjust_7_-1 356 888 98 98
+BMLLM: TUI HIT bench_adjust_7_1 886 888 98 98
+BMLLM: TUI HIT bench_select_8 0 986 984 98
+BMLLM: TUI HIT bench_adjust_8_-1 356 986 98 98
+BMLLM: TUI HIT bench_adjust_8_1 886 986 98 98
+BMLLM: TUI HIT bench_select_9 0 1084 984 98
+BMLLM: TUI HIT bench_adjust_9_-1 356 1084 98 98
+BMLLM: TUI HIT bench_adjust_9_1 886 1084 98 98
+BMLLM: TUI HIT bench_select_10 0 1182 984 98
+BMLLM: TUI HIT bench_adjust_10_-1 356 1182 98 98
+BMLLM: TUI HIT bench_adjust_10_1 886 1182 98 98
+BMLLM: TUI HIT bench_select_11 0 1280 984 98
+BMLLM: TUI HIT bench_adjust_11_-1 356 1280 98 98
+BMLLM: TUI HIT bench_adjust_11_1 886 1280 98 98
+BMLLM: TUI HIT bench_select_12 0 1378 984 98
+BMLLM: TUI HIT bench_adjust_12_-1 356 1378 98 98
+BMLLM: TUI HIT bench_adjust_12_1 886 1378 98 98
+BMLLM: TUI HIT bench_select_13 0 1476 984 98
+BMLLM: TUI HIT bench_adjust_13_-1 356 1476 98 98
+BMLLM: TUI HIT bench_adjust_13_1 886 1476 98 98
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: TUI screen=chat
+BMLLM: TUI HIT chat_prompt 0 1514 494 98
+BMLLM: TUI HIT chat_send 494 1514 98 98
+BMLLM: TUI HIT chat_stop 592 1514 98 98
+BMLLM: TUI HIT chat_new 690 1514 98 98
+BMLLM: TUI HIT chat_clear 788 1514 98 98
+BMLLM: TUI HIT chat_telem 886 1514 98 98
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98

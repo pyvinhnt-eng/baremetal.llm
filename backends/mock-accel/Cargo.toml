@@ -1,0 +1,12 @@
+[package]
+name = "mock-accel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Host-only mock accelerator for Wave 4 OpenUnifiedNPU adapter tests"
+
+[dependencies]
+backend-api.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,15 @@
+--------- beginning of main
+12-15 16:31:05.628  9436  9448 I BMLLM_TEST: cancelMidDecode generated=297 callbacks=297 p2=5 committed_context=315 continued_context=327
+12-15 16:31:05.628  9436  9448 I BMLLM_TEST: PASS cancelMidDecodeCommitsPartialAndContinues
+12-15 16:31:05.661  9436  9448 I BMLLM_TEST: cancelMidPrefill prefilled=368/961 generated=0 rollback_context=13 continued_context=28
+12-15 16:31:05.662  9436  9448 I BMLLM_TEST: PASS cancelMidPrefillRollsBackAndContinues
+12-15 16:31:05.690  9436  9448 I BMLLM_TEST: cancelledPartialParity uiTokens=309 committedAssistantTokens=309 position=327 continuedContext=339
+12-15 16:31:05.690  9436  9448 I BMLLM_TEST: PASS cancelledPartialUiTokensMatchCommittedAssistantTokens
+12-15 16:31:05.690  9436  9448 I BMLLM_TEST: PASS exportVerificationRequiresExactBytes
+12-15 16:31:05.753  9436  9448 I BMLLM_TEST: longGeneration callbacks=600 generated=600 elapsedMs=52 position=629
+12-15 16:31:05.753  9436  9448 I BMLLM_TEST: PASS longGenerationExceeds512Tokens
+12-15 16:31:05.759  9436  9448 I BMLLM_TEST: multiTurn context_used c1=13 c2=28 c3=40 (p2=7, p3=4)
+12-15 16:31:05.760  9436  9448 I BMLLM_TEST: PASS multiTurnReusesKvCache
+12-15 16:31:05.765  9436  9448 I BMLLM_TEST: PASS nativeMetricsReportsSharedTelemetry
+12-15 16:31:05.770  9436  9448 I BMLLM_TEST: PASS newConversationResetsContext
+12-15 16:31:05.770  9436  9448 I BMLLM_TEST: PASS settingsValidationRejectsInvalidCombinations

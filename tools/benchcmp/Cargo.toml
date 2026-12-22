@@ -1,0 +1,24 @@
+[package]
+name = "benchcmp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "benchcmp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "benchcmp"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+[dev-dependencies]
+benchmark.workspace = true
+platform-api.workspace = true
+inference-core.workspace = true
+
+[lints]
+workspace = true

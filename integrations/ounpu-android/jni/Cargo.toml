@@ -1,0 +1,16 @@
+[package]
+name = "bmllm-android-ounpu"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "bmllm_android_ounpu"
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+backend-api = { path = "../../../crates/backend-api" }
+bmllm-android = { path = "../../../platform/android" }
+ounpu-android-adapter = { path = ".." }

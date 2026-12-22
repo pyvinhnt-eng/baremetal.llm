@@ -1,0 +1,575 @@
+{
+  "evidence": "host-development",
+  "host": {
+    "context_len": 2048,
+    "device": "host",
+    "evidence": "host-development",
+    "gen": 32,
+    "label": "HOST TESTED \u2014 development host only, never a hardware claim; single-threaded inline pool to keep the example feature-independent",
+    "model": "smollm2-135m-q4_0",
+    "prompt_tokens": 128,
+    "reps_per_run": 5,
+    "runs": [
+      {
+        "compiled_in": false,
+        "decode_ns": [
+          90681586,
+          89507792,
+          86992419,
+          86678415,
+          87836125
+        ],
+        "gen": 32,
+        "kind": "compiled-out",
+        "prefill_ns": [
+          143233666,
+          154012375,
+          140893541,
+          139787083,
+          140806250
+        ],
+        "profile": "off",
+        "profile_requested": false,
+        "prompt_tokens": 128,
+        "round": 1,
+        "ttft_ns": [
+          143256916,
+          154035625,
+          140916708,
+          139809958,
+          140829125
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": true,
+        "decode_ns": [
+          88418792,
+          88054707,
+          87821288,
+          88287294,
+          87739707
+        ],
+        "gen": 32,
+        "kind": "compiled-in",
+        "prefill_ns": [
+          139095417,
+          139321708,
+          138866084,
+          139359000,
+          139006833
+        ],
+        "profile": "off",
+        "profile_requested": false,
+        "prompt_tokens": 128,
+        "round": 1,
+        "ttft_ns": [
+          139118250,
+          139344583,
+          138888750,
+          139381791,
+          139029625
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": true,
+        "decode_ns": [
+          88558918,
+          92002458,
+          88387421,
+          87610040,
+          87803750
+        ],
+        "gen": 32,
+        "kind": "compiled-in",
+        "prefill_ns": [
+          139924417,
+          140029709,
+          140610333,
+          140767417,
+          139337250
+        ],
+        "profile": "on",
+        "profile_requested": true,
+        "prompt_tokens": 128,
+        "round": 1,
+        "ttft_ns": [
+          139949709,
+          140053459,
+          140633083,
+          140792292,
+          139360125
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": true,
+        "decode_ns": [
+          87500290,
+          87946039,
+          88327956,
+          88487874,
+          91060333
+        ],
+        "gen": 32,
+        "kind": "compiled-in",
+        "prefill_ns": [
+          139905167,
+          139499083,
+          139489167,
+          139174583,
+          139311459
+        ],
+        "profile": "on",
+        "profile_requested": true,
+        "prompt_tokens": 128,
+        "round": 2,
+        "ttft_ns": [
+          139929792,
+          139521791,
+          139512084,
+          139197500,
+          139334542
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": true,
+        "decode_ns": [
+          88173833,
+          88060960,
+          88190001,
+          87530167,
+          88733498
+        ],
+        "gen": 32,
+        "kind": "compiled-in",
+        "prefill_ns": [
+          139131292,
+          141410167,
+          139085875,
+          139528125,
+          139110125
+        ],
+        "profile": "off",
+        "profile_requested": false,
+        "prompt_tokens": 128,
+        "round": 2,
+        "ttft_ns": [
+          139154084,
+          141433042,
+          139108750,
+          139550916,
+          139133084
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": false,
+        "decode_ns": [
+          87946748,
+          87709710,
+          88248375,
+          88243211,
+          87901461
+        ],
+        "gen": 32,
+        "kind": "compiled-out",
+        "prefill_ns": [
+          140554666,
+          140393084,
+          139878667,
+          140487292,
+          139705708
+        ],
+        "profile": "off",
+        "profile_requested": false,
+        "prompt_tokens": 128,
+        "round": 2,
+        "ttft_ns": [
+          140577541,
+          140416042,
+          139901667,
+          140510625,
+          139729167
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": false,
+        "decode_ns": [
+          87691085,
+          88519586,
+          87274374,
+          88131834,
+          87481043
+        ],
+        "gen": 32,
+        "kind": "compiled-out",
+        "prefill_ns": [
+          139461833,
+          139765833,
+          140108708,
+          139748291,
+          139573250
+        ],
+        "profile": "off",
+        "profile_requested": false,
+        "prompt_tokens": 128,
+        "round": 3,
+        "ttft_ns": [
+          139484666,
+          139789083,
+          140131625,
+          139771583,
+          139596125
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": true,
+        "decode_ns": [
+          87676127,
+          87951291,
+          88103829,
+          88004044,
+          88339543
+        ],
+        "gen": 32,
+        "kind": "compiled-in",
+        "prefill_ns": [
+          138973625,
+          139078375,
+          139122458,
+          138710500,
+          139429250
+        ],
+        "profile": "off",
+        "profile_requested": false,
+        "prompt_tokens": 128,
+        "round": 3,
+        "ttft_ns": [
+          138996458,
+          139105666,
+          139145167,
+          138733458,
+          139452167
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": true,
+        "decode_ns": [
+          87899375,
+          88204213,
+          88810919,
+          87970168,
+          89514581
+        ],
+        "gen": 32,
+        "kind": "compiled-in",
+        "prefill_ns": [
+          140594958,
+          139121375,
+          140319833,
+          142641875,
+          140946292
+        ],
+        "profile": "on",
+        "profile_requested": true,
+        "prompt_tokens": 128,
+        "round": 3,
+        "ttft_ns": [
+          140618250,
+          139144500,
+          140342875,
+          142664625,
+          140969708
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": true,
+        "decode_ns": [
+          90705461,
+          91934039,
+          92914795,
+          91989954,
+          92033124
+        ],
+        "gen": 32,
+        "kind": "compiled-in",
+        "prefill_ns": [
+          142231000,
+          143617584,
+          144752458,
+          145129500,
+          144395750
+        ],
+        "profile": "on",
+        "profile_requested": true,
+        "prompt_tokens": 128,
+        "round": 4,
+        "ttft_ns": [
+          142254792,
+          143641250,
+          144776166,
+          145153125,
+          144420292
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": true,
+        "decode_ns": [
+          91244125,
+          90446339,
+          91340251,
+          90529167,
+          93584919
+        ],
+        "gen": 32,
+        "kind": "compiled-in",
+        "prefill_ns": [
+          143422500,
+          143475500,
+          147812417,
+          143628166,
+          145584625
+        ],
+        "profile": "off",
+        "profile_requested": false,
+        "prompt_tokens": 128,
+        "round": 4,
+        "ttft_ns": [
+          143446209,
+          143499167,
+          147836958,
+          143652083,
+          145609208
+        ],
+        "workers": 1
+      },
+      {
+        "compiled_in": false,
+        "decode_ns": [
+          89590706,
+          90534587,
+          89441045,
+          90324165,
+          91350044
+        ],
+        "gen": 32,
+        "kind": "compiled-out",
+        "prefill_ns": [
+          143293000,
+          144358875,
+          143053708,
+          143034958,
+          146116292
+        ],
+        "profile": "off",
+        "profile_requested": false,
+        "prompt_tokens": 128,
+        "round": 4,
+        "ttft_ns": [
+          143316375,
+          144382250,
+          143076958,
+          143058500,
+          146140917
+        ],
+        "workers": 1
+      }
+    ],
+    "summary": {
+      "compiled-out": {
+        "decode_ns": {
+          "max": 91350044,
+          "median": 88187522.5,
+          "min": 86678415,
+          "n": 20,
+          "overhead_pct_vs_runtime_off": 0.006
+        },
+        "prefill_ns": {
+          "max": 154012375,
+          "median": 140520979.0,
+          "min": 139461833,
+          "n": 20,
+          "overhead_pct_vs_runtime_off": 0.93
+        },
+        "ttft_ns": {
+          "max": 154035625,
+          "median": 140544083.0,
+          "min": 139484666,
+          "n": 20
+        }
+      },
+      "off": {
+        "decode_ns": {
+          "max": 93584919,
+          "median": 88181917.0,
+          "min": 87530167,
+          "n": 20,
+          "overhead_pct_vs_runtime_off": 0.0
+        },
+        "prefill_ns": {
+          "max": 147812417,
+          "median": 139226500.0,
+          "min": 138710500,
+          "n": 20,
+          "overhead_pct_vs_runtime_off": 0.0
+        },
+        "ttft_ns": {
+          "max": 147836958,
+          "median": 139249333.5,
+          "min": 138733458,
+          "n": 20
+        }
+      },
+      "on": {
+        "decode_ns": {
+          "max": 92914795,
+          "median": 88523396.0,
+          "min": 87500290,
+          "n": 20,
+          "overhead_pct_vs_runtime_off": 0.387
+        },
+        "prefill_ns": {
+          "max": 145129500,
+          "median": 140457395.5,
+          "min": 139121375,
+          "n": 20,
+          "overhead_pct_vs_runtime_off": 0.884
+        },
+        "ttft_ns": {
+          "max": 145153125,
+          "median": 140480562.5,
+          "min": 139144500,
+          "n": 20
+        }
+      }
+    },
+    "warmup_per_run": 1,
+    "workers": 1
+  },
+  "order_reversal": "alternating each round",
+  "qemu": {
+    "device": "qemu-virt",
+    "evidence": "emulated",
+    "label": "EMULATED (QEMU TCG) \u2014 functional/development evidence only, not a hardware measurement",
+    "mode": "bmllm.mode=infer",
+    "model": "stories15M-q4_0",
+    "runs": [
+      {
+        "decode_ns": 287394976,
+        "decode_steps": 63,
+        "prefill_ns": 19350000,
+        "profile": false,
+        "profile_enabled": false,
+        "profile_line_present": true,
+        "round": 1
+      },
+      {
+        "decode_ns": 296677920,
+        "decode_steps": 63,
+        "prefill_ns": 17195008,
+        "profile": true,
+        "profile_enabled": true,
+        "profile_line_present": true,
+        "round": 1
+      },
+      {
+        "decode_ns": 272853056,
+        "decode_steps": 63,
+        "prefill_ns": 16460000,
+        "profile": true,
+        "profile_enabled": true,
+        "profile_line_present": true,
+        "round": 2
+      },
+      {
+        "decode_ns": 272705984,
+        "decode_steps": 63,
+        "prefill_ns": 16230992,
+        "profile": false,
+        "profile_enabled": false,
+        "profile_line_present": true,
+        "round": 2
+      },
+      {
+        "decode_ns": 296495984,
+        "decode_steps": 63,
+        "prefill_ns": 16968000,
+        "profile": false,
+        "profile_enabled": false,
+        "profile_line_present": true,
+        "round": 3
+      },
+      {
+        "decode_ns": 273095952,
+        "decode_steps": 63,
+        "prefill_ns": 16353008,
+        "profile": true,
+        "profile_enabled": true,
+        "profile_line_present": true,
+        "round": 3
+      },
+      {
+        "decode_ns": 272371968,
+        "decode_steps": 63,
+        "prefill_ns": 16368992,
+        "profile": true,
+        "profile_enabled": true,
+        "profile_line_present": true,
+        "round": 4
+      },
+      {
+        "decode_ns": 273718064,
+        "decode_steps": 63,
+        "prefill_ns": 16492992,
+        "profile": false,
+        "profile_enabled": false,
+        "profile_line_present": true,
+        "round": 4
+      }
+    ],
+    "smp": 4,
+    "summary": {
+      "off": {
+        "decode_ns": {
+          "max": 296495984,
+          "median": 280556520.0,
+          "min": 272705984,
+          "n": 4
+        },
+        "prefill_ns": {
+          "max": 19350000,
+          "median": 16730496.0,
+          "min": 16230992,
+          "n": 4
+        },
+        "profile_line_present": true
+      },
+      "on": {
+        "decode_ns": {
+          "max": 296677920,
+          "median": 272974504.0,
+          "min": 272371968,
+          "n": 4,
+          "overhead_pct_vs_off": -2.702
+        },
+        "prefill_ns": {
+          "max": 17195008,
+          "median": 16414496.0,
+          "min": 16353008,
+          "n": 4,
+          "overhead_pct_vs_off": -1.889
+        },
+        "profile_line_present": true
+      }
+    }
+  },
+  "rounds": 4
+}

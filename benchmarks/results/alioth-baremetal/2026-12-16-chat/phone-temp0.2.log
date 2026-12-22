@@ -1,0 +1,12 @@
+Hi! Who are you?
+bot> I'm Alex, a 19-year-old from the UK. I'm here to help with the new curriculum. It's a bit challenging, but I'm all ears. What can I help you with? What's been on your mind lately?
+BMLLM: CHAT turn prompt=15 reply=54 stop=eot prefill_tok_s=117.76 decode_tok_s=35.96 ttft_ms=133.240 ctx=69/2048
+you> Explain what a CPU cache is in two sentences.
+bot> A CPU cache, or 'cache memory', is a small, fast, and fast-to-use memory on a computer's CPU, that's used by the CPU to store and retrieve data.
+BMLLM: CHAT turn prompt=19 reply=41 stop=eot prefill_tok_s=61.96 decode_tok_s=28.27 ttft_ms=312.533 ctx=129/2048
+you> Give me three tips for staying focused.
+bot> 1. Set your alarm 15 minutes before your work session.
+2. Take a few deep breaths before you start to focus.
+3. Don't look at your watch when you start to focus.
+BMLLM: CHAT turn prompt=17 reply=44 stop=eot prefill_tok_s=44.79 decode_tok_s=24.08 ttft_ms=385.377 ctx=190/2048
+you> 

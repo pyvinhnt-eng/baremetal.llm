@@ -1,0 +1,31 @@
+//! Framebuffer terminal UI shared by the bare-metal edition (QEMU + Alioth)
+//! and testable on the host with an in-memory framebuffer.
+//!
+//! `no_std + alloc`, no `unsafe`. Draws only through
+//! `platform_api::Framebuffer`; reads input only as `platform_api::InputEvent`.
+//!
+//! Module ownership (parallel agents, no cross-editing):
+//! * `render/*`, `app.rs`, `screens/*` — Agent B (display, font, TUI screens)
+//! * `input/*`                         — Agent C (gestures, keyboard, queue)
+//!
+//! The contract between them is the types in `input` (`Gesture`, `UiAction`,
+//! `KeyboardLayout`) and `render::Theme`.
+#![no_std]
+// Safe ownership is enforced by `ModelSlot`; the single unsafe constructor in
+// `model_host` is individually allowed and documented.
+#![deny(unsafe_code)]
+
+extern crate alloc;
+
+pub mod app;
+pub mod bench;
+pub mod commands;
+pub mod engine;
+pub mod input;
+pub mod inset;
+pub mod layout;
+pub mod model_host;
+pub mod render;
+pub mod screens;
+pub mod storage;
+pub mod widgets;

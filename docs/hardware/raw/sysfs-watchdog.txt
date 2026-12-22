@@ -1,0 +1,14 @@
+/proc/iomem: 17c10000-17c10fff : msm-watchdog
+/proc/interrupts: 14: ... GICv3 32 Edge apps_wdog_bark
+DT /soc/qcom,wdt@17c10000:
+compatible = "qcom,msm-watchdog"
+reg = <0x17c10000 0x1000>, reg-names = "wdt-base"
+interrupts = <0x00 0x00 0x04 0x00 0x01 0x04> (GIC SPI 0 bark, SPI 1 bite)
+qcom,bark-time = <0x4e20> (20000 ms)
+qcom,pet-time = <0x3a98> (15000 ms)
+qcom,wakeup-enable; qcom,ipi-ping
+/sys/bus/platform/devices/17c10000.qcom,wdt/driver -> msm_watchdog
+/sys/devices/platform/soc/17c10000.qcom,wdt/disable = 0 (enabled)
+/sys/module/watchdog_v2/parameters/ipi_en = 0
+/dev/watchdog* absent in Android
+/sys/class/watchdog absent in Android

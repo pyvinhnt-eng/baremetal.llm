@@ -1,0 +1,35 @@
+===BATT
+capacity=100
+status=Full
+voltage_now=4384998
+current_now=2929
+temp=322
+health=Good
+charge_full=3446000
+charge_full_design=4520000
+cycle_count=11
+technology=Li-poly
+charge_counter=3445996
+constant_charge_current_max=6000000
+voltage_max=4460000
+design=cat: /sys/class/power_supply/battery/design: No such file or directory
+
+===USBPS
+online=1
+voltage_now=5083908
+current_now=cat: /sys/class/power_supply/usb/current_now: No such file or directory
+type=USB_PD
+
+===THERMAL(excerpt)
+battery 32200 /sys/class/thermal/thermal_zone92
+bms 32200 /sys/class/thermal/thermal_zone91
+charger_therm0 32360 /sys/class/thermal/thermal_zone89
+conn_therm 31575 /sys/class/thermal/thermal_zone83
+cpu-0-0-usr 34500 /sys/class/thermal/thermal_zone1
+cpu-1-7-usr 32900 /sys/class/thermal/thermal_zone14
+cpu_therm 32560 /sys/class/thermal/thermal_zone85
+cpuss-0-usr 32900 /sys/class/thermal/thermal_zone5
+ddr-usr 31800 /sys/class/thermal/thermal_zone19
+gpuss-0-usr 30600 /sys/class/thermal/thermal_zone15
+gpuss-1-usr 31800 /sys/class/thermal/thermal_zone24
+(total thermal_zone* entries: 93; excerpt shows key zones)

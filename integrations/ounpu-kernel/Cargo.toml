@@ -1,0 +1,54 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "ounpu-kernel-adapter"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[features]
+default = []
+# Build the bare-metal variant binary (links the baremetal kernel library).
+kernel-image = ["dep:bmllm-kernel"]
+# Embed BMLLM_MODEL_PATH into the variant image (forwards to kernel feature).
+embed-model = ["kernel-image", "bmllm-kernel/embed-model"]
+
+[[bin]]
+name = "bmllm-kernel-ounpu"
+path = "src/variant_bin.rs"
+required-features = ["kernel-image"]
+
+[dependencies]
+backend-api = { path = "../../crates/backend-api" }
+platform-api = { path = "../../crates/platform-api" }
+bmllm-kernel = { path = "../../kernel", optional = true }
+ounpu-core = { git = "https://github.com/quanliew28/OpenUnifiedNPU", rev = "361cc5230198d683d03e3084a714cbc7526858f2", default-features = false, features = ["alloc"] }
+ounpu-cpu-kernels = { git = "https://github.com/quanliew28/OpenUnifiedNPU", rev = "361cc5230198d683d03e3084a714cbc7526858f2", default-features = false }
+
+[dev-dependencies]
+backend-aarch64 = { path = "../../backends/aarch64" }
+backend-scalar = { path = "../../backends/scalar" }
+compute = { path = "../../crates/compute" }
+inference-core = { path = "../../crates/inference-core" }
+model-format = { path = "../../crates/model-format" }
+paged-weights = { path = "../../crates/paged-weights" }
+storage-api = { path = "../../crates/storage-api" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+panic = "abort"
+debug = 1
+
+[profile.dev]
+panic = "abort"

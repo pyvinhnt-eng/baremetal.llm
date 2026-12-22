@@ -1,0 +1,12 @@
+Built: 2026-12-15 (release APK at commit 16626fa)
+app-release.apk: 6250725 bytes
+app-release.apk sha256: cbb3ac8b1574ad009b5091bd71e9a7bc824eeb9f0e6a10b3edeaf6795139cf12
+app-release-androidTest.apk: 142549 bytes
+app-release-androidTest.apk sha256: 1936aeabc678789276d0558e0065d30217463670eaf18727710d20182a10b679
+AVD emulator-5554 fingerprint: google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys
+AVD emulator-5554 model: sdk_gphone64_arm64
+AVD emulator-5554 qemu: 1
+Permissions:
+package: org.baremetal.llm
+permission: org.baremetal.llm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+uses-permission: name='org.baremetal.llm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
