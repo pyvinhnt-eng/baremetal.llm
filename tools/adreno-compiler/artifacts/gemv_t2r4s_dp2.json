@@ -1,0 +1,83 @@
+{
+  "gpu_id": 650,
+  "gpu_gen": 6,
+  "code_bytes": 9088,
+  "instr_bytes": 9088,
+  "instr_count": 1136,
+  "instr_count_expanded": 1316,
+  "preamble_instr_count": 6,
+  "instrlen": 71,
+  "full_regs": 16,
+  "half_regs": 0,
+  "branchstack": 4,
+  "constlen_vec4": 12,
+  "local_size_x": 64,
+  "local_size_y": 1,
+  "local_size_z": 1,
+  "shared_bytes": 4864,
+  "pvt_bytes_per_fiber": 0,
+  "pvt_per_wave": 1,
+  "double_threadsize": 0,
+  "merged_regs": 1,
+  "early_preamble": 1,
+  "has_barrier": 1,
+  "local_id_regid": 0,
+  "workgroup_id_regid": 192,
+  "instr_align_bytes": 128,
+  "max_shared_bytes": 32768,
+  "fibers_per_sp": 4096,
+  "num_sp_cores": 3,
+  "push_bytes": 44,
+  "push_const_dword": 0,
+  "imm_const_dword": 32,
+  "immediates": [
+    19,
+    55188,
+    65535,
+    13797,
+    73,
+    50529027,
+    0,
+    0
+  ],
+  "push_members": [
+    {
+      "name": "ws",
+      "offset": 0,
+      "size": 8
+    },
+    {
+      "name": "wd",
+      "offset": 8,
+      "size": 8
+    },
+    {
+      "name": "x",
+      "offset": 16,
+      "size": 8
+    },
+    {
+      "name": "y",
+      "offset": 24,
+      "size": 8
+    },
+    {
+      "name": "blocks",
+      "offset": 32,
+      "size": 4
+    },
+    {
+      "name": "first_row",
+      "offset": 36,
+      "size": 4
+    },
+    {
+      "name": "row_count",
+      "offset": 40,
+      "size": 4
+    }
+  ],
+  "source_sha256": "e2681def8b6ef89f73c4f774f59768135827c78a090a04cfa3a12ec639324a5e",
+  "compiler_revision": "40a359a51b1b8cd939bf219f84947b5291c5f11aec4b6e7275fc39487fbc2962",
+  "package_bytes": 9344
+}

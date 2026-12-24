@@ -192,6 +192,7 @@ impl KernelPlatform {
                         )),
                     }
                 }
+                usb_acm::link::CANCEL_LINE => len = 0,
                 b => {
                     if len < line.len() {
                         line[len] = b;

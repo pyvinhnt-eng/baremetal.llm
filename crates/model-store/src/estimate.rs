@@ -111,6 +111,27 @@ pub struct RuntimeConfig {
     pub platform_reserve: u64,
     /// Prefill chunk size (`16..=128`); defaults to the kernel default 16.
     pub prefill_batch: usize,
+    /// Attention KV-cache storage; defaults to `F32`, the largest.
+    pub kv: KvPrecision,
+}
+
+/// KV-cache storage type, mirroring `inference_core::KvType`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum KvPrecision {
+    #[default]
+    F32,
+    F16,
+    Q8_0,
+}
+
+impl KvPrecision {
+    fn bytes(self, elems: u64) -> Result<u64, EstimateError> {
+        match self {
+            Self::F32 => mul(elems, 4),
+            Self::F16 => mul(elems, 2),
+            Self::Q8_0 => mul(elems.div_ceil(32), Q8_0_BLOCK_BYTES as u64),
+        }
+    }
 }
 
 impl RuntimeConfig {
@@ -119,7 +140,14 @@ impl RuntimeConfig {
             context_len,
             platform_reserve,
             prefill_batch: PREFILL_BATCH as usize,
+            kv: KvPrecision::F32,
         }
+    }
+
+    /// Sets the KV-cache storage type used for the state estimate.
+    pub const fn with_kv(mut self, kv: KvPrecision) -> Self {
+        self.kv = kv;
+        self
     }
 
     /// Sets the prefill chunk size used for scratch estimation.
@@ -268,7 +296,7 @@ pub fn estimate(info: &ModelInfo, config: &RuntimeConfig) -> Result<MemoryEstima
             return Err(EstimateError::InvalidConfig("qwen35 geometry"));
         }
         let attn_elems = mul(mul(mul(attention_layers, 2)?, ctx)?, kv_dim)?;
-        let attn_kv = mul(attn_elems, 4)?;
+        let attn_kv = config.kv.bytes(attn_elems)?;
         let recurrent_state = mul(mul(mul(mul(deltanet_layers, v_heads)?, state)?, state)?, 4)?;
         let key_dim = mul(groups, state)?;
         let conv_channels = add(mul(2, key_dim)?, inner)?;
@@ -365,6 +393,10 @@ pub fn estimate(info: &ModelInfo, config: &RuntimeConfig) -> Result<MemoryEstima
             scratch_bytes = add(scratch_bytes, mul(batch, q8_k_row)?)?;
         }
         scratch_bytes = add(scratch_bytes, mul(staging_len, 4)?)?;
+        if info.rotation_bytes.is_some() {
+            // One rotated activation row (`scratch.rotated`).
+            scratch_bytes = add(scratch_bytes, mul(max_cols, 4)?)?;
+        }
         let runtime_buffers = add(scratch_bytes, qwen35_graph_bytes())?;
 
         // Resident copies: output_norm, 2 norms per layer, q/k norms per
@@ -378,12 +410,74 @@ pub fn estimate(info: &ModelInfo, config: &RuntimeConfig) -> Result<MemoryEstima
                 mul(deltanet_layers, rec_norms)?,
             )?,
         )?;
-        let norm_copies = mul(norm_elems, 4)?;
-        let layer_descriptors = mul(n_layers, 512)?;
+        // The DeltaNet convolution weights are copied to f32 as well.
+        let conv_elems = mul(mul(deltanet_layers, conv_kernel)?, conv_channels)?;
+        let norm_copies = mul(add(norm_elems, conv_elems)?, 4)?;
+        let layer_descriptors = add(mul(n_layers, 1536)?, info.rotation_bytes.unwrap_or(0))?;
         (kv_cache, runtime_buffers, norm_copies, layer_descriptors)
+    } else if info.arch.as_deref() == Some("lfm3") {
+        // `inference_core::lfm3::Layout`.
+        let attention = info
+            .attention_layers
+            .ok_or(EstimateError::Missing("lfm3.attention_layers"))?;
+        let width = info
+            .ssm_conv_kernel
+            .ok_or(EstimateError::Missing("lfm3.shortconv.l_cache"))?;
+        let conv = n_layers
+            .checked_sub(attention)
+            .ok_or(EstimateError::InvalidConfig("lfm3 geometry"))?;
+        let kept = width
+            .checked_sub(1)
+            .ok_or(EstimateError::InvalidConfig("lfm3 geometry"))?;
+        let bank = mul(mul(mul(conv, kept)?, dim)?, 4)?;
+        let kv = config
+            .kv
+            .bytes(mul(mul(mul(attention, 2)?, ctx)?, kv_dim)?)?;
+        let kv_cache = sum3(kv, bank, bank)?;
+
+        let span = mul(n_heads, head_dim)?;
+        let model = dim.max(span);
+        let wide = hidden.max(mul(dim, 3)?);
+        let input = model.max(hidden);
+        let x = mul(batch, model)?;
+        let kv_rows = mul(batch, kv_dim)?;
+        let floats = [
+            x,
+            x,
+            x,
+            mul(batch, wide)?,
+            mul(batch, hidden)?,
+            kv_rows,
+            kv_rows,
+            mul(add(kept, batch)?, dim)?,
+            mul(batch, n_heads)?,
+            vocab,
+            mul(mul(add(ctx, head_dim)?, ATTN_MAX_SLOTS)?, ATTN_MAX_BATCH)?,
+            vocab.max(mul(batch, wide.max(model))?),
+        ];
+        let mut scratch = 0u64;
+        for len in floats {
+            scratch = add(scratch, mul(len, 4)?)?;
+        }
+        let row = mul(checked_ceil_div(input, 32)?, Q8_0_BLOCK_BYTES as u64)?;
+        scratch = add(scratch, mul(batch, row)?)?;
+        if info.has_k_quant {
+            let row = mul(
+                checked_ceil_div(input, QK_K as u64)?,
+                Q8_K_BLOCK_BYTES as u64,
+            )?;
+            scratch = add(scratch, mul(batch, row)?)?;
+        }
+        // Small tensors kept as f32: four norms a layer, the head norm, the
+        // kernels, the query and key norms and the rotation divisors.
+        let norms = mul(add(mul(n_layers, 4)?, 1)?, dim)?;
+        let kernels = mul(mul(conv, width)?, dim)?;
+        let heads = add(mul(mul(attention, 2)?, head_dim)?, head_dim / 2)?;
+        let copies = mul(sum3(norms, kernels, heads)?, 4)?;
+        (kv_cache, scratch, copies, mul(n_layers, 768)?)
     } else {
         let kv_elems = mul(mul(mul(n_layers, 2)?, ctx)?, kv_dim)?;
-        let kv_cache = mul(kv_elems, 4)?;
+        let kv_cache = config.kv.bytes(kv_elems)?;
 
         let x_len = mul(batch, dim)?;
         let k_len = mul(batch, kv_dim)?;
@@ -473,6 +567,80 @@ pub fn estimate(info: &ModelInfo, config: &RuntimeConfig) -> Result<MemoryEstima
     })
 }
 
+/// Header metadata a paged provider keeps: descriptors and names per tensor,
+/// plus the retained key/values (rotation arrays as 4-byte integers).
+fn paged_metadata_bytes(info: &ModelInfo) -> Result<u64, EstimateError> {
+    sum3(
+        mul(info.tensor_count, 256)?,
+        mul(info.kv_count, 128)?,
+        mul(info.rotation_bytes.unwrap_or(0), 5)?,
+    )
+}
+
+/// Memory of a paged session without its weight frames. `weights` holds only
+/// what stays resident: header metadata, the f32 copies of the small tensors,
+/// layer descriptors and rotation tables. No tokenizer is counted unless
+/// `tokenizer` asks for it.
+pub fn estimate_paged(
+    info: &ModelInfo,
+    config: &RuntimeConfig,
+    tokenizer: bool,
+) -> Result<MemoryEstimate, EstimateError> {
+    let mut est = estimate(info, config)?;
+    let align_slack = mul(u64::from(info.shard_count.max(1)), ALIGN as u64 - 1)?;
+    let copies = est.weights - info.file_size - align_slack;
+    est.weights = add(copies, paged_metadata_bytes(info)?)?;
+    if !tokenizer {
+        est.tokenizer = 0;
+    }
+    est.total = add(
+        add(add(est.weights, est.kv_cache)?, est.runtime_buffers)?,
+        sum3(est.tokenizer, est.temporary, est.platform_reserve)?,
+    )?;
+    Ok(est)
+}
+
+/// Smallest frame cache a paged load accepts: one frame, and the largest
+/// small tensor (the provider reads it under the same cap), which is the
+/// DeltaNet convolution weight or a `dim`-wide norm.
+pub fn paged_min_cache_bytes(info: &ModelInfo, frame_bytes: u64) -> u64 {
+    let norm = info.embedding.unwrap_or(0).saturating_mul(4);
+    let conv = match (info.ssm_conv_kernel, info.ssm_groups, info.ssm_state_size) {
+        (Some(kernel), Some(groups), Some(state)) => groups
+            .saturating_mul(state)
+            .saturating_mul(2)
+            .saturating_add(info.ssm_inner.unwrap_or(0))
+            .saturating_mul(kernel)
+            .saturating_mul(4),
+        _ => 0,
+    };
+    frame_bytes.max(norm).max(conv)
+}
+
+/// Frame-cache bytes left of a total `ram_budget` for a paged run, or the
+/// estimate (with the minimum cache in `total`) when not even
+/// `min_cache_bytes` (see [`paged_min_cache_bytes`]) fit.
+/// Per-frame bookkeeping is held back at 1/512 of the cache.
+pub fn paged_frame_budget(
+    fixed: &MemoryEstimate,
+    min_cache_bytes: u64,
+    ram_budget: u64,
+) -> Result<u64, MemoryEstimate> {
+    let spare = ram_budget.saturating_sub(fixed.total);
+    // floor(spare * 512 / 513): `frame_bytes` fits exactly when `spare` is at
+    // least `frame_bytes + ceil(frame_bytes / 512)`.
+    let cache = spare - spare.div_ceil(513);
+    if cache >= min_cache_bytes && min_cache_bytes > 0 {
+        return Ok(cache);
+    }
+    let mut needed = *fixed;
+    needed.total = fixed
+        .total
+        .saturating_add(min_cache_bytes)
+        .saturating_add(min_cache_bytes.div_ceil(512));
+    Err(needed)
+}
+
 /// Convenience: estimate from `info` and compare with an available heap
 /// budget. Returns the estimate either way (callers can format the breakdown).
 pub fn estimate_within_budget(
@@ -530,6 +698,7 @@ mod tests {
             supported: true,
             unsupported_reason: None,
             has_k_quant: false,
+            rotation_bytes: None,
         }
     }
 
@@ -639,6 +808,7 @@ mod tests {
             supported: true,
             unsupported_reason: None,
             has_k_quant: false,
+            rotation_bytes: None,
         }
     }
 
@@ -705,7 +875,9 @@ mod tests {
 
         // Weights: loaded bytes + alignment slack + norm copies + descriptors.
         let norm_elems = 1024 + 6 * (2 * 1024 + 2 * 256) + 18 * (2 * 1024 + 128 + 2 * 16);
-        let expected_weights = info.file_size + (ALIGN as u64 - 1) + norm_elems * 4 + 24 * 512;
+        let conv_elems = 18 * 4 * conv_channels;
+        let expected_weights =
+            info.file_size + (ALIGN as u64 - 1) + (norm_elems + conv_elems) * 4 + 24 * 1536;
         assert_eq!(est.weights, expected_weights);
 
         // Tokenizer table estimate: 248320 tokens + 247587 merges.
@@ -729,6 +901,18 @@ mod tests {
         // KV + recurrent/conv state grows with context only through KV.
         let long = estimate(&info, &RuntimeConfig::new(4096, 0)).unwrap();
         assert_eq!(long.kv_cache, est.kv_cache + attn_kv);
+    }
+
+    #[test]
+    fn paged_minimum_cache_holds_a_frame_and_the_conv_weights() {
+        let info = qwen35_info();
+        // 4 * (2*16*128 + 2048) f32 values.
+        assert_eq!(paged_min_cache_bytes(&info, 64 << 10), 4 * 6144 * 4);
+        assert_eq!(paged_min_cache_bytes(&info, 1 << 20), 1 << 20);
+        let fixed = estimate_paged(&info, &RuntimeConfig::new(512, 0), false).unwrap();
+        let needed = paged_frame_budget(&fixed, 98_304, 0).unwrap_err().total;
+        assert_eq!(paged_frame_budget(&fixed, 98_304, needed), Ok(98_304));
+        assert!(paged_frame_budget(&fixed, 98_304, needed - 1).is_err());
     }
 
     #[test]

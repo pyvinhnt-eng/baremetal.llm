@@ -641,3 +641,45 @@ fn sensorless_benchmark_is_fail_closed_without_explicit_opt_in() {
     let err = runner.start(&request()).unwrap_err();
     assert!(err.contains("thermal refused: NoSensor"), "{err}");
 }
+
+#[test]
+fn a_cancel_from_between_the_layers_ends_the_run_and_the_next_one_works() {
+    let mut runner = runner_with(BootEnvironment::MacosHosted, 64 * 1024 * 1024);
+    runner.start(&request()).expect("start");
+    let mut asked = 0;
+    let status = loop {
+        let status = runner.step_polled(1, &mut || {
+            asked += 1;
+            true
+        });
+        if !matches!(status, BenchStatus::Running { .. }) || asked > 0 {
+            break status;
+        }
+    };
+    assert!(asked > 0, "the step asked between its layers");
+    assert_eq!(status, BenchStatus::Cancelled);
+    assert_eq!(runner.step(2), BenchStatus::Idle);
+    runner.start(&request()).expect("start again");
+    let (_, _, _, result) = drive_to_finish(&mut runner);
+    assert!(!result.summary.is_empty());
+}
+
+#[test]
+fn a_benchmark_without_room_for_its_session_says_so() {
+    let mut runner =
+        runner_with(BootEnvironment::MacosHosted, 64 * 1024 * 1024).with_free_blocks_fn(|_| 0);
+    runner.start(&request()).expect("start");
+    let status = loop {
+        match runner.step(1) {
+            BenchStatus::Running { .. } => {}
+            other => break other,
+        }
+    };
+    let BenchStatus::Failed(message) = status else {
+        panic!("{status:?}");
+    };
+    assert!(
+        message.contains("OutOfMemoryBudget") && message.contains("lower the context"),
+        "{message}"
+    );
+}

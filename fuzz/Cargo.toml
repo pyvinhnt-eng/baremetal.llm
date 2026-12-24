@@ -17,6 +17,7 @@ gpt = { path = "../crates/gpt" }
 inference-core = { path = "../crates/inference-core" }
 model-format = { path = "../crates/model-format" }
 model-store = { path = "../crates/model-store" }
+paged-weights = { path = "../crates/paged-weights" }
 benchcmp = { path = "../tools/benchcmp" }
 storage-api = { path = "../crates/storage-api" }
 tokenizer = { path = "../crates/tokenizer" }
@@ -77,8 +78,22 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "hadamard_meta"
+path = "fuzz_targets/hadamard_meta.rs"
+test = false
+doc = false
+bench = false
+
 [profile.release]
 debug = true
 
 # Keep this crate out of the root workspace so stable builds are unaffected.
 [workspace]
+
+[[bin]]
+name = "paged_header"
+path = "fuzz_targets/paged_header.rs"
+test = false
+doc = false
+bench = false

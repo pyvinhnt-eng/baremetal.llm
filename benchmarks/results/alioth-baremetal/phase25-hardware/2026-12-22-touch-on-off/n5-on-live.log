@@ -1,0 +1,308 @@
+BMLLM: TUI serial-input accepted=1 rejected=0
+BMLLM: TUI screen=chat
+BMLLM: TUI HIT chat_prompt 0 1514 494 98
+BMLLM: TUI HIT chat_send 494 1514 98 98
+BMLLM: TUI HIT chat_stop 592 1514 98 98
+BMLLM: TUI HIT chat_new 690 1514 98 98
+BMLLM: TUI HIT chat_clear 788 1514 98 98
+BMLLM: TUI HIT chat_telem 886 1514 98 98
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: TUI KEYCAP q 7 1619 90 113
+BMLLM: TUI KEYCAP w 104 1619 90 113
+BMLLM: TUI KEYCAP e 201 1619 90 113
+BMLLM: TUI KEYCAP r 298 1619 90 113
+BMLLM: TUI KEYCAP t 395 1619 90 113
+BMLLM: TUI KEYCAP y 492 1619 90 113
+BMLLM: TUI KEYCAP u 589 1619 90 113
+BMLLM: TUI KEYCAP i 686 1619 90 113
+BMLLM: TUI KEYCAP o 783 1619 90 113
+BMLLM: TUI KEYCAP p 880 1619 97 113
+BMLLM: TUI KEYCAP a 7 1739 101 113
+BMLLM: TUI KEYCAP s 115 1739 101 113
+BMLLM: TUI KEYCAP d 223 1739 101 113
+BMLLM: TUI KEYCAP f 331 1739 101 113
+BMLLM: TUI KEYCAP g 439 1739 101 113
+BMLLM: TUI KEYCAP h 547 1739 101 113
+BMLLM: TUI KEYCAP j 655 1739 101 113
+BMLLM: TUI KEYCAP k 763 1739 101 113
+BMLLM: TUI KEYCAP l 871 1739 106 113
+BMLLM: TUI KEYCAP SHIFT 7 1859 137 113
+BMLLM: TUI KEYCAP z 151 1859 91 113
+BMLLM: TUI KEYCAP x 249 1859 91 113
+BMLLM: TUI KEYCAP c 347 1859 91 113
+BMLLM: TUI KEYCAP v 445 1859 91 113
+BMLLM: TUI KEYCAP b 543 1859 91 113
+BMLLM: TUI KEYCAP n 641 1859 91 113
+BMLLM: TUI KEYCAP m 739 1859 91 113
+BMLLM: TUI KEYCAP DEL 837 1859 140 113
+BMLLM: TUI KEYCAP ?123 7 1979 103 113
+BMLLM: TUI KEYCAP < 117 1979 103 113
+BMLLM: TUI KEYCAP SPACE 227 1979 346 113
+BMLLM: TUI KEYCAP > 580 1979 103 113
+BMLLM: TUI KEYCAP HIDE 690 1979 138 113
+BMLLM: TUI KEYCAP ENTER 835 1979 142 113
+BMLLM: TUI serial-input accepted=2 rejected=0
+BMLLM: TUI serial-input accepted=3 rejected=0
+
+BMLLM: THERMAL TRACE ms=0 temp=43000 state=Ok tok=0 row=5/5/5 MHz=787/1286/1401
+BMLLM: TUI thermal armed state=Ok reason=StartOk no_sensor=refuse max_tokens=64 temp_mc=Some(43000)
+BMLLM: TUI CHAT state=generating ctx=0 tokens=0
+BMLLM: TUI PREFILL tokens=8 step_ms=181 prev_render_ms=2
+BMLLM: TUI PREFILL tokens=12 step_ms=264 prev_render_ms=1
+BMLLM: TUI tokens=1 screen=chat ttft_ms=Some(451.38696) decode_tok_s=None
+BMLLM: TUI PREFILL tokens=1 step_ms=38 prev_render_ms=1
+BMLLM: TUI tokens=2 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(25.826723)
+BMLLM: TUI tokens=3 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(26.81085)
+BMLLM: TUI tokens=4 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.16438)
+BMLLM: TUI tokens=5 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.336273)
+BMLLM: TUI tokens=6 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.443249)
+BMLLM: TUI tokens=7 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.510435)
+BMLLM: TUI tokens=8 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.560598)
+BMLLM: TUI tokens=9 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.598772)
+BMLLM: TUI tokens=10 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.629902)
+BMLLM: TUI tokens=11 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.649769)
+BMLLM: TUI tokens=12 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.664108)
+BMLLM: TUI tokens=13 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.683662)
+BMLLM: TUI tokens=14 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.697653)
+BMLLM: TUI tokens=15 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.708487)
+
+BMLLM: THERMAL BRAKE event=engaged temp=51500 row_cap=0 row=7/7/7 MHz=979/1478/1632
+(slowing down to cool)
+
+BMLLM: THERMAL TRACE ms=1000 temp=51500 state=Braking tok=15 row=7/7/7 MHz=979/1478/1632
+BMLLM: TUI tokens=16 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.771833)
+BMLLM: TUI tokens=17 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.884031)
+BMLLM: TUI tokens=18 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(27.987837)
+BMLLM: TUI tokens=19 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.079243)
+BMLLM: TUI tokens=20 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.162529)
+BMLLM: TUI tokens=21 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.237617)
+BMLLM: TUI tokens=22 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.306412)
+BMLLM: TUI tokens=23 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.367464)
+BMLLM: TUI tokens=24 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.425581)
+BMLLM: TUI tokens=25 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.478035)
+BMLLM: TUI tokens=26 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.523184)
+BMLLM: TUI tokens=27 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.566298)
+BMLLM: TUI tokens=28 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.607588)
+BMLLM: TUI tokens=29 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.646206)
+BMLLM: TUI tokens=30 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(28.047728)
+
+BMLLM: THERMAL BRAKE event=confirmed temp=48800 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: TUI tokens=31 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(26.51275)
+BMLLM: TUI tokens=32 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(25.224218)
+
+BMLLM: THERMAL BRAKE event=recovering temp=46900 row_cap=5 row=0/0/0 MHz=288/710/844
+BMLLM: TUI tokens=33 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(24.120583)
+BMLLM: TUI tokens=34 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(23.173464)
+BMLLM: TUI tokens=35 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(22.484911)
+BMLLM: TUI tokens=36 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(22.083334)
+BMLLM: TUI tokens=37 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(21.71781)
+BMLLM: TUI tokens=38 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(21.382725)
+BMLLM: TUI tokens=39 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(21.073324)
+BMLLM: TUI tokens=40 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(20.788586)
+BMLLM: TUI tokens=41 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(20.526087)
+BMLLM: TUI tokens=42 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(20.381592)
+BMLLM: TUI tokens=43 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(20.288967)
+BMLLM: TUI tokens=44 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(20.201347)
+BMLLM: TUI tokens=45 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(20.121016)
+BMLLM: TUI tokens=46 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(20.042746)
+
+BMLLM: THERMAL TRACE ms=2779 temp=48000 state=Braking tok=46 row=2/2/2 MHz=518/940/1075
+BMLLM: TUI tokens=47 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.96842)
+BMLLM: TUI tokens=48 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.898321)
+BMLLM: TUI tokens=49 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.831343)
+BMLLM: TUI tokens=50 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.797138)
+BMLLM: TUI tokens=51 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.808159)
+BMLLM: TUI tokens=52 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.818062)
+BMLLM: TUI tokens=53 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.82745)
+BMLLM: TUI tokens=54 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.836126)
+BMLLM: TUI tokens=55 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.845123)
+BMLLM: TUI tokens=56 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.853027)
+BMLLM: TUI tokens=57 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.861425)
+BMLLM: TUI tokens=58 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.86852)
+BMLLM: TUI tokens=59 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.87529)
+BMLLM: TUI tokens=60 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.902979)
+BMLLM: TUI tokens=61 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.950647)
+BMLLM: TUI tokens=62 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(19.997374)
+BMLLM: TUI tokens=63 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(20.042328)
+BMLLM: TUI tokens=64 screen=chat ttft_ms=Some(451.38696) decode_tok_s=Some(20.086208)
+BMLLM: TUI CHAT state=idle ctx=86 tokens=64
+BMLLM: TUI PERF {"reason":"generation_end","tokens":64,"ctx_used":86,"input_to_render_ns_max":17327760,"input_to_render_ns_avg":7312742,"input_to_render_samples":3,"event_queue_depth_max":60,"prefill_max_ui_gap_ns":266300990,"decode_max_ui_gap_ns":100255937,"stop_request_latency_ns":null,"render_calls":4649800,"present_calls":243,"render_ns_total":1557189126,"render_ns_per_call_avg":334,"gen_render_calls":66,"gen_render_ns":107750160,"gen_render_ns_max":2970052,"gen_render_ns_per_token":1683596}
+BMLLM: TUI serial-input accepted=4 rejected=0
+BMLLM: TUI serial-input accepted=5 rejected=0
+
+BMLLM: THERMAL TRACE ms=0 temp=41800 state=Ok tok=0 row=2/2/2 MHz=518/940/1075
+BMLLM: TUI thermal armed state=Ok reason=StartOk no_sensor=refuse max_tokens=64 temp_mc=Some(41800)
+
+BMLLM: THERMAL TRACE ms=1017 temp=46500 state=Ok tok=0 row=4/4/4 MHz=691/1171/1305
+BMLLM: TUI PREFILL tokens=19 step_ms=1056 prev_render_ms=0
+BMLLM: TUI tokens=1 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=None
+BMLLM: TUI CHAT state=generating ctx=105 tokens=1
+BMLLM: TUI PREFILL tokens=1 step_ms=42 prev_render_ms=2
+BMLLM: TUI tokens=2 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(23.590094)
+BMLLM: TUI tokens=3 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(24.502907)
+BMLLM: TUI tokens=4 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(24.825115)
+BMLLM: TUI tokens=5 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(24.973255)
+BMLLM: TUI tokens=6 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.033293)
+BMLLM: TUI tokens=7 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.110725)
+BMLLM: TUI tokens=8 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.167126)
+BMLLM: TUI tokens=9 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.207584)
+BMLLM: TUI tokens=10 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.240124)
+BMLLM: TUI tokens=11 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.265978)
+BMLLM: TUI tokens=12 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.286064)
+BMLLM: TUI tokens=13 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.297632)
+BMLLM: TUI tokens=14 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.313015)
+BMLLM: TUI tokens=15 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.421045)
+BMLLM: TUI tokens=16 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.512917)
+BMLLM: TUI tokens=17 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.600872)
+BMLLM: TUI tokens=18 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.703857)
+BMLLM: TUI tokens=19 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.794115)
+BMLLM: TUI tokens=20 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.87681)
+BMLLM: TUI tokens=21 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.951984)
+BMLLM: TUI tokens=22 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(26.017868)
+BMLLM: TUI tokens=23 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(26.07884)
+BMLLM: TUI tokens=24 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(26.136677)
+BMLLM: TUI tokens=25 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(26.186804)
+
+BMLLM: THERMAL BRAKE event=engaged temp=51200 row_cap=0 row=6/6/6 MHz=883/1382/1516
+(slowing down to cool)
+
+BMLLM: THERMAL TRACE ms=2018 temp=51200 state=Braking tok=25 row=6/6/6 MHz=883/1382/1516
+BMLLM: TUI tokens=26 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(26.23086)
+BMLLM: TUI tokens=27 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(26.274715)
+BMLLM: TUI tokens=28 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(25.016697)
+BMLLM: TUI tokens=29 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(23.7669)
+
+BMLLM: THERMAL BRAKE event=confirmed temp=46500 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: TUI tokens=30 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(22.710968)
+BMLLM: TUI tokens=31 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(21.806236)
+
+BMLLM: THERMAL BRAKE event=recovering temp=46100 row_cap=5 row=0/0/0 MHz=288/710/844
+BMLLM: TUI tokens=32 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(21.020735)
+BMLLM: TUI tokens=33 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(20.63791)
+BMLLM: TUI tokens=34 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(20.31657)
+BMLLM: TUI tokens=35 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(20.024542)
+BMLLM: TUI tokens=36 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.755878)
+BMLLM: TUI tokens=37 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.508038)
+BMLLM: TUI tokens=38 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.280325)
+BMLLM: TUI tokens=39 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.113825)
+BMLLM: TUI tokens=40 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.049328)
+BMLLM: TUI tokens=41 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.988367)
+BMLLM: TUI tokens=42 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.932638)
+BMLLM: TUI tokens=43 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.878498)
+BMLLM: TUI tokens=44 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.82615)
+BMLLM: TUI tokens=45 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.777546)
+BMLLM: TUI tokens=46 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.732254)
+
+BMLLM: THERMAL TRACE ms=3540 temp=48000 state=Braking tok=46 row=2/2/2 MHz=518/940/1075
+BMLLM: TUI tokens=47 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.694077)
+BMLLM: TUI tokens=48 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.722288)
+BMLLM: TUI tokens=49 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.749922)
+BMLLM: TUI tokens=50 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.774942)
+BMLLM: TUI tokens=51 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.79903)
+BMLLM: TUI tokens=52 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.82271)
+BMLLM: TUI tokens=53 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.844559)
+BMLLM: TUI tokens=54 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.866196)
+BMLLM: TUI tokens=55 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.88762)
+BMLLM: TUI tokens=56 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.907473)
+BMLLM: TUI tokens=57 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.94097)
+BMLLM: TUI tokens=58 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(18.995481)
+BMLLM: TUI tokens=59 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.043127)
+BMLLM: TUI tokens=60 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.0897)
+BMLLM: TUI tokens=61 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.135109)
+BMLLM: TUI tokens=62 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.178274)
+BMLLM: TUI tokens=63 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.221174)
+BMLLM: TUI tokens=64 screen=chat ttft_ms=Some(1056.5414) decode_tok_s=Some(19.262428)
+BMLLM: TUI CHAT state=idle ctx=171 tokens=64
+BMLLM: TUI PERF {"reason":"generation_end","tokens":127,"ctx_used":171,"input_to_render_ns_max":1059471770,"input_to_render_ns_avg":216532489,"input_to_render_samples":5,"event_queue_depth_max":66,"prefill_max_ui_gap_ns":1056765208,"decode_max_ui_gap_ns":101335052,"stop_request_latency_ns":null,"render_calls":48850275,"present_calls":688,"render_ns_total":19815391235,"render_ns_per_call_avg":405,"gen_render_calls":64,"gen_render_ns":106888276,"gen_render_ns_max":2707135,"gen_render_ns_per_token":1696639}
+BMLLM: TUI serial-input accepted=6 rejected=0
+BMLLM: TUI serial-input accepted=7 rejected=0
+
+BMLLM: THERMAL TRACE ms=0 temp=41500 state=Ok tok=0 row=2/2/2 MHz=518/940/1075
+BMLLM: TUI thermal armed state=Ok reason=StartOk no_sensor=refuse max_tokens=64 temp_mc=Some(41500)
+BMLLM: TUI PREFILL tokens=16 step_ms=381 prev_render_ms=0
+BMLLM: TUI tokens=0 screen=chat ttft_ms=None decode_tok_s=None
+BMLLM: TUI CHAT state=generating ctx=187 tokens=0
+BMLLM: TUI PREFILL tokens=4 step_ms=120 prev_render_ms=2
+BMLLM: TUI tokens=1 screen=chat ttft_ms=Some(504.57022) decode_tok_s=None
+BMLLM: TUI PREFILL tokens=1 step_ms=50 prev_render_ms=1
+BMLLM: TUI tokens=2 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.850008)
+BMLLM: TUI tokens=3 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.905624)
+BMLLM: TUI tokens=4 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.919395)
+BMLLM: TUI tokens=5 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.926382)
+BMLLM: TUI tokens=6 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.924673)
+BMLLM: TUI tokens=7 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.922266)
+BMLLM: TUI tokens=8 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(20.119083)
+BMLLM: TUI tokens=9 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(20.420046)
+BMLLM: TUI tokens=10 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(20.6578)
+BMLLM: TUI tokens=11 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(20.854656)
+
+BMLLM: THERMAL TRACE ms=1002 temp=47300 state=Ok tok=11 row=4/4/4 MHz=691/1171/1305
+BMLLM: TUI tokens=12 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.017647)
+BMLLM: TUI tokens=13 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.15325)
+BMLLM: TUI tokens=14 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.269606)
+BMLLM: TUI tokens=15 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.37246)
+BMLLM: TUI tokens=16 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.460472)
+BMLLM: TUI tokens=17 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.53883)
+BMLLM: TUI tokens=18 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.606018)
+BMLLM: TUI tokens=19 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.706057)
+BMLLM: TUI tokens=20 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.858295)
+BMLLM: TUI tokens=21 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.997805)
+BMLLM: TUI tokens=22 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.1262)
+BMLLM: TUI tokens=23 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.243084)
+BMLLM: TUI tokens=24 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.348806)
+BMLLM: TUI tokens=25 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.449448)
+BMLLM: TUI tokens=26 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.541285)
+BMLLM: TUI tokens=27 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.627726)
+BMLLM: TUI tokens=28 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.708523)
+BMLLM: TUI tokens=29 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.783564)
+BMLLM: TUI tokens=30 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.854034)
+BMLLM: TUI tokens=31 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.948618)
+BMLLM: TUI tokens=32 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.06058)
+BMLLM: TUI tokens=33 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.16619)
+BMLLM: TUI tokens=34 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.267012)
+BMLLM: TUI tokens=35 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.361626)
+
+BMLLM: THERMAL BRAKE event=engaged temp=51500 row_cap=0 row=6/6/6 MHz=883/1382/1516
+(slowing down to cool)
+
+BMLLM: THERMAL TRACE ms=2015 temp=51500 state=Braking tok=35 row=6/6/6 MHz=883/1382/1516
+BMLLM: TUI tokens=36 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.4524)
+BMLLM: TUI tokens=37 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.538242)
+BMLLM: TUI tokens=38 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.620102)
+BMLLM: TUI tokens=39 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.697859)
+BMLLM: TUI tokens=40 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.77167)
+BMLLM: TUI tokens=41 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.842419)
+BMLLM: TUI tokens=42 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.908861)
+BMLLM: TUI tokens=43 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.9742)
+BMLLM: TUI tokens=44 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(23.508245)
+BMLLM: TUI tokens=45 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.784678)
+
+BMLLM: THERMAL BRAKE event=confirmed temp=46900 row_cap=0 row=0/0/0 MHz=288/710/844
+
+BMLLM: THERMAL BRAKE event=recovering temp=46900 row_cap=5 row=0/0/0 MHz=288/710/844
+BMLLM: TUI tokens=46 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(22.12345)
+BMLLM: TUI tokens=47 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(21.525059)
+BMLLM: TUI tokens=48 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(20.978195)
+BMLLM: TUI tokens=49 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(20.696918)
+BMLLM: TUI tokens=50 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(20.46665)
+BMLLM: TUI tokens=51 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(20.25018)
+BMLLM: TUI tokens=52 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(20.04581)
+BMLLM: TUI tokens=53 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.852814)
+BMLLM: TUI tokens=54 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.67015)
+BMLLM: TUI tokens=55 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.54087)
+BMLLM: TUI tokens=56 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.478325)
+BMLLM: TUI tokens=57 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.419071)
+
+BMLLM: THERMAL TRACE ms=3519 temp=48000 state=Braking tok=57 row=2/2/2 MHz=518/940/1075
+BMLLM: TUI tokens=58 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.361216)
+BMLLM: TUI tokens=59 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.306149)
+BMLLM: TUI tokens=60 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.253757)
+BMLLM: TUI tokens=61 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.203466)
+BMLLM: TUI tokens=62 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.154202)
+BMLLM: TUI tokens=63 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.12538)
+BMLLM: TUI tokens=64 screen=chat ttft_ms=Some(504.57022) decode_tok_s=Some(19.134718)
+BMLLM: TUI CHAT state=idle ctx=257 tokens=64
+BMLLM: TUI PERF {"reason":"generation_end","tokens":191,"ctx_used":257,"input_to_render_ns_max":1059471770,"input_to_render_ns_avg":209808206,"input_to_render_samples":7,"event_queue_depth_max":72,"prefill_max_ui_gap_ns":381764114,"decode_max_ui_gap_ns":105698646,"stop_request_latency_ns":null,"render_calls":93010447,"present_calls":1184,"render_ns_total":38089283962,"render_ns_per_call_avg":409,"gen_render_calls":65,"gen_render_ns":108807444,"gen_render_ns_max":2974740,"gen_render_ns_per_token":1700116}

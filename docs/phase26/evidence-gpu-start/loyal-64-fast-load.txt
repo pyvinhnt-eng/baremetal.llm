@@ -1,0 +1,12 @@
+BMLLM: bootargs: bmllm.stage=2 bmllm.smp=on bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.gpu=infer bmllm.gpu_level=7 bmllm.gpu_arena_mb=5100 bmllm.mode=gpuinfer bmllm.models=dsu bmllm.model=models/loyal-6gb.gguf bmllm.governor=on bmllm.cpufreq=10 bmllm.memclk=2092 bmllm.failsafe=reset bmllm.wdt=on bmllm.deadline=300 bmllm.prompt=fox bmllm.tokens=64 (+63 other)
+BMLLM: gpu READY fences=1 refused_accesses=0
+BMLLM: GPU_SPLIT share=80 file=6163839520 cpu_bytes=2048193024 gpu_bytes=5169152000 heap_free=2768281728
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf ms=63186 read_ms=35068 sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 verified=true gpu_matrices=400 heap_free=719897824
+BMLLM: PROMPT_TOKENS 760,3841,13477,37550,33075,888,279,15217,5388,13
+BMLLM: LAP tokens=32 tok_s=2.43 gpu_mc=Some(53100)
+BMLLM: TOKENS 198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217
+BMLLM: TIMINGS prefill_tok_s=4.96 decode_tok_s=2.40 prefill_ns=2017583385 decode_ns=26217832136 decode_steps=63
+BMLLM: GPU_STATS prefill Stats { matrices: 400, weight_bytes: 5168661504, gpu_calls: 400, cpu_calls: 0, submissions: 400, dispatches: 2048, shared_rows: 3118912, bytes_up: 33077760, bytes_down: 124756480, checked_words: 0, gpu_time: 1.261622s, times: Times { wait: 547.152029ms, idle: 6.755495ms, command: 5.661499ms, repack: 15.326971ms, write: 3.482041ms, read: 214.196301ms, sibling: 0ns, heat: 839µs, busy: 1.247058671s, offload: 789.451402ms, span: 1.92733849s } }
+BMLLM: GPU_STATS all Stats { matrices: 400, weight_bytes: 5168661504, gpu_calls: 25600, cpu_calls: 0, submissions: 25600, dispatches: 27248, shared_rows: 199610368, bytes_up: 241467648, bytes_down: 910722304, checked_words: 0, gpu_time: 15.79006s, times: Times { wait: 3.372057814s, idle: 416.36358ms, command: 112.830553ms, repack: 96.527522ms, write: 22.706392ms, read: 1.486447541s, sibling: 0ns, heat: 481.352ms, busy: 15.29657559s, offload: 5.654648542s, span: 28.150149532s } }
+BMLLM: GPU_END off=false gpu_mc=Some(53900) heap_free=Some(458420112)
+BMLLM: INFER PASS

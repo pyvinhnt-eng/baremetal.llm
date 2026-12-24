@@ -1,0 +1,46 @@
+chip_id 0x06050002
+case rows cols tokens dispatches per_ib buffers weights io | busy_Gws wall_Gws dispatch_us(min median max) reps wrong
+memory cached=false align_log2=0: 40 buffers of 19 MB, flags 0xc0000, gpu address 0x500c84000
+bench 4096 2048 16 1 1 1 wc wc | 74.2 58.2 1794 1806 1891 40 0
+bench-gemv 8192 2048 1 1 1 1 wc wc | 45.0 26.8 366 372 380 40 0
+ffn_gate 17408 5120 1 1 1 1 wc wc | 40.7 35.6 2175 2189 2230 40 0
+ffn_gate 17408 5120 16 1 1 1 wc wc | 66.4 65.5 20835 21209 23351 8 0
+ffn_gate 17408 5120 32 1 1 1 wc wc | 68.5 67.7 41586 41629 41656 4 0
+ffn_gate 17408 5120 64 1 1 1 wc wc | 67.9 67.2 83590 84411 84411 2 0
+ffn_down 5120 17408 1 1 1 1 wc wc | 36.3 32.4 2326 2403 2779 40 0
+ffn_down 5120 17408 16 1 1 1 wc wc | 66.8 65.0 21271 21333 21443 8 0
+ffn_down 5120 17408 32 1 1 1 wc wc | 66.0 65.4 42808 43103 43973 4 0
+ffn_down 5120 17408 64 1 1 1 wc wc | 67.3 66.8 84642 84848 84848 2 0
+attn_qkv 10240 5120 1 1 1 1 wc wc | 40.4 33.2 1290 1299 1313 40 0
+attn_qkv 10240 5120 16 1 1 1 wc wc | 67.3 63.7 12320 12414 13052 13 0
+attn_qkv 10240 5120 32 1 1 1 wc wc | 68.0 66.4 24453 24494 25491 7 0
+attn_qkv 10240 5120 64 1 1 1 wc wc | 68.3 67.6 48887 49314 49447 4 0
+ssm_out 5120 6144 1 1 1 1 wc wc | 38.3 30.3 802 820 852 40 0
+ssm_out 5120 6144 16 1 1 1 wc wc | 67.3 62.9 7297 7366 8273 21 0
+ssm_out 5120 6144 32 1 1 1 wc wc | 68.8 67.0 14556 14632 14697 11 0
+ssm_out 5120 6144 64 1 1 1 wc wc | 66.5 65.5 29562 29778 31823 5 0
+attn_k 1024 5120 1 1 1 1 wc wc | 32.7 11.0 154 160 169 40 0
+attn_k 1024 5120 16 1 1 1 wc wc | 67.0 53.9 1237 1252 1272 40 0
+attn_k 1024 5120 32 1 1 1 wc wc | 69.3 61.1 2405 2422 2442 40 0
+attn_k 1024 5120 64 1 1 1 wc wc | 69.2 64.7 4795 4840 4950 31 0
+real 5120 17408 64 80 4 40 wc cached | 70.1 64.3 1007 1016 1027 2 0
+real,same-buffer 5120 17408 64 80 4 1 wc cached | 70.2 65.0 979 1015 1084 2 0
+real,wc-activations 5120 17408 64 80 4 40 wc wc | 70.1 62.3 1008 1017 1031 2 0
+real,no-split 5120 17408 64 1 4 40 wc cached | 64.1 63.8 87272 90637 90637 2 0
+real,split-x4 5120 17408 64 12 4 40 wc cached | 66.4 65.0 2680 7436 8311 2 0
+real,1-per-ib 5120 17408 64 80 1 40 wc cached | 69.8 56.2 1007 1017 1123 2 0
+real,8-per-ib 5120 17408 64 80 8 40 wc cached | 70.3 67.3 978 1015 1036 2 0
+real,32-tokens 5120 17408 32 27 4 40 wc cached | 78.6 73.4 991 1344 1493 5 0
+real,16-tokens 5120 17408 16 12 4 40 wc cached | 64.2 60.7 674 1950 2105 7 0
+memory cached=false align_log2=16: 8 buffers of 19 MB, flags 0x100000, gpu address 0x52f460000
+real,align-64k 5120 17408 64 80 4 8 wc-64k cached | 72.6 66.8 969 982 1000 2 0
+memory cached=false align_log2=20: 8 buffers of 19 MB, flags 0x140000, gpu address 0x538b00000
+real,align-1m 5120 17408 64 80 4 8 wc-1m cached | 72.2 65.8 970 985 1106 2 0
+memory cached=true align_log2=0: 8 buffers of 19 MB, flags 0x8c0c0000, gpu address 0x542998000
+real,cached-weights 5120 17408 64 80 4 8 cached cached | 72.0 67.4 958 988 1073 2 0
+memory cached=true align_log2=20: 8 buffers of 19 MB, flags 0x8c140000, gpu address 0x54c000000
+real,cached-1m 5120 17408 64 80 4 8 cached-1m cached | 72.4 67.4 956 985 1011 2 0
+bench,cycle 4096 2048 16 1 1 40 wc wc | 71.3 63.3 1779 1845 2117 40 0
+bench,cached-activations 4096 2048 16 1 1 1 wc cached | 73.9 63.7 1799 1812 1855 40 0
+bench,split 4096 2048 16 16 1 1 wc wc | 70.5 29.1 114 119 129 40 0
+shapes: done in 8.4 s, hottest Some(41100) mC

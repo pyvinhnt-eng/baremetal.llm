@@ -38,8 +38,8 @@ locally from your own phone's device tree; they are not offered as a download.
 ## Known limitations
 
 - One phone only (Xiaomi POCO F3, `alioth`); other phones are untested.
-- Bare-metal input is over USB serial by default. Touch is opt-in, worked on
-  the phone on 2026-12-16, and has not been retested since a driver change.
+- Bare-metal touch is on by default only in the touch interface
+  (`bmllm.mode=tui`); the other modes take input over USB serial.
 - CPU only: no GPU or NPU acceleration on bare metal.
 - Large mixture-of-experts models are not supported.
 - Bare-metal failsafes (reset on fault, run deadline, hardware watchdog) are

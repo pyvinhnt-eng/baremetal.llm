@@ -13,7 +13,6 @@ pub(crate) const LETTER: u8 = 1 << 0;
 pub(crate) const MARK: u8 = 1 << 1;
 pub(crate) const NUMBER: u8 = 1 << 2;
 pub(crate) const WHITESPACE: u8 = 1 << 3;
-pub(crate) const MASK_LMN_WS: u8 = LETTER | MARK | NUMBER | WHITESPACE;
 
 /// `(first, last, flags)` sorted by `first`; `last` inclusive.
 const RANGES: &[(u32, u32, u8)] = &[

@@ -442,7 +442,7 @@ fn layout_extreme_sizes_are_contained_and_disjoint() {
                         let plan = compute_layout(&req);
                         let screen = Rect { x: 0, y: 0, w, h };
                         assert!(layout_rect_inside(plan.screen, screen));
-                        let mut rects = alloc_vec(plan.regions());
+                        let mut rects = plan.regions().to_vec();
                         for r in &rects {
                             assert!(layout_rect_inside(*r, screen), "{w}x{h} {r:?}");
                         }
@@ -470,10 +470,6 @@ fn layout_extreme_sizes_are_contained_and_disjoint() {
             }
         }
     }
-}
-
-fn alloc_vec<T: Copy>(arr: [T; 8]) -> Vec<T> {
-    arr.to_vec()
 }
 
 struct XorShift(u64);

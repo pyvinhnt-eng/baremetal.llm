@@ -1,0 +1,31 @@
+BMLLM: bootargs: bmllm.stage=2 bmllm.smp=on bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.gpu=infer bmllm.gpu_level=7 bmllm.gpu_arena_mb=5100 bmllm.failsafe=reset bmllm.wdt=on bmllm.cpufreq=10 bmllm.memclk=2092 bmllm.mode=tui bmllm.touch=on bmllm.governor=on bmllm.models=dsu bmllm.model=models/loyal-6gb.gguf bmllm.deadline=1200 (+64 other)
+BMLLM: TUI MODEL bootarg=models/loyal-6gb.gguf
+BMLLM: gpu READY fences=1 refused_accesses=0
+BMLLM: GPU_SPLIT share=80 file=6163839520 cpu_bytes=2048193024 gpu_bytes=5169152000 heap_free=2757887744
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf ms=64345 read_ms=36598 sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 verified=true gpu_matrices=400 heap_free=709503840
+BMLLM: TUI MODEL gpu id=models/loyal-6gb.gguf
+BMLLM: TUI MODEL boot id=models/loyal-6gb.gguf name=loyal-6gb.gguf source=disk quant=F16,F32,Q2_K,Q3_K,TQ1_0 sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 via=bootarg
+BMLLM: TUI serial-input accepted=1 rejected=0
+BMLLM: TUI screen=chat
+BMLLM: TUI serial-input accepted=2 rejected=0
+BMLLM: TUI serial-input accepted=3 rejected=0
+BMLLM: TUI thermal armed state=Ok reason=StartOk no_sensor=refuse max_tokens=64 temp_mc=Some(44600)
+BMLLM: TUI CHAT state=generating ctx=0 tokens=0
+BMLLM: TUI PREFILL tokens=8 step_ms=1713 prev_render_ms=2
+BMLLM: TUI PREFILL tokens=8 step_ms=1714 prev_render_ms=0
+BMLLM: TUI PREFILL tokens=3 step_ms=836 prev_render_ms=0
+BMLLM: TUI tokens=1 screen=chat ttft_ms=Some(4270.9316) decode_tok_s=None
+BMLLM: TUI PREFILL tokens=1 step_ms=393 prev_render_ms=1
+BMLLM: TUI tokens=2 screen=chat ttft_ms=Some(4270.9316) decode_tok_s=Some(2.5450935)
+BMLLM: TUI tokens=3 screen=chat ttft_ms=Some(4270.9316) decode_tok_s=Some(2.5572207)
+BMLLM: THERMAL BRAKE event=engaged temp=55400 row_cap=0 row=8/8/8 MHz=1075/1574/1747
+(slowing down to cool)
+BMLLM: THERMAL BRAKE event=confirmed temp=50000 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: TUI tokens=4 screen=chat ttft_ms=Some(4270.9316) decode_tok_s=Some(2.0664291)
+BMLLM: THERMAL BRAKE event=recovering temp=48800 row_cap=5 row=0/0/0 MHz=288/710/844
+BMLLM: TUI tokens=5 screen=chat ttft_ms=Some(4270.9316) decode_tok_s=Some(1.9116085)
+BMLLM: TUI tokens=6 screen=chat ttft_ms=Some(4270.9316) decode_tok_s=Some(1.8921882)
+BMLLM: TUI tokens=7 screen=chat ttft_ms=Some(4270.9316) decode_tok_s=Some(1.9155397)
+BMLLM: TUI tokens=8 screen=chat ttft_ms=Some(4270.9316) decode_tok_s=Some(1.9542419)
+BMLLM: TUI tokens=9 screen=chat ttft_ms=Some(4270.9316) decode_tok_s=Some(1.9964687)
+BMLLM: TUI CHAT state=idle ctx=30 tokens=9

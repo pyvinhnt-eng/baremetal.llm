@@ -1,0 +1,15 @@
+[package]
+name = "adreno"
+description = "Host-tested Adreno 650 compute command building. No MMIO."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[features]
+# Stream decoder. Used by tests and host tools; the driver does not need it.
+decode = []
+
+[lints]
+workspace = true

@@ -1,0 +1,26 @@
+BMLLM: gpu gfx.lvl levels [0, 48, 64, 128, 144, 192, 224, 256, 320, 384, 416]
+BMLLM: gpu cx.lvl levels [0, 16, 64, 128, 192, 256, 320, 384, 416]
+BMLLM: gpu mx.lvl levels [0, 16, 128, 192, 224, 256, 320, 384, 416]
+BMLLM: gpu speed 0: vote=0x00000000 khz=0
+BMLLM: gpu speed 1: vote=0x00400202 khz=305000
+BMLLM: gpu speed 2: vote=0x00800203 khz=400000
+BMLLM: gpu speed 3: vote=0x00900304 khz=441600
+BMLLM: gpu speed 4: vote=0x00c00305 khz=490000
+BMLLM: gpu speed 5: vote=0x00e00406 khz=525000
+BMLLM: gpu speed 6: vote=0x01000507 khz=587000
+BMLLM: gpu speed 7: vote=0x01400608 khz=670000
+BMLLM: gpu bus addresses [
+BMLLM: gpu gcc cfg_ahb 0x71004 = 0x00000001
+BMLLM: gpu gcc memnoc 0x7100c = 0x80004221
+BMLLM: gpu gcc snoc_dvm 0x71018 = 0x80000001
+BMLLM: gpu gcc ddrss_axi 0x71154 = 0x00100000
+BMLLM: gpu gcc gpll0 gates 0x52000 = 0x01206d7f
+BMLLM: gpu gpucc ahb 0x1078 = 0x80000001
+BMLLM: gpu gpucc cxo 0x109c = 0x80000001
+BMLLM: gpu gpucc cx_gmu 0x1098 = 0x80004220
+BMLLM: gpu gpucc gmu cfg 0x1124 = 0x00000001
+BMLLM: gpu gpucc cx gdscr 0x106c = 0x00222001
+BMLLM: gpu gpucc cx status 0x1540 = 0x00005ff4
+BMLLM: gpu GPU power is off: SMMU and GMU not read
+BMLLM: gpu temperature_mc=Some(28700) tables_ok=true zap_region_reserved=true
+BMLLM: gpu probe done, nothing written

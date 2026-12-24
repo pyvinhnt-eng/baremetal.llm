@@ -1,0 +1,21 @@
+BMLLM: TUI PREFILL tokens=19 step_ms=16542 prev_render_ms=0
+BMLLM: TUI screen=chat
+BMLLM: TUI HIT chat_prompt 0 1514 494 98
+BMLLM: TUI HIT chat_send 494 1514 98 98
+BMLLM: TUI HIT chat_stop 592 1514 98 98
+BMLLM: TUI HIT chat_new 690 1514 98 98
+BMLLM: TUI HIT chat_clear 788 1514 98 98
+BMLLM: TUI HIT chat_telem 886 1514 98 98
+BMLLM: TUI HIT nav_chat 0 2102 246 98
+BMLLM: TUI HIT nav_benchmark 246 2102 246 98
+BMLLM: TUI HIT nav_system 492 2102 246 98
+BMLLM: TUI HIT nav_config 738 2102 246 98
+BMLLM: TUI tokens=1 screen=chat ttft_ms=Some(26219.484) decode_tok_s=None
+BMLLM: TUI TOUCH down=114 up=114 taps=111 ring_drop_moves=0 ring_lost_edges=0 read_errors=0 read_max_us=327
+
+BMLLM: THERMAL TRACE ms=26253 temp=43800 state=EmergencyStop tok=1 row=0/0/0 MHz=288/710/844
+BMLLM: TUI thermal generation stopped: BrakeUnconfirmed
+BMLLM: cpufreq dropped to lowest LUT row reason=GuardStop
+BMLLM: TUI PREFILL tokens=3 step_ms=7525 prev_render_ms=33
+BMLLM: TUI CHAT state=idle ctx=103 tokens=1
+BMLLM: TUI PERF {"reason":"generation_end","tokens":46,"ctx_used":103,"input_to_render_ns_max":16679708281,"input_to_render_ns_avg":176130461,"input_to_render_samples":211,"event_queue_depth_max":61,"prefill_max_ui_gap_ns":16646987239,"decode_max_ui_gap_ns":0,"stop_request_latency_ns":null,"render_calls":530371049,"present_calls":3515,"render_ns_total":163379782262,"render_ns_per_call_avg":308,"gen_render_calls":2,"gen_render_ns":33628646,"gen_render_ns_max":33184792,"gen_render_ns_per_token":33628646}

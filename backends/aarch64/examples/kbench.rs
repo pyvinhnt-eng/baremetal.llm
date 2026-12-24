@@ -199,12 +199,34 @@ impl MatvecCase {
                 }
                 v
             }
+            GgmlType::Q2_K | GgmlType::Q3_K | GgmlType::TQ1_0 => {
+                // Random quants with a moderate f16 `d` (and `dmin`).
+                let d_at = match ty {
+                    GgmlType::Q2_K => 80,
+                    GgmlType::Q3_K => 108,
+                    _ => 52,
+                };
+                let mut v = Vec::new();
+                for _ in 0..rows * cols / QK_K {
+                    let start = v.len();
+                    for _ in 0..ty.block_bytes() {
+                        v.push(rng.byte());
+                    }
+                    let d = f32_to_f16(0.002 + rng.sym(0.01)).to_le_bytes();
+                    v[start + d_at..start + d_at + 2].copy_from_slice(&d);
+                    if ty == GgmlType::Q2_K {
+                        let dmin = f32_to_f16(0.001 + rng.sym(0.005)).to_le_bytes();
+                        v[start + 82..start + 84].copy_from_slice(&dmin);
+                    }
+                }
+                v
+            }
         };
         let x: Vec<f32> = (0..cols).map(|_| rng.sym(1.0)).collect();
         let mut xq = vec![0u8; cols / QK * Q8_0_BLOCK_BYTES];
         Scalar.quantize_row_q8_0(&x, &mut xq);
         let mut xq_k = vec![0u8; cols / QK_K * Q8_K_BLOCK_BYTES];
-        if matches!(ty, GgmlType::Q4_K | GgmlType::Q5_K | GgmlType::Q6_K) {
+        if ty.is_q8_k_activated() {
             Scalar.quantize_row_q8_k(&x, &mut xq_k);
         }
         Self {
@@ -229,7 +251,12 @@ impl MatvecCase {
             GgmlType::Q8_0 | GgmlType::Q4_0 | GgmlType::Q4_0x4 | GgmlType::Q8_0x4 => self.xq.len(),
             GgmlType::F32 => self.cols * 4,
             GgmlType::F16 => self.cols * 4,
-            GgmlType::Q4_K | GgmlType::Q5_K | GgmlType::Q6_K => self.xq_k.len(),
+            GgmlType::Q4_K
+            | GgmlType::Q5_K
+            | GgmlType::Q6_K
+            | GgmlType::Q2_K
+            | GgmlType::Q3_K
+            | GgmlType::TQ1_0 => self.xq_k.len(),
         };
         (wb + xb) as f64
     }
@@ -251,7 +278,7 @@ fn bench_matvec(b: &dyn Backend, c: &MatvecCase, out: &mut [f32]) -> f64 {
         } else {
             None
         },
-        q8_k: if matches!(c.ty, GgmlType::Q4_K | GgmlType::Q5_K | GgmlType::Q6_K) {
+        q8_k: if c.ty.is_q8_k_activated() {
             Some(&c.xq_k)
         } else {
             None

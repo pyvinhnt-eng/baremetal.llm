@@ -1,0 +1,31 @@
+repack: q4_0x4 0 tensors, 0 bytes, 11 ms; q8_0x4 0 tensors, 0 bytes, 10 ms
+op-profile prefill matmul ms=10201.980 calls=108222
+op-profile prefill quantize ms=22.102 calls=3121
+op-profile prefill rmsnorm ms=14.841 calls=35101
+op-profile prefill axpy ms=4.049 calls=1560
+op-profile prefill silu_mul ms=62.689 calls=780
+op-profile prefill attention ms=25.122 calls=4680
+op-profile prefill conv_silu ms=51.740 calls=18441
+op-profile prefill delta_net_step ms=331.520 calls=28080
+op-profile prefill wall ms=2154.363 ops_sum ms=10714.043 other ms=0.000
+op-profile prefill scheduler executed=497 placed=497 fallback=0 waits=497 timeouts=0 poison=0
+[220, 220, 318, 220, 220, 11, 378, 220]
+op-profile decode matmul ms=6449.478 calls=113526
+op-profile decode quantize ms=2.510 calls=343
+op-profile decode rmsnorm ms=1.264 calls=3787
+op-profile decode axpy ms=0.516 calls=168
+op-profile decode silu_mul ms=4.325 calls=84
+op-profile decode attention ms=10.739 calls=504
+op-profile decode conv_silu ms=3.679 calls=63
+op-profile decode delta_net_step ms=26.667 calls=3024
+op-profile decode wall ms=1418.083 ops_sum ms=6499.179 other ms=0.000
+op-profile decode scheduler executed=1750 placed=1750 fallback=0 waits=1750 timeouts=0 poison=0
+backend: aarch64-neon-dotprod-fp16
+workers: 6
+kv_type: f32
+prefill: 30.17 tok/s (65 tokens in 2154.363 ms)
+decode: 4.94 tok/s (7 tokens in 1418.083 ms)
+ttft: 2156.223 ms
+memory: kv_cache=32563200 B scratch=25928620 B session_total=58491820 B weights=1936480128 B
+memory_ledger: weights=1936480128 B tokenizer=17145630 B metadata=2042227 B kv-cache=3145728 B recurrent-state=28311552 B conv-history=1105920 B scratch=25928620 B live=2014159805 B peak=2014159805 B
+generated_tokens: 8

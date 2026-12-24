@@ -1600,6 +1600,7 @@ fn f32_accel_config(fallback: FallbackPolicy) -> AcceleratorConfig {
         allow_f32_matmul: true,
         allow_q8_0_f32_matmul: false,
         allow_numeric_change: true,
+        allow_tq1_q8_k: false,
         fallback,
         max_wait_ticks: 60_000,
         device_buffer_alignment: Alignment::F32,

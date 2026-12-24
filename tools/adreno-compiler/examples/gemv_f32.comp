@@ -1,0 +1,16 @@
+#version 460
+#extension GL_EXT_buffer_reference : require
+// y[r] = sum_c A[r*cols + c] * x[c], row-major, c ascending, each multiply and add rounds separately.
+// One invocation per row. Dispatch ceil(rows / 64) groups.
+layout(local_size_x = 64) in;
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer In { float v[]; };
+layout(buffer_reference, std430, buffer_reference_align = 4) writeonly buffer Out { float v[]; };
+layout(push_constant) uniform Push { In a; In x; Out y; uint rows; uint cols; } p;
+void main() {
+    uint r = gl_GlobalInvocationID.x;
+    if (r >= p.rows) return;
+    precise float acc = 0.0;
+    for (uint c = 0u; c < p.cols; c++)
+        acc += p.a.v[r * p.cols + c] * p.x.v[c];
+    p.y.v[r] = acc;
+}

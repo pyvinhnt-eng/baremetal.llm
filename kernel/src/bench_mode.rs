@@ -149,12 +149,6 @@ fn weight_layout_name(quantization: &str, q4_repacked: bool, q8_repacked: bool) 
     out
 }
 
-/// Live heap largest contiguous free block for the contract-8 admission gate,
-/// read at each benchmark session admission so it never goes stale.
-fn heap_largest_free_block() -> u64 {
-    crate::board::heap::stats().largest_free_block
-}
-
 /// Comma-separated list of the cores in the active worker mask (caller core
 /// plus participant cores), e.g. `"0,1,2,3"`.
 fn affinity_text(caller: usize, participants: u64) -> String {
@@ -278,6 +272,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         prompt_req, gen_req, ctx_req, warmup_runs, measured_runs, label
     );
     let load_t0 = platform.clock.now_ns();
+    let loading = crate::thermal::loading();
     let (select_t, backing) = time_model_select(platform, &mut prof);
     let Some(mut backing) = backing else {
         println!("BMLLM: BENCH FAIL: no model available");
@@ -342,6 +337,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     }
     // Geometry view for llama and qwen35 (Model::load validated the arch).
     let config = model.config;
+    drop(loading);
     let model_load_ns = clock.now_ns().saturating_sub(load_t0);
     prof.record_model_load(
         model_bytes.len() as u64,
@@ -435,7 +431,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         freq: platform.frequency,
         alloc_peak: Some(&peak),
         alloc_reset_peak: Some(&reset_peak),
-        largest_free_block: Some(heap_largest_free_block),
+        free_blocks: Some(crate::board::heap::free_blocks),
     };
     let (boot_env, evidence) = boot_metadata(boot_env);
     let meta = RecordMeta {
@@ -475,6 +471,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         println!("BMLLM: BENCH REFUSED thermal admission failed");
         return false;
     };
+    crate::thermal::phase(crate::thermal::Phase::Sustained);
     // Shares the single measurement implementation: `run` drives the
     // resumable `BenchStepper` (one prefill chunk / decode token per step).
     let run_result = {

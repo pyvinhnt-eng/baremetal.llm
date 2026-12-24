@@ -18,6 +18,10 @@ path = "src/lib.rs"
 default = []
 # Enables OUNPU's Vulkan backend and the optional Vulkan bound device.
 vulkan = ["openunifiednpu/vulkan", "dep:ounpu-backend-vulkan"]
+# TQ1_0 weights with already-rotated Q8_K activations. Off by default: it needs
+# an OpenUnifiedNPU revision with `matmul_tq1_0_q8_k_f32_v1`, which the pinned
+# `rev` below does not have. See docs/phase24/OUNPU.md for the local build.
+ternary = []
 
 [dependencies]
 backend-api = { path = "../../crates/backend-api" }

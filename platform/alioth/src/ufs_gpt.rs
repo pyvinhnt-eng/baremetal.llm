@@ -14,7 +14,7 @@
 use block_device::{BlockDevice, BlockError, BlockInfo, Lba};
 use gpt::Gpt;
 use platform_qemu_virt::fdt::MemoryRegion;
-use sm8250::ufs::{Capacity, Ufs, UfsError, UfsHw, UCD_SIZE};
+use sm8250::ufs::{Capacity, Ufs, UfsError, UfsHw, MAX_TRANSFER, UCD_SIZE};
 use sm8250::ufs_probe::ALIOTH_UFSHCI_BASE;
 
 const UTRLBA: usize = 0x50;
@@ -23,15 +23,42 @@ const UTMRLBA: usize = 0x70;
 const MAX_LUN: u8 = 7;
 /// ~100 ms per command at 10 us polls.
 const POLL_LIMIT: u32 = 10_000;
-const BOUNCE: usize = 64 * 1024;
+/// Bytes of one READ(10) unless `bmllm.ufs_kib=` asks for less: 256 KiB, 13 s
+/// less than 64 KiB for full Loyal (docs/phase27/SESSION-14.md).
+const DEFAULT_REQUEST: usize = MAX_TRANSFER;
 
 #[repr(C, align(4096))]
 struct Ucd([u8; 4096]);
 #[repr(C, align(4096))]
-struct Bounce([u8; BOUNCE]);
+struct Bounce([u8; MAX_TRANSFER]);
 
 static mut UCD: Ucd = Ucd([0; 4096]);
-static mut BOUNCE_BUF: Bounce = Bounce([0; BOUNCE]);
+static mut BOUNCE_BUF: Bounce = Bounce([0; MAX_TRANSFER]);
+/// Bytes of the bounce buffer the reads use: the largest request.
+static REQUEST: core::sync::atomic::AtomicUsize =
+    core::sync::atomic::AtomicUsize::new(DEFAULT_REQUEST);
+
+/// `bmllm.ufs_kib=64|128|256`: the most one READ(10) asks for. Anything else
+/// keeps 256 KiB.
+fn request_bytes(bootargs: Option<&str>) -> usize {
+    let asked = bootargs.and_then(|a| {
+        a.split_whitespace()
+            .find_map(|t| t.strip_prefix("bmllm.ufs_kib="))
+    });
+    match asked {
+        Some("64") => 64 * 1024,
+        Some("128") => 128 * 1024,
+        _ => DEFAULT_REQUEST,
+    }
+}
+
+/// Takes the request size from the boot arguments, before [`attach`].
+pub(crate) fn set_request_bytes(bootargs: Option<&str>) {
+    REQUEST.store(
+        request_bytes(bootargs),
+        core::sync::atomic::Ordering::Relaxed,
+    );
+}
 
 pub fn requested(bootargs: Option<&str>) -> bool {
     bootargs.is_some_and(|a| a.split_whitespace().any(|t| t == "bmllm.ufs=gpt"))
@@ -215,7 +242,7 @@ impl BlockDevice for Lun<'_> {
 }
 
 /// Attaches to ABL's running controller with this module's static UCD and
-/// returns it with the 64 KiB bounce buffer. Prints why on failure.
+/// returns it with the bounce buffer. Prints why on failure.
 pub(crate) fn attach() -> Option<(Ufs<Hw>, &'static mut [u8])> {
     if !reserved() {
         crate::uart::print(format_args!(
@@ -247,7 +274,9 @@ pub(crate) fn attach() -> Option<(Ufs<Hw>, &'static mut [u8])> {
                 "BMLLM: ufs: attached (request list 0x{:x}, read-only)\n",
                 sm8250::ufs::request_list_base(&mut Hw)
             ));
-            Some((u, &mut bounce[..]))
+            let len = REQUEST.load(core::sync::atomic::Ordering::Relaxed);
+            crate::uart::print(format_args!("BMLLM: ufs: reads of {} KiB\n", len / 1024));
+            Some((u, &mut bounce[..len]))
         }
         Err(e) => {
             crate::uart::print(format_args!("BMLLM: ufs: not attaching: {:?}\n", e));
@@ -266,7 +295,10 @@ pub fn run() {
         let cap = match read_capacity(&mut ufs, lun, &mut bounce[..64]) {
             Ok(c) => c,
             Err(e) => {
-                print(format_args!("BMLLM: ufs-gpt: lun {} capacity {:?}\n", lun, e));
+                print(format_args!(
+                    "BMLLM: ufs-gpt: lun {} capacity {:?}\n",
+                    lun, e
+                ));
                 if matches!(e, UfsError::Timeout | UfsError::Busy(_)) {
                     return;
                 }
@@ -320,11 +352,40 @@ pub fn run() {
                 }
                 Ok(None) => {}
                 Err(err) => {
-                    print(format_args!("BMLLM: ufs-gpt: lun {} #{} {:?}\n", lun, i, err));
+                    print(format_args!(
+                        "BMLLM: ufs-gpt: lun {} #{} {:?}\n",
+                        lun, i, err
+                    ));
                     break;
                 }
             }
         }
-        print(format_args!("BMLLM: ufs-gpt: lun {} done reads={}\n", lun, dev.reads));
+        print(format_args!(
+            "BMLLM: ufs-gpt: lun {} done reads={}\n",
+            lun, dev.reads
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_listed_request_sizes_are_taken() {
+        assert_eq!(request_bytes(None), 256 * 1024);
+        assert_eq!(request_bytes(Some("bmllm.stage=2")), 256 * 1024);
+        assert_eq!(request_bytes(Some("bmllm.ufs_kib=64")), 64 * 1024);
+        assert_eq!(request_bytes(Some("a bmllm.ufs_kib=128 b")), 128 * 1024);
+        assert_eq!(request_bytes(Some("bmllm.ufs_kib=256")), 256 * 1024);
+        for bad in [
+            "bmllm.ufs_kib=0",
+            "bmllm.ufs_kib=4",
+            "bmllm.ufs_kib=512",
+            "bmllm.ufs_kib=256k",
+            "bmllm.ufs_kib=",
+        ] {
+            assert_eq!(request_bytes(Some(bad)), 256 * 1024, "{bad}");
+        }
     }
 }

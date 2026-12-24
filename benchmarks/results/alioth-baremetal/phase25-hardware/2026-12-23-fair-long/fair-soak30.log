@@ -1,0 +1,610 @@
+BMLLM: usb-acm: INIT OK (DWC3 device mode; reusing ABL clock/PHY state; test VID:PID 1209:0001)
+
+BMLLM: alioth stage2 boot_el=1 image=0xa0080000..0xa17acb40 dtb=0xafdff000 size=844207
+BMLLM: alioth stage2 model="Qualcomm Technologies, Inc. xiaomi alioth" compatible="qcom,kona-mtp" ramoops=0xb0000000+0x400000
+BMLLM: alioth memory base=0x80000000 size=0x3bb00000
+BMLLM: alioth memory base=0xc0000000 size=0x1c0000000
+BMLLM: alioth stage2 reserved-memory nodes=22 (all excluded from heap)
+BMLLM: alioth cpu neon=ue fp16=true dotprod=true i8mm=false sve=false pfr0=0x0000000011112222 isar0=0x0000100010211120 isar1=0x0000000000100001
+BMLLM: alioth dma-pool base=0x808a0000 size=0x8000
+BMLLM: alioth heap-extent base=0x80894000 size=0xc000
+BMLLM: alioth heap-extent base=0x808a8000 size=0x58000
+BMLLM: alioth heap-extent base=0x85e00000 size=0x400000
+BMLLM: alioth heap-extent base=0x8681c000 size=0xe4000
+BMLLM: alioth heap-extent base=0x92700000 size=0x8a4a000
+BMLLM: alioth heap-extent base=0x9b14c000 size=0xeb4000
+BMLLM: alioth heap-extent base=0x9e400000 size=0x1c80000
+BMLLM: alioth heap-extent base=0xa17acb40 size=0xe6524c0
+BMLLM: alioth heap-extent base=0xafecd1af size=0x132e51
+BMLLM: alioth heap-extent base=0xb1400000 size=0xa700000
+BMLLM: alioth heap-extent base=0xc0000000 size=0x1c0000000
+BMLLM: alioth heap free=0x1e494b310 total=0x1e494b310 blocks=11 exclusions=29
+BMLLM: alioth gicv3 dist=0x17a00000+0x10000 redist=0x17a60000+0x100000
+BMLLM: alioth timer intid=27 cntfrq=19200000Hz (expected 19200000Hz on alioth)
+BMLLM: alioth psci method=Smc cpus_in_dtb=8
+BMLLM: failsafe reset_on_fatal=true deadline=2200s wdt=armed (bite 13 s, pet 100 Hz)
+BMLLM: alioth smp secondaries ENABLED (PSCI CPU_ON over Smc)
+BMLLM: alioth core 0 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 1 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 2 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 3 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 4 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 5 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 6 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 7 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth smp online=8/8 workers=8
+BMLLM: cpufreq silver cpu0-3 enable=1 lut_rows=17 MHz: 300 403 518 614 691 787 883 979 1075 1171 1248 1344 1420 1516 1612 1708 1804
+BMLLM: cpufreq gold cpu4-6 enable=1 lut_rows=18 MHz: 710 825 940 1056 1171 1286 1382 1478 1574 1670 1766 1862 1958 2054 2150 2246 2342 2419
+BMLLM: cpufreq prime cpu7 enable=1 lut_rows=21 MHz: 844 960 1075 1190 1305 1401 1516 1632 1747 1862 1977 2073 2169 2265 2361 2457 2553 2649 2745 2841 3187
+BMLLM: cpufreq L3 cache enable=1 lut_rows=14 MHz: 300 403 518 614 729 825 921 1017 1132 1228 1324 1420 1516 1612
+BMLLM: cpufreq handoff silver cpu0-3: requested idx 13 = 1516 MHz, running 1516 MHz
+BMLLM: cpufreq handoff gold cpu4-6: requested idx 0 = 710 MHz, running 710 MHz
+BMLLM: cpufreq handoff prime cpu7: requested idx 0 = 844 MHz, running 844 MHz
+BMLLM: cpufreq handoff L3 cache: requested idx 10 = 1324 MHz, running 1324 MHz
+BMLLM: cpufreq handoff hottest CPU sensor 44 C
+BMLLM: cpufreq set silver cpu0-3: requested idx 1 = 403 MHz, running 403 MHz
+BMLLM: cpufreq set gold cpu4-6: requested idx 1 = 825 MHz, running 825 MHz
+BMLLM: cpufreq set prime cpu7: requested idx 1 = 960 MHz, running 960 MHz
+BMLLM: cpufreq set L3 cache: requested idx 1 = 403 MHz, running 403 MHz
+BMLLM: cpufreq set hottest CPU sensor 44 C
+BMLLM: memclk MC0 Bcm { addr: 50000, unit: 2932e0, width: 10, vcd: 0 }
+BMLLM: memclk ACV Bcm { addr: 5007c, unit: 1, width: 0, vcd: b }
+BMLLM: memclk SH0 Bcm { addr: 50004, unit: 3d0900, width: 40, vcd: 1 }
+BMLLM: memclk SH4 Bcm { addr: 50014, unit: 3d0900, width: 40, vcd: 1 }
+BMLLM: memclk votes MC0=12397 ACV=8 SH0=16000 SH4=8000
+BMLLM: memclk request 2092 MHz Ok(())
+BMLLM: usb-acm: enumerated (configured=1) events=75 event_errors=0 tx_dropped=0 rx_overflow=0 last_event=0x0000c040
+BMLLM: alioth thermal sensor: TSENS0 CPU hottest 44 C
+BMLLM: cores online_mask=0xff main_core=7
+BMLLM: pool mask=0xf0 caller=core 7 workers=4
+BMLLM: bmllm_main device=xiaomi-alioth env=physical-bare-metal cpus=8 clock_freq=19200000Hz
+BMLLM: bootargs: bmllm.stage=2 bmllm.smp=on bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.failsafe=reset bmllm.wdt=on bmllm.memclk=2092 bmllm.models=dsu bmllm.model=models/qwen3.5-0.8b-q4_k_m.gguf bmllm.cpufreq=10 bmllm.governor=on bmllm.mode=soak bmllm.soak=1800 bmllm.deadline=2200 (+68 other)
+BMLLM: ufs: attached (request list 0x9b14a000, read-only)
+BMLLM: dsu: system_gsi 6656 MiB in 124 extents (maps seen 1), read-only
+BMLLM: STORAGE fs=exfat source=dsu read_only=true sectors=13631488
+BMLLM: MODEL_SOURCE file path=models/qwen3.5-0.8b-q4_k_m.gguf bytes=547308096 integrity=verified sha256=b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c est_total=737439631 est_weights=549338975 est_kv=70533120 est_runtime=3558700 est_tokenizer=46541092 est_temporary=358880 est_reserve=67108864
+BMLLM: MODEL_LOAD path=models/qwen3.5-0.8b-q4_k_m.gguf bytes=547308096 ms=7924 mib_s=65.9 mount_ms=59 read_verify_ms=7865 integrity=verified
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=18
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=18
+BMLLM: SOAK start seconds=1800 workers=4 tokens/iter=64
+
+BMLLM: THERMAL TRACE ms=0 temp=52300 state=Ok tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL ok mode=soak state=Ok reason=StartOk no_sensor_policy=refuse temp=52300
+
+BMLLM: THERMAL BRAKE event=engaged temp=61600 row_cap=0 row=10/10/10 MHz=1248/1766/1977
+(slowing down to cool)
+
+BMLLM: THERMAL TRACE ms=1003 temp=61600 state=Braking tok=32 row=10/10/10 MHz=1248/1766/1977
+
+BMLLM: THERMAL BRAKE event=confirmed temp=53500 row_cap=0 row=0/0/0 MHz=288/710/844
+
+BMLLM: THERMAL BRAKE event=recovering temp=51900 row_cap=5 row=0/0/0 MHz=288/710/844
+
+BMLLM: THERMAL TRACE ms=2521 temp=53500 state=Braking tok=55 row=2/2/2 MHz=518/940/1075
+BMLLM: SOAK t=3.0s iter=1 decode_tok_s=21.8 mismatches=0 guard_temp=53C temp=54C MHz=614/1056/1190 L3=614 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=3529 temp=55400 state=Braking tok=75 row=4/4/4 MHz=691/1171/1305
+
+BMLLM: THERMAL TRACE ms=4530 temp=59300 state=Braking tok=102 row=6/6/6 MHz=883/1382/1516
+
+BMLLM: THERMAL TRACE ms=5546 temp=56600 state=Braking tok=122 row=4/4/4 MHz=691/1171/1305
+BMLLM: SOAK t=5.8s iter=2 decode_tok_s=23.3 mismatches=0 guard_temp=56C temp=58C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=6547 temp=58900 state=Braking tok=147 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=7548 temp=55400 state=Braking tok=165 row=2/2/2 MHz=518/940/1075
+
+BMLLM: THERMAL TRACE ms=8549 temp=56600 state=Braking tok=185 row=3/3/3 MHz=614/1056/1190
+BMLLM: SOAK t=8.8s iter=3 decode_tok_s=21.0 mismatches=0 guard_temp=56C temp=57C MHz=691/1171/1305 L3=729 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=9554 temp=57000 state=Braking tok=206 row=4/4/4 MHz=691/1171/1305
+
+BMLLM: THERMAL TRACE ms=10565 temp=58500 state=Braking tok=232 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=11.5s iter=4 decode_tok_s=24.9 mismatches=0 guard_temp=58C temp=59C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=11565 temp=59700 state=Braking tok=257 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=12566 temp=60500 state=Braking tok=283 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=13566 temp=60800 state=Braking tok=309 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=14.0s iter=5 decode_tok_s=25.9 mismatches=0 guard_temp=60C temp=60C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=14570 temp=60100 state=Braking tok=333 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=15574 temp=60500 state=Braking tok=359 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=16.5s iter=6 decode_tok_s=25.9 mismatches=0 guard_temp=60C temp=60C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=16589 temp=60100 state=Braking tok=384 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=17591 temp=60800 state=Braking tok=410 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=18592 temp=61200 state=Braking tok=436 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=19.0s iter=7 decode_tok_s=25.8 mismatches=0 guard_temp=61C temp=61C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=19593 temp=61200 state=Braking tok=461 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=20593 temp=61200 state=Braking tok=487 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=21.6s iter=8 decode_tok_s=25.9 mismatches=0 guard_temp=61C temp=61C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=21593 temp=60800 state=Braking tok=512 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=22601 temp=61200 state=Braking tok=537 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=23607 temp=61200 state=Braking tok=563 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=24.1s iter=9 decode_tok_s=25.9 mismatches=0 guard_temp=61C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=24619 temp=61200 state=Braking tok=588 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=25619 temp=62000 state=Braking tok=614 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=26.6s iter=10 decode_tok_s=25.8 mismatches=0 guard_temp=62C temp=61C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=26621 temp=61200 state=Braking tok=640 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=27621 temp=62000 state=Braking tok=665 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=28622 temp=62000 state=Braking tok=691 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=29.1s iter=11 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=29629 temp=61600 state=Braking tok=715 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=30633 temp=61600 state=Braking tok=741 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=31642 temp=62000 state=Braking tok=767 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=31.6s iter=12 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=32642 temp=62400 state=Braking tok=792 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=33643 temp=62800 state=Braking tok=818 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=34.2s iter=13 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=61C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=34644 temp=62400 state=Braking tok=843 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=35644 temp=62000 state=Braking tok=868 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=36652 temp=61600 state=Braking tok=894 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=36.7s iter=14 decode_tok_s=25.9 mismatches=0 guard_temp=61C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=37661 temp=61600 state=Braking tok=919 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=38667 temp=62000 state=Braking tok=945 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=39.2s iter=15 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=39679 temp=62400 state=Braking tok=970 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=40679 temp=62400 state=Braking tok=996 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=41680 temp=62800 state=Braking tok=1022 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=41.7s iter=16 decode_tok_s=25.8 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=42681 temp=62400 state=Braking tok=1047 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=43682 temp=62400 state=Braking tok=1073 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=44.3s iter=17 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=44689 temp=62000 state=Braking tok=1097 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=45693 temp=62400 state=Braking tok=1123 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=46701 temp=62400 state=Braking tok=1149 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=46.8s iter=18 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=47701 temp=62800 state=Braking tok=1174 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=48702 temp=62800 state=Braking tok=1200 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=49.3s iter=19 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=49703 temp=62800 state=Braking tok=1225 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=50704 temp=62400 state=Braking tok=1250 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=51711 temp=62400 state=Braking tok=1276 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=51.8s iter=20 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=52721 temp=62400 state=Braking tok=1301 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=53727 temp=62800 state=Braking tok=1327 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=54.3s iter=21 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=61C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=54727 temp=62400 state=Braking tok=1352 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=55727 temp=62800 state=Braking tok=1378 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=56727 temp=62800 state=Braking tok=1404 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=56.9s iter=22 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=57732 temp=62800 state=Braking tok=1428 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=58737 temp=62400 state=Braking tok=1454 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=59.4s iter=23 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=59750 temp=62800 state=Braking tok=1479 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=60753 temp=62400 state=Braking tok=1505 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=61761 temp=62400 state=Braking tok=1531 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=61.9s iter=24 decode_tok_s=25.8 mismatches=0 guard_temp=62C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=62761 temp=62800 state=Braking tok=1556 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=63762 temp=63200 state=Braking tok=1582 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=64.4s iter=25 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=64763 temp=62800 state=Braking tok=1607 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=65764 temp=62800 state=Braking tok=1632 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=66770 temp=62400 state=Braking tok=1658 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=67.0s iter=26 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=67781 temp=62400 state=Braking tok=1683 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=68786 temp=63200 state=Braking tok=1709 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=69.5s iter=27 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=69787 temp=63200 state=Braking tok=1734 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=70788 temp=63600 state=Braking tok=1760 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=71789 temp=63600 state=Braking tok=1786 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=72.0s iter=28 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=72791 temp=62800 state=Braking tok=1810 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=73796 temp=62800 state=Braking tok=1836 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=74.5s iter=29 decode_tok_s=25.9 mismatches=0 guard_temp=62C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=74810 temp=62800 state=Braking tok=1861 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=75813 temp=63200 state=Braking tok=1887 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=76820 temp=63200 state=Braking tok=1913 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=77.1s iter=30 decode_tok_s=25.8 mismatches=0 guard_temp=63C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=77821 temp=63200 state=Braking tok=1938 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=78822 temp=64000 state=Braking tok=1964 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=79.6s iter=31 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=79823 temp=63200 state=Braking tok=1989 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=80823 temp=63200 state=Braking tok=2014 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=81829 temp=63200 state=Braking tok=2040 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=82.1s iter=32 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=82840 temp=62800 state=Braking tok=2065 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=83845 temp=63200 state=Braking tok=2091 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=84.6s iter=33 decode_tok_s=25.8 mismatches=0 guard_temp=63C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=84845 temp=63600 state=Braking tok=2116 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=85845 temp=63600 state=Braking tok=2142 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=86845 temp=63600 state=Braking tok=2168 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=87.1s iter=34 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=87851 temp=63200 state=Braking tok=2192 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=88855 temp=63200 state=Braking tok=2218 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=89.7s iter=35 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=89856 temp=63600 state=Braking tok=2243 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=90856 temp=63600 state=Braking tok=2269 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=91857 temp=63600 state=Braking tok=2295 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=92.2s iter=36 decode_tok_s=25.8 mismatches=0 guard_temp=63C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=92861 temp=63200 state=Braking tok=2319 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=93865 temp=63200 state=Braking tok=2345 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=94.7s iter=37 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=94866 temp=63600 state=Braking tok=2370 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=95866 temp=64000 state=Braking tok=2396 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=96866 temp=64000 state=Braking tok=2422 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=97.2s iter=38 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=97867 temp=64000 state=Braking tok=2447 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=98867 temp=63200 state=Braking tok=2473 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=99.8s iter=39 decode_tok_s=25.8 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=99868 temp=63200 state=Braking tok=2497 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=100868 temp=63600 state=Braking tok=2523 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=101868 temp=64000 state=Braking tok=2549 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=102.3s iter=40 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=102871 temp=63200 state=Braking tok=2573 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=103876 temp=63600 state=Braking tok=2599 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=104.8s iter=41 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=104890 temp=62800 state=Braking tok=2624 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=105893 temp=63600 state=Braking tok=2650 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=106894 temp=63600 state=Braking tok=2676 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=107.3s iter=42 decode_tok_s=25.8 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=107894 temp=63600 state=Braking tok=2701 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=108894 temp=64000 state=Braking tok=2727 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=109.9s iter=43 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=109895 temp=63200 state=Braking tok=2752 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=110902 temp=63200 state=Braking tok=2777 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=111909 temp=63200 state=Braking tok=2803 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=112.4s iter=44 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=112920 temp=63600 state=Braking tok=2828 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=113920 temp=63600 state=Braking tok=2854 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=114.9s iter=45 decode_tok_s=25.8 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=114922 temp=63200 state=Braking tok=2880 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=115922 temp=63600 state=Braking tok=2905 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=116923 temp=64000 state=Braking tok=2931 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=117.4s iter=46 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=117930 temp=63600 state=Braking tok=2955 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=118934 temp=63600 state=Braking tok=2981 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=119942 temp=63200 state=Braking tok=3007 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=119.9s iter=47 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=120943 temp=64000 state=Braking tok=3032 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=121943 temp=64300 state=Braking tok=3058 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=122.5s iter=48 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=122943 temp=64300 state=Braking tok=3083 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=123944 temp=63600 state=Braking tok=3108 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=124952 temp=63600 state=Braking tok=3134 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=125.0s iter=49 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=125961 temp=63600 state=Braking tok=3159 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=126967 temp=63600 state=Braking tok=3185 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=127.5s iter=50 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=127979 temp=63600 state=Braking tok=3210 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=128979 temp=64000 state=Braking tok=3236 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=129980 temp=64000 state=Braking tok=3262 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=130.0s iter=51 decode_tok_s=25.8 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=130982 temp=64000 state=Braking tok=3287 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=131982 temp=64300 state=Braking tok=3313 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=132.6s iter=52 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=132989 temp=64000 state=Braking tok=3337 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=133993 temp=63200 state=Braking tok=3363 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=135001 temp=63600 state=Braking tok=3389 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=135.1s iter=53 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=136001 temp=64000 state=Braking tok=3414 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=137001 temp=64000 state=Braking tok=3440 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=137.6s iter=54 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=138002 temp=63600 state=Braking tok=3465 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=139004 temp=63600 state=Braking tok=3490 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=140011 temp=63600 state=Braking tok=3516 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=140.1s iter=55 decode_tok_s=25.8 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=141021 temp=63600 state=Braking tok=3541 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=142026 temp=63600 state=Braking tok=3567 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=142.6s iter=56 decode_tok_s=25.9 mismatches=0 guard_temp=63C temp=62C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=143027 temp=64300 state=Braking tok=3592 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=144027 temp=64000 state=Braking tok=3618 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=145027 temp=64300 state=Braking tok=3644 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=145.2s iter=57 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=146031 temp=63600 state=Braking tok=3668 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=147036 temp=64000 state=Braking tok=3694 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=147.7s iter=58 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=148049 temp=64000 state=Braking tok=3719 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=149052 temp=64000 state=Braking tok=3745 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=150060 temp=64000 state=Braking tok=3771 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=150.2s iter=59 decode_tok_s=25.8 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=151060 temp=64300 state=Braking tok=3796 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=152061 temp=64300 state=Braking tok=3822 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=152.7s iter=60 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=153061 temp=64000 state=Braking tok=3847 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=154062 temp=63600 state=Braking tok=3872 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=155069 temp=64000 state=Braking tok=3898 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=155.3s iter=61 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=156079 temp=63600 state=Braking tok=3923 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=157084 temp=64000 state=Braking tok=3949 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=157.8s iter=62 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=63C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=158085 temp=64300 state=Braking tok=3974 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=159086 temp=64700 state=Braking tok=4000 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=160087 temp=64700 state=Braking tok=4026 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=160.3s iter=63 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=161089 temp=64000 state=Braking tok=4050 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=162094 temp=64000 state=Braking tok=4076 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=162.8s iter=64 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=163107 temp=64000 state=Braking tok=4101 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=164110 temp=64000 state=Braking tok=4127 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=165117 temp=64000 state=Braking tok=4153 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=165.4s iter=65 decode_tok_s=25.8 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=166118 temp=64300 state=Braking tok=4178 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=167119 temp=64700 state=Braking tok=4204 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=167.9s iter=66 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=168120 temp=64300 state=Braking tok=4229 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=169121 temp=63600 state=Braking tok=4254 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=170128 temp=64300 state=Braking tok=4280 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=170.4s iter=67 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=171138 temp=63600 state=Braking tok=4305 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=172143 temp=64000 state=Braking tok=4331 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=172.9s iter=68 decode_tok_s=25.8 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=173144 temp=64300 state=Braking tok=4356 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=174145 temp=64300 state=Braking tok=4382 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=175146 temp=64300 state=Braking tok=4408 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=175.4s iter=69 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=176149 temp=64000 state=Braking tok=4432 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=177154 temp=64000 state=Braking tok=4458 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=178.0s iter=70 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=178154 temp=64700 state=Braking tok=4483 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=179155 temp=64300 state=Braking tok=4509 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=180155 temp=64300 state=Braking tok=4535 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=180.5s iter=71 decode_tok_s=25.8 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=181159 temp=63600 state=Braking tok=4559 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=182164 temp=64000 state=Braking tok=4585 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=183.0s iter=72 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=183164 temp=64300 state=Braking tok=4610 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=184164 temp=64300 state=Braking tok=4636 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=185165 temp=64300 state=Braking tok=4662 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=185.5s iter=73 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=186165 temp=64300 state=Braking tok=4687 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=187166 temp=64000 state=Braking tok=4713 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=188.1s iter=74 decode_tok_s=25.8 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=188166 temp=64300 state=Braking tok=4737 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=189167 temp=64700 state=Braking tok=4763 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=190167 temp=64700 state=Braking tok=4789 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=190.6s iter=75 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=191170 temp=64000 state=Braking tok=4813 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=192175 temp=64000 state=Braking tok=4839 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=193.1s iter=76 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=193189 temp=64000 state=Braking tok=4864 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=194191 temp=64000 state=Braking tok=4890 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=195192 temp=64700 state=Braking tok=4916 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=195.6s iter=77 decode_tok_s=25.8 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=196193 temp=64700 state=Braking tok=4941 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=197193 temp=64700 state=Braking tok=4967 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=198.2s iter=78 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=198193 temp=64000 state=Braking tok=4992 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=199201 temp=64000 state=Braking tok=5017 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=200207 temp=64300 state=Braking tok=5043 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=200.7s iter=79 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=201219 temp=64000 state=Braking tok=5068 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=202219 temp=64700 state=Braking tok=5094 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=203.2s iter=80 decode_tok_s=25.8 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=203220 temp=64000 state=Braking tok=5120 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=204220 temp=64700 state=Braking tok=5145 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=205221 temp=63600 state=Braking tok=5170 row=4/4/4 MHz=691/1171/1305
+BMLLM: SOAK t=205.8s iter=81 decode_tok_s=25.2 mismatches=0 guard_temp=63C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=206222 temp=64300 state=Braking tok=5194 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=207223 temp=64700 state=Braking tok=5220 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=208226 temp=64000 state=Braking tok=5245 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=208.3s iter=82 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=209226 temp=64700 state=Braking tok=5270 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=210227 temp=64700 state=Braking tok=5296 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=210.8s iter=83 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=211228 temp=64700 state=Braking tok=5321 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=212228 temp=64000 state=Braking tok=5346 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=213236 temp=64000 state=Braking tok=5372 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=213.4s iter=84 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=214246 temp=64300 state=Braking tok=5397 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=215251 temp=64000 state=Braking tok=5423 row=5/5/5 MHz=787/1286/1401
+BMLLM: SOAK t=215.9s iter=85 decode_tok_s=25.9 mismatches=0 guard_temp=64C temp=64C MHz=787/1286/1401 L3=825 throttle_steps=0
+
+BMLLM: THERMAL TRACE ms=216263 temp=64300 state=Braking tok=5448 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=217263 temp=64700 state=Braking tok=5474 row=5/5/5 MHz=787/1286/1401
+
+BMLLM: THERMAL TRACE ms=218264 temp=65100 state=EmergencyStop tok=5500 row=5/5/5 MHz=787/1286/1401
+BMLLM: THERMAL STOP reason=BrakeHot temp=65100 state=EmergencyStop mode=soak
+BMLLM: THERMAL summary mode=soak last=65100 min=51900 max=65100 samples=220 invalid=0 throttle_events=1 termination=BrakeHot
+BMLLM: THERMAL brakes mode=soak count=1
+BMLLM: SOAK FAIL: decode
+BMLLM: alioth stage2 DONE; holding screen (hold Power 10-15 s to reset)
+BMLLM: cpufreq summary peak=65 C throttle_steps=0 ticks=22717 checks=455 no_reading=0
+BMLLM: cpufreq end silver cpu0-3: requested idx 5 = 787 MHz, running 787 MHz
+BMLLM: cpufreq end gold cpu4-6: requested idx 5 = 1286 MHz, running 1286 MHz
+BMLLM: cpufreq end prime cpu7: requested idx 5 = 1401 MHz, running 1401 MHz
+BMLLM: cpufreq end L3 cache: requested idx 5 = 825 MHz, running 825 MHz
+BMLLM: cpufreq end hottest CPU sensor 64 C
+BMLLM: holding; serial commands: 'reboot' | 'reboot bootloader'

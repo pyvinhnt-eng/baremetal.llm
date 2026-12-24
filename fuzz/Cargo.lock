@@ -36,6 +36,7 @@ dependencies = [
  "libfuzzer-sys",
  "model-format",
  "model-store",
+ "paged-weights",
  "storage-api",
  "tokenizer",
 ]

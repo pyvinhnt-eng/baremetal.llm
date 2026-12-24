@@ -19,6 +19,8 @@ pub const TEMPLATE_RAW: u8 = 0;
 pub const TEMPLATE_CHATML: u8 = 1;
 /// TinyLlama-style chat template (`ChatTemplate::Zephyr`).
 pub const TEMPLATE_ZEPHYR: u8 = 2;
+/// LFM3 chat template (`ChatTemplate::Lfm3`).
+pub const TEMPLATE_LFM3: u8 = 3;
 
 /// Theme ids matching `tui::render::ThemeId` order.
 pub mod theme_ids {
@@ -41,6 +43,7 @@ pub const fn template_to_id(template: ChatTemplate) -> u8 {
         ChatTemplate::Raw => TEMPLATE_RAW,
         ChatTemplate::ChatMl => TEMPLATE_CHATML,
         ChatTemplate::Zephyr => TEMPLATE_ZEPHYR,
+        ChatTemplate::Lfm3 => TEMPLATE_LFM3,
     }
 }
 
@@ -51,13 +54,17 @@ pub const fn template_from_id(id: u8) -> ChatTemplate {
     match id {
         TEMPLATE_CHATML => ChatTemplate::ChatMl,
         TEMPLATE_ZEPHYR => ChatTemplate::Zephyr,
+        TEMPLATE_LFM3 => ChatTemplate::Lfm3,
         _ => ChatTemplate::Raw,
     }
 }
 
 /// True for template ids this build understands.
 pub const fn template_id_is_known(id: u8) -> bool {
-    matches!(id, TEMPLATE_RAW | TEMPLATE_CHATML | TEMPLATE_ZEPHYR)
+    matches!(
+        id,
+        TEMPLATE_RAW | TEMPLATE_CHATML | TEMPLATE_ZEPHYR | TEMPLATE_LFM3
+    )
 }
 
 /// One display-ready transcript line (text only; token ids stay in the
@@ -88,6 +95,22 @@ impl ConversationRecord {
             created,
             updated,
             messages: Vec::new(),
+            tokens_saved: true,
+            template_tokens: Vec::new(),
+        }
+    }
+
+    /// Records what the model holds after a turn. The whole sequence goes to
+    /// the last message: a replay can rewrite earlier turns, so it does not
+    /// split into messages.
+    pub fn set_token_history(&mut self, tokens: Vec<u32>, template_tokens: Vec<u32>) {
+        for message in &mut self.messages {
+            message.token_ids = Vec::new();
+        }
+        if let Some(last) = self.messages.last_mut() {
+            last.token_ids = tokens;
+            self.template_tokens = template_tokens;
+            self.tokens_saved = true;
         }
     }
 

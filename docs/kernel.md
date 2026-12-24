@@ -400,7 +400,8 @@ touch, `bmllm.ufs=probe` and ramoops recovery are still unvalidated:
   routed from `uart::write_str`/`print!` to the Normal-NC framebuffer. `infer`
   mode prints the embedded/selected `stories15M` tokens on that screen; `tui`
   mode runs the event-driven app through `SimpleFb`, consuming USB serial
-  diagnostic input (`SerialInput`) and, only when `bmllm.touch=on` reached
+  diagnostic input (`SerialInput`) and, when touch (on by default in this mode,
+  `bmllm.touch=off` disables it) reached
   `TouchInit::Ready`, the optional touch backend. Secondaries use PSCI CPU_ON
   over the DT-selected conduit (SMC on alioth) when enabled at runtime with
   `bmllm.smp=on` or forced by the `smp` compile-time feature (implies

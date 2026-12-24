@@ -1,0 +1,25 @@
+repack: q4_0x4 0 tensors, 0 bytes, 30 ms; q8_0x4 0 tensors, 0 bytes, 13 ms
+gpu: auto: TQ1_0 model, the asked phases are shared with the GPU
+gpu: 75 matrices, 969124032 bytes of GPU weights (t2), GPU rows 60 % at prefill and 80 % at decode; 577228032 bytes of the file left to the GPU, 192370464 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+affinity: cores [4, 5, 6, 7], 4 workers
+[220, 220, 318, 220, 220, 11, 378, 220, 11, 11, 82, 378, 68, 470, 391, 62, 318, 348, 11, 11, 82, 220, 11, 220, 220, 11, 11, 198, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 220, 11, 220, 220, 11, 198, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220]
+backend: a650-kgsl+cpu
+workers: 4
+kv_type: f32
+prefill: 55.92 tok/s (65 tokens in 1162.294 ms)
+decode: 8.48 tok/s (96 tokens in 11319.455 ms)
+ttft: 1162.838 ms
+memory: kv_cache=35708928 B scratch=25932716 B session_total=61641644 B weights=1936480128 B
+memory_ledger: weights=1936480128 B tokenizer=17145630 B metadata=2042995 B kv-cache=6291456 B recurrent-state=28311552 B conv-history=1105920 B scratch=25932716 B live=2017310397 B peak=2017310397 B
+generated_tokens: 97
+gpu: calls=7350 cpu_calls=0 submissions=7350 gpu_ms=5459.3 checked_words=0 off=false
+gpu-time: repack_ms=8.1 write_ms=11.1 submit_ms=5459.3 read_ms=39.1 sibling_ms=0.0 heat_ms=210.5 other_ms=0.0 between_calls_ms=10195.4 gpu_busy_ms=5111.5
+gpu-fallback: phase=decode type=F16 reason="no GPU kernel for this type" cpu_calls=1728 shapes=1
+gpu-fallback: phase=decode type=Q3_K reason="not a matrix the model offers for upload" cpu_calls=373248 shapes=1
+gpu-fallback: phase=prefill type=F16 reason="no GPU kernel for this type" cpu_calls=90 shapes=1
+gpu-fallback: phase=prefill type=Q3_K reason="not a matrix the model offers for upload" cpu_calls=3888 shapes=1
+soak: t=42 s decode=7.43 tok/s (288 tokens) gpu=on
+soak: t=85 s decode=7.42 tok/s (288 tokens) gpu=on
+soak: t=116 s decode=6.83 tok/s (192 tokens) gpu=on
+soak: t=148 s decode=6.58 tok/s (192 tokens) gpu=on
+soak: t=182 s decode=6.32 tok/s (192 tokens) gpu=on

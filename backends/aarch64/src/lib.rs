@@ -17,6 +17,9 @@
 //!   widening-multiply matvec, quantization, norms and elementwise ops.
 //! * `neon + dotprod` — Q8_0/Q4_0 matvec via `SDOT` (`sdot` inline asm; the
 //!   `vdotq_s32` intrinsic is still unstable on stable Rust 1.94).
+//! * `neon` or `neon + dotprod` — `TQ1_0`, `Q3_K` and `Q2_K` matvec/matmul
+//!   with `Q8_K` activations (`ternary.rs`, `kquant_low.rs`), bit-identical
+//!   to the scalar reference.
 //! * `neon + fp16` — F16 matvec widening half weights to f32 with the
 //!   hardware FP16 conversion intrinsics before NEON FMA accumulation.
 //! * `i8mm` and `sve` are ignored: no I8MM code path exists in this crate,
@@ -53,6 +56,7 @@
 //!   maximum error against `backend_scalar::expf` is documented in
 //!   `docs/kernels.md`. `axpy` forwards to scalar: a NEON variant was benchmarked
 //!   and removed because it was not faster than the auto-vectorised scalar loop.
+//! * `Q2_K`/`Q3_K`/`TQ1_0` weights run the scalar reference kernels.
 //! * K-quant weights (`Q4_K`/`Q5_K`/`Q6_K`) × `Q8_K` activations: on
 //!   `neon + dotprod`, NEON/SDOT kernels compute exact `i32` partials and the
 //!   per-super-block f32 update in the same no-FMA order as `backend_scalar`;
@@ -62,14 +66,24 @@
 //!   scalar.
 #![no_std]
 
-use compute::{Activation, Backend, GgmlType, WeightMatrix, Q8_0_BLOCK_BYTES, QK};
+#[cfg(target_arch = "aarch64")]
+use compute::GgmlType;
+use compute::{Activation, Backend, WeightMatrix, Q8_0_BLOCK_BYTES, QK};
 use core::ops::Range;
 use platform_api::CpuFeatures;
 
 #[cfg(target_arch = "aarch64")]
+mod kquant_low;
+#[cfg(target_arch = "aarch64")]
 mod neon;
 #[cfg(target_arch = "aarch64")]
 pub mod probe;
+#[cfg(target_arch = "aarch64")]
+mod ternary;
+#[cfg(target_arch = "aarch64")]
+pub mod tq1_bench;
+#[cfg(target_arch = "aarch64")]
+pub use ternary::{Tq1Kernel, Tq1Stage};
 
 #[cfg(test)]
 mod tests;
@@ -102,6 +116,10 @@ impl Aarch64 {
 }
 
 impl Backend for Aarch64 {
+    fn lost(&self) -> bool {
+        false
+    }
+
     fn name(&self) -> &'static str {
         if !self.neon() {
             "aarch64-scalar"
@@ -219,6 +237,17 @@ impl Backend for Aarch64 {
                     }
                     // Without DotProd: scalar canonical K path.
                     backend_scalar::Scalar.matvec(w, x, rows, out);
+                    return;
+                }
+                GgmlType::Q2_K | GgmlType::Q3_K | GgmlType::TQ1_0 => {
+                    let xq = x.q8_k.expect("K-quant matvec requires Q8_K activation");
+                    assert_eq!(
+                        xq.len(),
+                        w.cols() / compute::QK_K * compute::Q8_K_BLOCK_BYTES
+                    );
+                    // SAFETY: `neon` is set, `dotprod` is passed through from
+                    // detection; matrix, row range and buffers are validated.
+                    unsafe { low_bit_matmul(self.dotprod(), w, xq, 1, rows, out) };
                     return;
                 }
             }
@@ -449,6 +478,32 @@ impl Backend for Aarch64 {
     }
 }
 
+/// Dispatch for the `Q2_K`, `Q3_K` and `TQ1_0` kernels.
+///
+/// # Safety
+/// Requires `neon`, and `dotprod` when `dotprod` is true; `w` has one of the
+/// three types, `rows.end <= w.rows()`, `xq` holds `tokens` Q8_K rows and
+/// `out.len() == tokens * rows.len()`.
+#[cfg(target_arch = "aarch64")]
+unsafe fn low_bit_matmul(
+    dotprod: bool,
+    w: &WeightMatrix<'_>,
+    xq: &[u8],
+    tokens: usize,
+    rows: Range<usize>,
+    out: &mut [f32],
+) {
+    // SAFETY: the caller's contract is exactly that of each kernel entry.
+    unsafe {
+        match w.ty() {
+            GgmlType::TQ1_0 => ternary::matmul_tq1_0(dotprod, w, xq, tokens, rows, out),
+            GgmlType::Q3_K => kquant_low::matmul_q3_k(dotprod, w, xq, tokens, rows, out),
+            GgmlType::Q2_K => kquant_low::matmul_q2_k(dotprod, w, xq, tokens, rows, out),
+            ty => unreachable!("low_bit_matmul on {ty:?}"),
+        }
+    }
+}
+
 // ------------------------------------------------------ additive free fns
 
 /// Batched matvec/matmul: `out[t * rows.len() + i] = Σ_c W[rows.start+i, c] *
@@ -577,6 +632,13 @@ pub fn matmul(
                 }
                 // Without DotProd: scalar canonical K path.
                 backend_scalar::matmul(w, x, xq, xq_k, tokens, rows, out);
+                return;
+            }
+            GgmlType::Q2_K | GgmlType::Q3_K | GgmlType::TQ1_0 => {
+                let q = xq_k.expect("K-quant matmul requires Q8_K activations");
+                // SAFETY: `neon` is set, `dotprod` is passed through from
+                // detection; matrix, row range and buffers are validated.
+                unsafe { low_bit_matmul(backend.dotprod(), w, q, tokens, rows, out) };
                 return;
             }
         }

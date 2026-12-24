@@ -1034,6 +1034,16 @@ impl<'m, 'a, 'b, 'p> Conversation<'m, 'a, 'b, 'p> {
         self.recovery.take()
     }
 
+    /// Frees the snapshot of a conversation without a token; it holds nothing
+    /// then. [`Conversation::enable_checkpoint`] brings it back. Returns
+    /// whether there was one to free.
+    pub fn release_empty_checkpoint(&mut self) -> bool {
+        self.session.position() == 0
+            && self.queued.is_empty()
+            && self.template_history.is_empty()
+            && self.checkpoint.take().is_some()
+    }
+
     /// True when a Qwen3.5 checkpoint snapshot is currently admitted.
     pub fn has_checkpoint(&self) -> bool {
         self.checkpoint.is_some()
@@ -1109,6 +1119,13 @@ impl<'m, 'a, 'b, 'p> Conversation<'m, 'a, 'b, 'p> {
         !self.template_incomplete
     }
 
+    /// Says that earlier turns have no template copy, so none is replayed
+    /// until [`Self::reset`].
+    pub fn mark_template_history_incomplete(&mut self) {
+        self.template_history.clear();
+        self.template_incomplete = true;
+    }
+
     /// Template-rendered history recorded so far.
     pub fn template_history(&self) -> &[u32] {
         &self.template_history
@@ -1143,6 +1160,35 @@ impl<'m, 'a, 'b, 'p> Conversation<'m, 'a, 'b, 'p> {
         Self::new(session, backend, pool, sampler, end_turn)
     }
 
+    /// [`Session::resize_context`] for a conversation without a token.
+    pub fn resize_context(
+        &mut self,
+        context_len: usize,
+        max_bytes: u64,
+    ) -> Result<(), InferenceError> {
+        if !self.queued.is_empty() || !self.template_history.is_empty() || self.mtp.is_some() {
+            return Err(InferenceError::Model(GgufError::InvalidConfig(
+                "context_len",
+            )));
+        }
+        // The empty snapshot may lie where the cache has to go.
+        let released = self.release_empty_checkpoint();
+        let resized = self.session.resize_context(context_len, max_bytes);
+        if released {
+            let _ = self.enable_checkpoint(None, None);
+        }
+        resized
+    }
+
+    /// [`Session::set_media`] for the queued turn: `offset` counts from its
+    /// first token.
+    pub fn set_media(&mut self, offset: usize, rows: Vec<f32>) -> Result<(), InferenceError> {
+        let at = self.session.position().saturating_add(offset);
+        self.session.set_media(at, rows)
+    }
+    pub fn clear_media(&mut self) {
+        self.session.clear_media();
+    }
     pub fn session(&self) -> &Session<'m, 'a> {
         &self.session
     }
@@ -1377,6 +1423,17 @@ impl<'m, 'a, 'b, 'p> Conversation<'m, 'a, 'b, 'p> {
         self.prefill_step_inner(max_chunk, self.backend, self.pool, hook)
     }
 
+    /// [`Self::prefill_step_with`] with a cancellable layer hook.
+    pub fn prefill_step_with_pool_hook(
+        &mut self,
+        max_chunk: usize,
+        backend: &dyn Backend,
+        pool: &dyn WorkerPool,
+        hook: &mut dyn StepHook,
+    ) -> Result<usize, InferenceError> {
+        self.prefill_step_inner(max_chunk, backend, pool, hook)
+    }
+
     /// Like [`Self::prefill_step`], but uses the supplied backend/pool
     /// (allows an engine to pass a worker-limited pool per call).
     pub fn prefill_step_with(
@@ -1500,6 +1557,16 @@ impl<'m, 'a, 'b, 'p> Conversation<'m, 'a, 'b, 'p> {
         hook: &mut dyn StepHook,
     ) -> Result<u32, InferenceError> {
         self.decode_step_inner(self.backend, self.pool, hook)
+    }
+
+    /// [`Self::decode_step_with`] with a cancellable layer hook.
+    pub fn decode_step_with_pool_hook(
+        &mut self,
+        backend: &dyn Backend,
+        pool: &dyn WorkerPool,
+        hook: &mut dyn StepHook,
+    ) -> Result<u32, InferenceError> {
+        self.decode_step_inner(backend, pool, hook)
     }
 
     /// Like [`Self::decode_step`], but uses the supplied backend/pool.
@@ -1672,6 +1739,39 @@ impl<'m, 'a, 'b, 'p> Conversation<'m, 'a, 'b, 'p> {
         self.refresh_checkpoint(false);
         self.recovery = Some(Recovery::Recovered);
         CancelOutcome::CommittedPartial { assistant_tokens }
+    }
+
+    /// Ends a reply where the model state is, without decoding anything: the
+    /// turn's applied tokens become the committed boundary, and the returned
+    /// [`Self::commit_tail`] still has to be prefilled, ahead of the next
+    /// turn. For a stop that must not spend a token time or more.
+    ///
+    /// `None`, with nothing changed, without a sampled reply, with a prompt or
+    /// speculative tokens pending, or if the tail would not fit the context.
+    pub fn commit_deferred(&mut self) -> Option<Vec<u32>> {
+        if self.queued.is_empty()
+            || self.has_pending_prefill()
+            || self.assistant_sampled == 0
+            || self.mtp_pending_len() > 0
+        {
+            return None;
+        }
+        let tail = self.commit_tail();
+        if self.session.position().saturating_add(tail.len()) > self.session.context_len() {
+            return None;
+        }
+        self.last_sampled = None;
+        self.boundary = self.session.position();
+        self.queued.clear();
+        self.queued_pos = 0;
+        self.assistant_sampled = 0;
+        self.turn_close.clear();
+        self.replay_remaining = 0;
+        self.replay_in_progress = false;
+        self.logits_valid = false;
+        self.refresh_checkpoint(false);
+        self.recovery = Some(Recovery::Recovered);
+        Some(tail)
     }
 
     /// Explicitly discards the current uncommitted turn (rollback), used by

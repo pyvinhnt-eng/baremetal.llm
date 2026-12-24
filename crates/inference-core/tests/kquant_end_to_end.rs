@@ -113,6 +113,10 @@ struct KOnlyAarch64 {
 }
 
 impl Backend for KOnlyAarch64 {
+    fn lost(&self) -> bool {
+        self.inner.lost()
+    }
+
     fn name(&self) -> &'static str {
         "aarch64-k-only-test"
     }

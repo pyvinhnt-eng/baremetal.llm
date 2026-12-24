@@ -18,8 +18,9 @@ use crate::infer::{
 };
 use crate::ALLOC;
 use backend_aarch64::Aarch64;
+use compute::Backend;
 use inference_core::chat::{
-    detect_qwen35, qwen35_close_reasoning_tokens, qwen35_end_turn_suffix,
+    detect_qwen35, end_turn_suffix, qwen35_close_reasoning_tokens, qwen35_end_turn_suffix,
     qwen35_history_turn_tokens, qwen35_is_stop_token, qwen35_turn_tokens, user_turn_tokens,
     ChatTemplate, ThinkPart, ThinkSplit, ThinkingHistory,
 };
@@ -132,6 +133,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     let mut prof = Profiler::new(profiling_enabled(platform));
     prof.record_boot_ns(clock.now_ns());
     let load_t0 = clock.now_ns();
+    let loading = crate::thermal::loading();
     let (_, backing) = time_model_select(platform, &mut prof);
     let Some(mut backing) = backing else {
         println!("BMLLM: CHAT FAIL: no model available");
@@ -153,13 +155,6 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         Ok(g) => g,
         Err(e) => {
             println!("BMLLM: CHAT FAIL: gguf parse {:?}", e);
-            return false;
-        }
-    };
-    let tokenizer = match Tokenizer::from_gguf(&gguf) {
-        Ok(t) => t,
-        Err(e) => {
-            println!("BMLLM: CHAT FAIL: tokenizer {:?}", e);
             return false;
         }
     };
@@ -186,13 +181,34 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
             }
         }
     }
-    let config = model.config;
+    drop(loading);
     prof.record_model_load(bytes.len() as u64, clock.now_ns().saturating_sub(load_t0));
+    let backend = Aarch64::new(platform.info.cpu_features);
+    converse(platform, prof, &gguf, &model, &backend)
+}
+
+/// The chat loop over a loaded model; returns false only if it cannot start.
+pub(crate) fn converse(
+    platform: &KernelPlatform,
+    mut prof: Profiler,
+    gguf: &Gguf<'_>,
+    model: &Model<'_>,
+    backend: &dyn Backend,
+) -> bool {
+    let clock = &platform.clock;
+    let tokenizer = match Tokenizer::from_gguf(gguf) {
+        Ok(t) => t,
+        Err(e) => {
+            println!("BMLLM: CHAT FAIL: tokenizer {:?}", e);
+            return false;
+        }
+    };
+    let config = model.config;
     let template_str = match gguf.get("tokenizer.chat_template") {
         Some(MetaValue::Str(s)) => Some(s),
         _ => None,
     };
-    let arch_qwen35 = matches!(ModelArch::detect(&gguf), Ok(ModelArch::Qwen35));
+    let arch_qwen35 = matches!(ModelArch::detect(gguf), Ok(ModelArch::Qwen35));
     let qwen35 = detect_qwen35(arch_qwen35, template_str);
     // Qwen3.5 uses ChatML headers with an empty non-thinking block; the
     // Conversation end-of-turn token is still `<|im_end|>`.
@@ -234,7 +250,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     // Contract-8 contiguous admission gate: plan every session buffer, then
     // admit the sequence against the configured budget and the kernel heap's
     // largest free extent before Session::new allocates any state.
-    let plan = match Session::plan(&model, &session_opts) {
+    let plan = match Session::plan(model, &session_opts) {
         Ok(plan) => plan,
         Err(e) => {
             println!("BMLLM: CHAT FAIL: session plan {:?}", e);
@@ -253,14 +269,13 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         );
         return false;
     }
-    let session = match Session::new(&model, session_opts) {
+    let session = match Session::new(model, session_opts) {
         Ok(s) => s,
         Err(e) => {
             println!("BMLLM: CHAT FAIL: session {:?}", e);
             return false;
         }
     };
-    let backend = Aarch64::new(platform.info.cpu_features);
     let pool: &dyn WorkerPool = &platform.workers;
     let sampler = SamplerConfig {
         temperature,
@@ -269,13 +284,17 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         seed: platform.clock.now_ns() | 1,
     };
     let mut conv =
-        Conversation::with_template(session, &backend, pool, sampler, template, &tokenizer);
+        Conversation::with_template(session, backend, pool, sampler, template, &tokenizer);
     let eos = tokenizer.eos;
     let end_turn = inference_core::chat::end_of_turn_token(template, &tokenizer);
     let think_close = qwen35_close_reasoning_tokens(&tokenizer);
-    if qwen35 {
-        conv.set_end_turn_suffix(&qwen35_end_turn_suffix(&tokenizer));
-    }
+    conv.set_end_turn_suffix(&if qwen35 {
+        qwen35_end_turn_suffix(&tokenizer)
+    } else {
+        end_turn_suffix(template, &tokenizer)
+    });
+    // A dropped turn may have cost the conversation: say so.
+    let recurrent = model.is_qwen35() || model.is_lfm3();
     // Phase 20 D3 history policy (`bmllm.history=template`, or `/history
     // template|generated` at the prompt); Qwen3.5 only.
     let mut template_history =
@@ -313,8 +332,13 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     }
     let mut line = String::new();
     let mut piece: Vec<u8> = Vec::new();
-    let mut guard = crate::thermal::new_guard(platform);
+    let mut guard = crate::thermal::new_chat_guard(platform);
     loop {
+        #[cfg(feature = "alioth-gpu-infer")]
+        if crate::gpu_mode::hung() {
+            println!("(the GPU hung; the phone is resetting)");
+            return false;
+        }
         console.write_str("you> ");
         read_line(platform, &mut line);
         let text = line.trim();
@@ -352,6 +376,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         let reply_limit = if thinking { max_reply_think } else { max_reply };
         if !crate::thermal::admit(&mut guard, "chat", reply_limit, 0) {
             println!("BMLLM: CHAT refused: thermal admission failed; no generation");
+            println!("{}", crate::thermal::refused_line(&guard, clock));
             continue;
         }
         let tok_t0 = clock.now_ns();
@@ -361,10 +386,9 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
             user_turn_tokens(template, &tokenizer, text, conv.position() == 0)
         };
         prof.record_tokenization(ids.len() as u32, clock.now_ns().saturating_sub(tok_t0));
-        let started = conv.begin_user_turn(&ids).is_ok();
+        let mut prefill_err = conv.begin_user_turn(&ids).err();
         let t0 = clock.now_ns();
-        let mut prefill_err = None;
-        if started {
+        if prefill_err.is_none() {
             loop {
                 let step = {
                     let mut hook = ProfileGuard::new(&mut guard, &mut prof, clock);
@@ -382,22 +406,25 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
                 }
             }
         }
-        if !started || prefill_err.is_some() {
+        if prefill_err.is_some() {
             if prefill_err == Some(InferenceError::ContextExhausted) {
                 // Conversation::prefill_step already rolled back the
                 // uncommitted turn to the last committed boundary (checkpoint
                 // restore, or full reset only when no checkpoint is admitted).
                 conv.discard_turn();
-                report_recovery(
-                    &mut conv,
-                    "BMLLM: CHAT context full; conversation reset, please resend",
+                println!(
+                    "BMLLM: CHAT context full ctx={}/{} message_tokens={}; not sent, /reset starts a new conversation",
+                    conv.position(),
+                    context_len,
+                    ids.len()
                 );
+                report_recovery(&mut conv, "BMLLM: CHAT context full; conversation reset");
             } else {
                 println!("BMLLM: CHAT FAIL: prefill {:?}", prefill_err);
                 // Mid-token cancellation can leave partial recurrent state
                 // unless the conversation's rollback/discard path restores
                 // the committed boundary.
-                if qwen35 {
+                if recurrent {
                     conv.discard_turn();
                     report_recovery(
                         &mut conv,
@@ -408,6 +435,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
             crate::thermal::finish(&mut guard, "chat");
             continue;
         }
+        crate::thermal::phase(crate::thermal::Phase::Decode);
         let prefill_ns = clock.now_ns().saturating_sub(t0);
         // A template-history replay is prefilled with the turn: count it.
         let replay = conv.last_replay_tokens();
@@ -511,7 +539,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
                 // committed. Roll back via the conversation's discard path
                 // (checkpoint restore, or reset fallback) before reporting.
                 conv.discard_turn();
-                if qwen35 {
+                if recurrent {
                     report_recovery(
                         &mut conv,
                         "BMLLM: CHAT conversation reset (thermal stop mid-turn)",
@@ -536,20 +564,38 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
                 Err(InferenceError::Cancelled) => {
                     stop = "thermal";
                     conv.discard_turn();
-                    if qwen35 {
+                    if recurrent {
                         report_recovery(
                             &mut conv,
                             "BMLLM: CHAT conversation reset (thermal stop mid-turn)",
                         );
                     }
                 }
+                Err(e) if e.is_accelerator_failure() => {
+                    stop = "error";
+                    conv.discard_turn();
+                    report_recovery(&mut conv, "BMLLM: CHAT conversation reset");
+                }
                 Err(_) => {
+                    stop = "context";
                     conv.discard_turn();
                     report_recovery(&mut conv, "BMLLM: CHAT context full; conversation reset");
                 }
             },
         }
+        let ended_by = guard.stop_reason();
         crate::thermal::finish(&mut guard, "chat");
+        match (stop, ended_by) {
+            ("limit", _) => println!("(reply limit reached)"),
+            ("context", _) => println!(
+                "(reply stopped: the context is full at {}/{}; /reset starts a new conversation)",
+                conv.position(),
+                context_len
+            ),
+            ("thermal", Some(reason)) => println!("{}", crate::thermal::stopped_line(reason)),
+            ("error", _) => println!("(reply stopped: an error; see the line above)"),
+            _ => {}
+        }
         println!(
             "BMLLM: CHAT turn prompt={} reply={} stop={} prefill_tok_s={} decode_tok_s={} ttft_ms={} ctx={}/{} think={} replay={}",
             ids.len(),

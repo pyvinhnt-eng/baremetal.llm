@@ -1,0 +1,362 @@
+BMLLM: usb-acm: INIT OK (DWC3 device mode; reusing ABL clock/PHY state; test VID:PID 1209:0001)
+
+BMLLM: alioth stage2 boot_el=1 image=0xa0080000..0xa17acb40 dtb=0xafdff000 size=844291
+BMLLM: alioth stage2 model="Qualcomm Technologies, Inc. xiaomi alioth" compatible="qcom,kona-mtp" ramoops=0xb0000000+0x400000
+BMLLM: alioth memory base=0x80000000 size=0x3bb00000
+BMLLM: alioth memory base=0xc0000000 size=0x1c0000000
+BMLLM: alioth stage2 reserved-memory nodes=22 (all excluded from heap)
+BMLLM: alioth cpu neon=6=true dotprod=true i8mm=false sve=false pfr0=0x0000000011112222 isar0=0x0000100010211120 isar1=0x0000000000100001
+BMLLM: alioth dma-pool base=0x808a0000 size=0x8000
+BMLLM: alioth heap-extent base=0x80894000 size=0xc000
+BMLLM: alioth heap-extent base=0x808a8000 size=0x58000
+BMLLM: alioth heap-extent base=0x85e00000 size=0x400000
+BMLLM: alioth heap-extent base=0x8681c000 size=0xe4000
+BMLLM: alioth heap-extent base=0x92700000 size=0x8a43000
+BMLLM: alioth heap-extent base=0x9b145000 size=0xebb000
+BMLLM: alioth heap-extent base=0x9e400000 size=0x1c80000
+BMLLM: alioth heap-extent base=0xa17acb40 size=0xe6524c0
+BMLLM: alioth heap-extent base=0xafecd203 size=0x132dfd
+BMLLM: alioth heap-extent base=0xb1400000 size=0xa700000
+BMLLM: alioth heap-extent base=0xc0000000 size=0x1c0000000
+BMLLM: alioth heap free=0x1e494b2b0 total=0x1e494b2b0 blocks=11 exclusions=29
+BMLLM: alioth gicv3 dist=0x17a00000+0x10000 redist=0x17a60000+0x100000
+BMLLM: alioth timer intid=27 cntfrq=19200000Hz (expected 19200000Hz on alioth)
+BMLLM: alioth psci method=Smc cpus_in_dtb=8
+BMLLM: failsafe reset_on_fatal=true deadline=900s wdt=armed (bite 13 s, pet 100 Hz)
+BMLLM: alioth smp secondaries ENABLED (PSCI CPU_ON over Smc)
+BMLLM: alioth core 0 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 1 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 2 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 3 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 4 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 5 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 6 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 7 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth smp online=8/8 workers=8
+BMLLM: cpufreq silver cpu0-3 enable=1 lut_rows=17 MHz: 300 403 518 614 691 787 883 979 1075 1171 1248 1344 1420 1516 1612 1708 1804
+BMLLM: cpufreq gold cpu4-6 enable=1 lut_rows=18 MHz: 710 825 940 1056 1171 1286 1382 1478 1574 1670 1766 1862 1958 2054 2150 2246 2342 2419
+BMLLM: cpufreq prime cpu7 enable=1 lut_rows=21 MHz: 844 960 1075 1190 1305 1401 1516 1632 1747 1862 1977 2073 2169 2265 2361 2457 2553 2649 2745 2841 3187
+BMLLM: cpufreq L3 cache enable=1 lut_rows=14 MHz: 300 403 518 614 729 825 921 1017 1132 1228 1324 1420 1516 1612
+BMLLM: cpufreq handoff silver cpu0-3: requested idx 13 = 1516 MHz, running 1516 MHz
+BMLLM: cpufreq handoff gold cpu4-6: requested idx 0 = 710 MHz, running 710 MHz
+BMLLM: cpufreq handoff prime cpu7: requested idx 0 = 844 MHz, running 844 MHz
+BMLLM: cpufreq handoff L3 cache: requested idx 10 = 1324 MHz, running 1324 MHz
+BMLLM: cpufreq handoff hottest CPU sensor 39 C
+BMLLM: cpufreq set silver cpu0-3: requested idx 3 = 614 MHz, running 614 MHz
+BMLLM: cpufreq set gold cpu4-6: requested idx 3 = 1056 MHz, running 1056 MHz
+BMLLM: cpufreq set prime cpu7: requested idx 3 = 1190 MHz, running 1190 MHz
+BMLLM: cpufreq set L3 cache: requested idx 3 = 614 MHz, running 614 MHz
+BMLLM: cpufreq set hottest CPU sensor 39 C
+BMLLM: memclk MC0 Bcm { addr: 50000, unit: 2932e0, width: 10, vcd: 0 }
+BMLLM: memclk ACV Bcm { addr: 5007c, unit: 1, width: 0, vcd: b }
+BMLLM: memclk SH0 Bcm { addr: 50004, unit: 3d0900, width: 40, vcd: 1 }
+BMLLM: memclk SH4 Bcm { addr: 50014, unit: 3d0900, width: 40, vcd: 1 }
+BMLLM: memclk votes MC0=12397 ACV=8 SH0=16000 SH4=8000
+BMLLM: memclk request 2092 MHz Ok(())
+BMLLM: usb-acm: enumerated (configured=1) events=74 event_errors=0 tx_dropped=0 rx_overflow=0 last_event=0x0000c040
+BMLLM: alioth thermal sensor: TSENS0 CPU hottest 39 C
+BMLLM: cores online_mask=0xff main_core=7
+BMLLM: pool mask=0xf0 caller=core 7 workers=4
+BMLLM: bmllm_main device=xiaomi-alioth env=physical-bare-metal cpus=8 clock_freq=19200000Hz
+BMLLM: bootargs: bmllm.stage=2 bmllm.smp=on bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.failsafe=reset bmllm.wdt=on bmllm.memclk=2092 bmllm.models=dsu bmllm.model=models/qwen3.5-0.8b-q4_k_m.gguf bmllm.cpufreq=3 bmllm.brake=on bmllm.mode=bench bmllm.bench.prompt=512 bmllm.bench.gen=64 bmllm.bench.warmup=1 bmllm.bench.runs=3 bmllm.bench.ctx=4096 bmllm.deadline=900 (+62 other)
+BMLLM: mode=bench work=prompt512_gen64_ctx4096 warmup=1 measured=3 label="Physical bare metal (unvalidated thermal)"
+BMLLM: ufs: attached (request list 0x9b143000, read-only)
+BMLLM: dsu: system_gsi 6656 MiB in 124 extents (maps seen 1), read-only
+BMLLM: STORAGE fs=exfat source=dsu read_only=true sectors=13631488
+BMLLM: MODEL_SOURCE file path=models/qwen3.5-0.8b-q4_k_m.gguf bytes=547308096 integrity=verified sha256=b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c est_total=737439631 est_weights=549338975 est_kv=70533120 est_runtime=3558700 est_tokenizer=46541092 est_temporary=358880 est_reserve=67108864
+BMLLM: MODEL_LOAD path=models/qwen3.5-0.8b-q4_k_m.gguf bytes=547308096 ms=9778 mib_s=53.4 mount_ms=58 read_verify_ms=9719 integrity=verified
+BMLLM: REPACK q4_0x4 tensors=0 bytes=0 ms=26
+BMLLM: REPACK q8_0x4 tensors=0 bytes=0 ms=26
+
+BMLLM: THERMAL TRACE ms=0 temp=43000 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+BMLLM: THERMAL ok mode=bench state=Ok reason=StartOk no_sensor_policy=refuse temp=43000
+
+BMLLM: THERMAL TRACE ms=1009 temp=45300 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=2016 temp=46500 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=3018 temp=46900 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=4026 temp=46900 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=5032 temp=46900 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=6041 temp=47300 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=7046 temp=47300 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=8057 temp=47300 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=9058 temp=48800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=10058 temp=49200 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=11058 temp=50000 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=12064 temp=49200 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=13065 temp=48800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=14068 temp=48800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=15068 temp=48400 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=16069 temp=48400 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=17074 temp=48000 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=18077 temp=48000 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=19084 temp=48400 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=20086 temp=48800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=21087 temp=50000 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=22088 temp=50400 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=23089 temp=50800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=24098 temp=49200 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=25103 temp=49200 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=26103 temp=49200 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=27107 temp=48800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=28118 temp=48800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=29131 temp=48400 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=30145 temp=48000 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=31147 temp=48400 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=32147 temp=50000 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=33149 temp=50400 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=34150 temp=51500 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=35158 temp=50400 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=36168 temp=49600 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=37175 temp=50000 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=38183 temp=49600 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=39191 temp=49200 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=40200 temp=49200 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=41209 temp=48800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=42214 temp=49200 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=43229 temp=49200 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=44230 temp=50400 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=45235 temp=50800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+
+BMLLM: THERMAL TRACE ms=46242 temp=50800 state=Ok tok=0 row=3/3/3 MHz=614/1056/1190
+BMLLM: THERMAL summary mode=bench last=50800 min=43000 max=51500 samples=47 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: BENCH label="Physical bare metal (unvalidated thermal)" env=physical-bare-metal evidence=PhysicalDevice backend=aarch64-neon-dotprod-fp16 workers=4 runs=3 peak_alloc=691009205
+BMLLM: PROFILE mode=bench label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":85287569739,"fs_mount_ns":58262604,"model_discovery_ns":null,"model_load_ns":16131068125,"model_load_bytes":547308096,"storage_bytes_per_s":56307878.00636273,"tokenization_ns":2349062,"tokenization_tokens":512,"prefill_ns":24728753958,"prefill_tokens":1536,"prompt_tok_s":62.11392626611049,"ttft_ns":8244899792,"ttft_ms":8244.899792,"decode_ns":9990355825,"decode_tokens":189,"decode_tok_s":18.918245086630836,"layer_ns":[1795808791,1786722511,1786371506,1825801243,1561273319,1786481326,1564614781,1808453697,1785074948,1572373176,1569591927,1896778908,1558485386,1557621501,1789530414,1810242504,1555685768,1796268337,1553518322,1813826951,1789880979,1786322807,1786654437,6807251774],"layer_calls":[380,380,380,380,380,380,380,380,380,380,380,380,380,380,380,380,380,380,380,380,380,380,380,380],"peak_heap_bytes":691009205,"kv_cache_bytes":120864768,"kv_cache_used_tokens":576,"kv_cache_capacity_tokens":4096,"kv_cache_used_permille":140,"alloc_failures":0}
+BMLLM-RESULT-BEGIN name=benchmark.json len=10240 crc32=0x7f22519b
+eyJzY2hlbWFfdmVyc2lvbiI6MiwiZGV2aWNlIjoieGlhb21pLWFsaW90aCIsImhhcmR3YXJlX3Zh
+cmlhbnQiOm51bGwsImJvb3RfZW52IjoicGh5c2ljYWwtYmFyZS1tZXRhbCIsImZpcm13YXJlIjpu
+dWxsLCJnaXRfY29tbWl0IjoiMDI4Y2Y4NTU5NWI5ODUzNWU1NGVjMDM1ZDY0OGZmNWRkM2JlYjQ2
+MyIsImJ1aWxkX2lkIjoiMC4xLjArZzAyOGNmODU1OTViOS1yZWxlYXNlIiwiY29tcGlsZXIiOiJy
+dXN0YyAxLjk0LjEgKGU0MDg5NDdiZiAyMDI2LTAzLTI1KSIsInRhcmdldF9mZWF0dXJlcyI6Im5l
+b24iLCJjcHVfZmVhdHVyZXMiOnsibmVvbiI6dHJ1ZSwiZnAxNiI6dHJ1ZSwiZG90cHJvZCI6dHJ1
+ZSwiaThtbSI6ZmFsc2UsInN2ZSI6ZmFsc2V9LCJiYWNrZW5kIjoiYWFyY2g2NC1uZW9uLWRvdHBy
+b2QtZnAxNiIsIm1vZGVsX3NoYTI1NiI6ImI5NzQyMTE0OTY5ZGY2MTA0NjQ2Y2IwOWQ4NmJjNmJk
+ZWY5ZWFhOGYwNjk3MzNiN2NhMDYzN2E5YWQzNmIyM2MiLCJtb2RlbF9hcmNoIjoicXdlbjM1Iiwi
+cXVhbnRpemF0aW9uIjoiZjMyLHE0X2sscTZfayIsInByb21wdF9zaGEyNTYiOiI2YjM4ZGE3ZTM2
+N2RmMjgyNDAwMmMwMTA0NWQ2ZTBjODZjMjI1OGM0MjRmOTBlNGUxNjkwZTU5MGU5MzVlOWU5Iiwi
+Y29uZmlnIjp7InByb21wdF90b2tlbnMiOlsxMjE2Miw1MDI4LDI2NCw4NTQsMTAxNyw1NTcsMjY0
+LDI1MjYsMzI0LDU1OTY1LDM4MywyNjQsODk3MjEsMTI1NTIsMTMsNjk4MywxMTEyOSwyNzksNTE2
+MjQsNDI5NDIsMjc5LDk1MDYsMzAxMjksMzIxLDEyNjQ3LDI3OSwyNzA1Niw3NDgsNDIxLDMwNTky
+LDEzNjIsMTQyMyw4MzYsMTU2MCwyMDQ2LDE0NzIsMjc5LDYxMjEsMjkxOSwxMyw1NjEsMTIwOCwz
+MDMsMjc5LDEzNzIxLDIxMTE4LDI3OSw1MTYyNCwxNTIxLDI3OSwzMDAwLDI0OTYsNDQ5MCwxMSwx
+NDQyLDk0OCw0MjA0NiwzMzc1NywyNzksMTA3MDgsMzIxLDEwODQ5LDk0NjksMjc5LDg3MjAsMTMs
+MzY0OCwxMjA1MCw2MzUzLDI2NCwzNzc3LDM2MTYsMTExMzYsNDQwLDI2NCwxOTM0MCwxNDg4Miwz
+MjEsNDQzOSwyNzksNTE2MjQsMTIwNCwyNzksMjcwNTYsNjIzNywxMywxMjE2LDgyODAsMTAyNCwy
+NzksMzQ4NDQsMzkxNDcsMTEsMjc5LDQxMDEsMjg4LDgzOSwzMjEsMjc5LDEyNDgsMzIzMTMsNDIx
+LDYzMTYsMjc5LDIxNzIsMTc3OTYsMTMsMjgzOCwzMjU3NywxNTA2MCwzMjEsNTk0NywxMzk2LDc0
+NzIsMzAzLDI2NCwzNTkzNSwxMywyODQ0LDM2MDMsMjc5LDk2NjIsNTkyNCwxNTc2NiwxMDU2LDUz
+MTYsMTM2Miw1OTA5LDExLDMyMSwxNjM4MiwyMTUwNCw0MDIyLDMwMDY1LDIyNzIsMjc5LDIyMzE3
+LDEzLDU2MSw1MTYyNCwxOTAxMywzMzIwNiwzMjEsMTQ5MzYsMjc5LDIyNjkwLDIyNDI0LDM4MDgs
+Mjc5LDIyMDAyLDEzNDUsMjc5LDM2MTYsODM0MSwyNzksMzgwNywxOTA3NCwzMDMsMjc5LDI1NDUs
+NDI1NTgsMTMsMjMzMiwzNzExOSwxMSwyMjUwLDE5MzQwLDMwNTkyLDU3NDMsMjAzNTksMzEwLDI3
+OSw1NDUxNywxMyw1NjEsNTg3NzIsNjg5NSwxNTUzMCwzMjEsNzk0OCwxNDc5OSwzMTAsMjc5LDIw
+NjE4LDExLDMyMSwyNzksNTE2MjQsMzEyNSwxMDcwLDQyMSwyNzksMzAwMCw0NDMzMSwzMTAsNDg1
+OCw4NTIsNDAzMDAsMzY0LDQyNCwxMyw1MzY5LDQyMSwxODM0LDM4MywxMSwyNzksMzYxNiwxMTY1
+MywyNzksMTI1NTIsMTc1NCwxOTM2LDMyMSw5MjE4LDMxMCwxMDY5MSwyNzksMjg4LDgzOSwxMSw0
+MjU3MiwyNzksMzkxNDcsMzIxLDEzMDEsMjc5LDg4MzEsNDk0LDI3OSwyODU1MiwxMywyMTYyMiwy
+ODQzLDEyOTIsNTkyNCwyNzksNTE2MjQsMTEzMzksMTEsMzIxLDI3NDgsMzU3MSwzMTAsMjQ2Niwx
+MDI0LDEyMDQsMjc5LDI3MDU2LDYyMzcsMTMsMjgzOCwyNTkwLDE4MDE4LDI3OSwxNzg4LDE1NjAs
+MjUsMjY0LDIzMjcxLDMwMDAsMTEsMjY0LDE2MDk3LDEzNzUsMzIxLDI2NCw3OTQ4LDQ1OTMsNTEz
+LDMyMTMsMzEwLDgyMTQsMjY0LDE0ODgyLDIwNDYsMTMsMTk4LDEyMTYyLDUwMjgsMjY0LDg1NCwx
+MDE3LDU1NywyNjQsMjUyNiwzMjQsNTU5NjUsMzgzLDI2NCw4OTcyMSwxMjU1MiwxMyw2OTgzLDEx
+MTI5LDI3OSw1MTYyNCw0Mjk0MiwyNzksOTUwNiwzMDEyOSwzMjEsMTI2NDcsMjc5LDI3MDU2LDc0
+OCw0MjEsMzA1OTIsMTM2MiwxNDIzLDgzNiwxNTYwLDIwNDYsMTQ3MiwyNzksNjEyMSwyOTE5LDEz
+LDU2MSwxMjA4LDMwMywyNzksMTM3MjEsMjExMTgsMjc5LDUxNjI0LDE1MjEsMjc5LDMwMDAsMjQ5
+Niw0NDkwLDExLDE0NDIsOTQ4LDQyMDQ2LDMzNzU3LDI3OSwxMDcwOCwzMjEsMTA4NDksOTQ2OSwy
+NzksODcyMCwxMywzNjQ4LDEyMDUwLDYzNTMsMjY0LDM3NzcsMzYxNiwxMTEzNiw0NDAsMjY0LDE5
+MzQwLDE0ODgyLDMyMSw0NDM5LDI3OSw1MTYyNCwxMjA0LDI3OSwyNzA1Niw2MjM3LDEzLDEyMTYs
+ODI4MCwxMDI0LDI3OSwzNDg0NCwzOTE0NywxMSwyNzksNDEwMSwyODgsODM5LDMyMSwyNzksMTI0
+OCwzMjMxMyw0MjEsNjMxNiwyNzksMjE3MiwxNzc5NiwxMywyODM4LDMyNTc3LDE1MDYwLDMyMSw1
+OTQ3LDEzOTYsNzQ3MiwzMDMsMjY0LDM1OTM1LDEzLDI4NDQsMzYwMywyNzksOTY2Miw1OTI0LDE1
+NzY2LDEwNTYsNTMxNiwxMzYyLDU5MDksMTEsMzIxLDE2MzgyLDIxNTA0LDQwMjIsMzAwNjUsMjI3
+MiwyNzksMjIzMTcsMTMsNTYxLDUxNjI0LDE5MDEzLDMzMjA2LDMyMSwxNDkzNiwyNzksMjI2OTAs
+MjI0MjQsMzgwOCwyNzksMjIwMDIsMTM0NSwyNzksMzYxNiw4MzQxLDI3OSwzODA3LDE5MDc0LDMw
+MywyNzksMjU0NSw0MjU1OCwxMywyMzMyLDM3MTE5LDExLDIyNTAsMTkzNDAsMzA1OTIsNTc0Mywy
+MDM1OSwzMTAsMjc5LDU0NTE3LDEzLDU2MSw1ODc3Miw2ODk1LDE1NTMwLDMyMSw3OTQ4LDE0Nzk5
+LDMxMCwyNzksMjA2MTgsMTEsMzIxLDI3OSw1MTYyNCwzMTI1LDEwNzAsNDIxLDI3OSwzMDAwLDQ0
+MzMxLDMxMCw0ODU4LDg1Miw0MDMwMCwzNjQsNDI0LDEzLDUzNjksNDIxLDE4MzQsMzgzLDExLDI3
+OSwzNjE2LDExNjUzLDI3OSwxMjU1MiwxNzU0LDE5MzYsMzIxLDkyMTgsMzEwLDEwNjkxLDI3OSwy
+ODgsODM5LDExLDQyNTcyLDI3OSwzOTE0NywzMjEsMTMwMSwyNzksODgzMSw0OTQsMjc5LDI4NTUy
+LDEzLDIxNjIyLDI4NDNdLCJvdXRwdXRfdG9rZW5zIjo2NCwiY29udGV4dF9sZW4iOjQwOTYsIndv
+cmtlcnMiOjQsIndhcm11cF9ydW5zIjoxLCJtZWFzdXJlZF9ydW5zIjozLCJzYW1wbGVyIjp7InRl
+bXBlcmF0dXJlIjowLCJ0b3BfayI6MCwidG9wX3AiOjEsInNlZWQiOjB9LCJzdG9wX2F0X2VvcyI6
+ZmFsc2UsInVpX2VuYWJsZWQiOmZhbHNlfSwibW9kZWxfbG9hZF9ucyI6MTYxMzEwNjgwNzMsImVu
+Z2luZV9pbml0X25zIjoxMzU1OTQyOCwid2VpZ2h0X2J5dGVzIjo1MzYzNDc5MDQsImt2X2NhY2hl
+X2J5dGVzIjoxMjA4NjQ3NjgsInNjcmF0Y2hfYnl0ZXMiOjM2MjQyMzYsInBlYWtfZW5naW5lX2Fs
+bG9jX2J5dGVzIjoxMjQ0ODk3NzIsInN5c3RlbV9hdmFpbGFibGVfYnl0ZXMiOm51bGwsInJ1bnMi
+Olt7InByZWZpbGxfbnMiOjgyNDMwODI0NDgsInR0ZnRfbnMiOjgyNDQ3NTM1OTQsInRva2VuX2xh
+dGVuY2llc19ucyI6WzUyNDk3MDgzLDUyNDc4ODAyLDUyNTY1ODg1LDUyNDI3OTE3LDU0MDMzMTI1
+LDUyNDc0NDc5LDUyNTAwMDUyLDUyNTQ3OTY4LDUyNDg3MDMxLDUyNDk5NzkyLDUyNDk5NDI3LDUy
+NjA4OTU5LDUyNTE4MTI1LDUyNDQ5MjE5LDUyNTU1OTM4LDUyNTg4MTI1LDUyNjQyNzYxLDUyNDc4
+Mzg1LDUyNTUzMTc3LDUyNTk1MjYwLDUyNTY0MTE1LDUyNTcwMzY0LDUyNjQ5ODQ0LDU0MDYxNDA2
+LDUyNTk2MTQ2LDUyNTUxNTYzLDUyNzA1MTA0LDUyNzcwODMzLDUyNjQwMzEzLDUyODM3OTE3LDUy
+NjI1MDUzLDUyNjM4OTU4LDUyODU5NzQwLDUyODIzNTQyLDUyNjQ4MjgxLDUyODE4NjQ2LDUyNjU1
+NDY4LDUyNzM0MzIzLDUyNzkxMzAyLDUyNzYzMjgxLDUyNzU0MjE4LDUyODU5NDc5LDU0MzY4OTA2
+LDUyODE0NDI3LDUyODQ2MTk4LDUyODM5MjcxLDUyNzc4NTk0LDUyODc2OTc5LDUyNzQwNTIxLDUy
+OTIzMTI1LDUyODU5NzkxLDUyODgxODIzLDUyNzg5NDc5LDUyODQ1OTM3LDUyOTMxODc1LDUyOTkw
+NTczLDUyODkxNTEwLDUyOTU2MjUwLDUyOTQzNTQxLDUyODc3ODY1LDUyOTM2NjE0LDU0NTIyODEy
+LDUzMDAwODg2XSwiZ2VuZXJhdGVkIjpbMTI5Miw1OTI0LDI3OSw1MTYyNCwxMTMzOSwxMSwzMjEs
+Mjc0OCwzNTcxLDMxMCwyNDY2LDEwMjQsMTIwNCwyNzksMjcwNTYsNjIzNywxMywyODM4LDI1OTAs
+MTgwMTgsMjc5LDE3ODgsMTU2MCwyNSwyNjQsMjMyNzEsMzAwMCwxMSwyNjQsMTYwOTcsMTM3NSwz
+MjEsMjY0LDc5NDgsNDU5Myw1MTMsMzIxMywzMTAsODIxNCwyNjQsMTQ4ODIsMjA0NiwxMywxOTgs
+MTIxNjIsNTAyOCwyNjQsODU0LDEwMTcsNTU3LDI2NCwyNTI2LDMyNCw1NTk2NSwzODMsMjY0LDg5
+NzIxLDEyNTUyLDEzLDY5ODMsMTExMjksMjc5LDUxNjI0LDQyOTQyXSwidGVtcGVyYXR1cmVfc3Rh
+cnRfbWMiOjQ5NjAwLCJ0ZW1wZXJhdHVyZV9lbmRfbWMiOjUwNDAwLCJ0ZW1wZXJhdHVyZV9taW5f
+bWMiOjQ4MDAwLCJ0ZW1wZXJhdHVyZV9tYXhfbWMiOjUwNDAwLCJ0ZW1wZXJhdHVyZV9zYW1wbGVz
+Ijo4MiwiY3B1X2toel9zdGFydCI6bnVsbCwiY3B1X2toel9lbmQiOm51bGwsImNwdV9raHpfbWlu
+IjpudWxsLCJjcHVfa2h6X21heCI6bnVsbCwiY3B1X2toel9zYW1wbGVzIjowLCJjYW5jZWxsZWQi
+OmZhbHNlfSx7InByZWZpbGxfbnMiOjgyNDI1OTkzNzQsInR0ZnRfbnMiOjgyNDM5NzUyMDgsInRv
+a2VuX2xhdGVuY2llc19ucyI6WzUyNDU5MDEwLDUyNDU3NjU2LDUyNDk1OTM3LDUyNDY4ODAyLDUy
+NDMxNTYyLDUyNTE2NTYyLDUyNTcwNzI5LDUyNTA2NjE1LDUyNTkxOTI3LDUyNTc2MjUwLDUyNjQ3
+OTY5LDUyNDEwMDAwLDUyNTYwMDUyLDU0MDkwMDUyLDUyNjY4ODU0LDUyNDk4MTI1LDUyNjI4NDM4
+LDUyNjEwMTA0LDUyNzU1MzEyLDUyNTc4MTI1LDUyNjE0MDEwLDUyNjczNDM4LDUyNjE1Njc3LDUy
+NjIzMjgxLDUyNjI1NjI1LDUyNzQ2ODc1LDUyNzUyMTM1LDUyNjQzODAyLDUyNjkwMzY1LDUyNjM4
+MDIxLDUyNjc1Njc3LDUyNzk4MzM0LDU0MzkyMjkyLDUyNzk0NzM5LDUyNzE4MDIxLDUyNjgzMjgx
+LDUyNzM3Mzk2LDUyNzk3MjkyLDUyNjIwMjYxLDUyNzc1MzEzLDUyODA1MTA1LDUyODM4MzMzLDUy
+Nzg1MjA5LDUyODQ5NDc5LDUyODUzOTA2LDUyODk5NTMxLDUyODQyOTY5LDUyNzMyMzk2LDUyODQz
+MTI1LDUyNzM2ODIzLDUyOTI1NTczLDU0MzU4OTA2LDUyODkyNTUyLDUyODkzMTI1LDUyODQ5NTgz
+LDUyODQ4MTc3LDUyOTE0ODQzLDUyOTQyNzA4LDUyOTQ1MDAwLDUyOTg2MzAyLDUyOTI4ODU0LDUz
+MDIyNzYwLDUyOTE1MTA0XSwiZ2VuZXJhdGVkIjpbMTI5Miw1OTI0LDI3OSw1MTYyNCwxMTMzOSwx
+MSwzMjEsMjc0OCwzNTcxLDMxMCwyNDY2LDEwMjQsMTIwNCwyNzksMjcwNTYsNjIzNywxMywyODM4
+LDI1OTAsMTgwMTgsMjc5LDE3ODgsMTU2MCwyNSwyNjQsMjMyNzEsMzAwMCwxMSwyNjQsMTYwOTcs
+MTM3NSwzMjEsMjY0LDc5NDgsNDU5Myw1MTMsMzIxMywzMTAsODIxNCwyNjQsMTQ4ODIsMjA0Niwx
+MywxOTgsMTIxNjIsNTAyOCwyNjQsODU0LDEwMTcsNTU3LDI2NCwyNTI2LDMyNCw1NTk2NSwzODMs
+MjY0LDg5NzIxLDEyNTUyLDEzLDY5ODMsMTExMjksMjc5LDUxNjI0LDQyOTQyXSwidGVtcGVyYXR1
+cmVfc3RhcnRfbWMiOjUwMDAwLCJ0ZW1wZXJhdHVyZV9lbmRfbWMiOjUwODAwLCJ0ZW1wZXJhdHVy
+ZV9taW5fbWMiOjQ4NDAwLCJ0ZW1wZXJhdHVyZV9tYXhfbWMiOjUwODAwLCJ0ZW1wZXJhdHVyZV9z
+YW1wbGVzIjo4MiwiY3B1X2toel9zdGFydCI6bnVsbCwiY3B1X2toel9lbmQiOm51bGwsImNwdV9r
+aHpfbWluIjpudWxsLCJjcHVfa2h6X21heCI6bnVsbCwiY3B1X2toel9zYW1wbGVzIjowLCJjYW5j
+ZWxsZWQiOmZhbHNlfSx7InByZWZpbGxfbnMiOjgyNDMwNzIxMzYsInR0ZnRfbnMiOjgyNDQ4OTk3
+OTIsInRva2VuX2xhdGVuY2llc19ucyI6WzUyNDk5OTQ4LDUyNDUzMDIxLDUyNDA1ODMzLDUyMzQ4
+NDg5LDU0MDIxOTc5LDUyNDU4MTc3LDUyNjA4ODU0LDUyNTkxOTc5LDUyNTE3NTAwLDUyNDk0ODk2
+LDUyNTQ0MjcxLDUyNDkwNjI1LDUyNTM3MzQ0LDUyNjE1OTM3LDUyNTk2MDk0LDUyNTc2NzcxLDUy
+NDY3OTE2LDUyNzM1NzgxLDUyNjE2ODIzLDUyNzA4MDIxLDUyNjU0ODQzLDUyNTQ1NTIxLDUyNTc1
+ODg2LDU0MDU4NzUwLDUyNjYxODIzLDUyNjkwNzI5LDUyNjI3NjU2LDUyNjQxNTYzLDUyNzQyOTY4
+LDUyNzk2MDk0LDUyNzk0NDI3LDUyNzI0MDEwLDUyNjQzNzUwLDUyODE2OTI3LDUyNjI4NDM4LDUy
+NzU4NDkwLDUyODEwODg1LDUyODQ3ODY0LDUyNzcyOTE3LDUyNzMwOTg5LDUyNzY3MjkyLDUyOTAw
+OTM3LDU0MjcyMzk2LDUyODI0NDc5LDUyODQ1NzgyLDUyNzUxOTc5LDUyODY2MjUwLDUyNzgxNDA2
+LDUyODc2NzE4LDUyNzg0NzkyLDUyODQ0MDYyLDUyOTA3MDgzLDUyODg3MDg0LDUyOTE2NzE5LDUy
+OTA5NTMxLDUyODcxMzAyLDUyOTI3MzQ0LDUyOTYyNzA4LDUyOTM5MjE5LDUzMDA2NTExLDUzMDI3
+MjM5LDY1MzcyNjA0LDUzMDEwOTM3XSwiZ2VuZXJhdGVkIjpbMTI5Miw1OTI0LDI3OSw1MTYyNCwx
+MTMzOSwxMSwzMjEsMjc0OCwzNTcxLDMxMCwyNDY2LDEwMjQsMTIwNCwyNzksMjcwNTYsNjIzNywx
+MywyODM4LDI1OTAsMTgwMTgsMjc5LDE3ODgsMTU2MCwyNSwyNjQsMjMyNzEsMzAwMCwxMSwyNjQs
+MTYwOTcsMTM3NSwzMjEsMjY0LDc5NDgsNDU5Myw1MTMsMzIxMywzMTAsODIxNCwyNjQsMTQ4ODIs
+MjA0NiwxMywxOTgsMTIxNjIsNTAyOCwyNjQsODU0LDEwMTcsNTU3LDI2NCwyNTI2LDMyNCw1NTk2
+NSwzODMsMjY0LDg5NzIxLDEyNTUyLDEzLDY5ODMsMTExMjksMjc5LDUxNjI0LDQyOTQyXSwidGVt
+cGVyYXR1cmVfc3RhcnRfbWMiOjUwODAwLCJ0ZW1wZXJhdHVyZV9lbmRfbWMiOjUxNTAwLCJ0ZW1w
+ZXJhdHVyZV9taW5fbWMiOjQ4ODAwLCJ0ZW1wZXJhdHVyZV9tYXhfbWMiOjUxNTAwLCJ0ZW1wZXJh
+dHVyZV9zYW1wbGVzIjo4MiwiY3B1X2toel9zdGFydCI6bnVsbCwiY3B1X2toel9lbmQiOm51bGws
+ImNwdV9raHpfbWluIjpudWxsLCJjcHVfa2h6X21heCI6bnVsbCwiY3B1X2toel9zYW1wbGVzIjow
+LCJjYW5jZWxsZWQiOmZhbHNlfV0sImVuZXJneV9tZXRob2QiOiJub3QtbWVhc3VyZWQiLCJlbmVy
+Z3lfYm91bmRhcnkiOm51bGwsImVuZXJneV9qb3VsZXMiOm51bGwsImV2aWRlbmNlIjoicGh5c2lj
+YWwtZGV2aWNlIiwiZmFpbHVyZSI6bnVsbCwicHJvdmVuYW5jZSI6eyJnaXRfcmV2aXNpb24iOnsi
+c3RhdHVzIjoibWVhc3VyZWQiLCJ2YWx1ZSI6IjAyOGNmODU1OTViOTg1MzVlNTRlYzAzNWQ2NDhm
+ZjVkZDNiZWI0NjMifSwic291cmNlX3RyZWVfaGFzaCI6eyJzdGF0dXMiOiJtZWFzdXJlZCIsInZh
+bHVlIjoiMDc5ZjBjMzJlNGM1NTAzYWUxNzYxYzExYTc1YjU1ODdjODQzMDJjNCJ9LCJzb3VyY2Vf
+dHJlZV9kaXJ0eSI6eyJzdGF0dXMiOiJtZWFzdXJlZCIsInZhbHVlIjpmYWxzZX0sImJ1aWxkX3By
+b2ZpbGUiOnsic3RhdHVzIjoibWVhc3VyZWQiLCJ2YWx1ZSI6InJlbGVhc2UifSwiYnVpbGRfZmVh
+dHVyZXMiOnsic3RhdHVzIjoibWVhc3VyZWQiLCJ2YWx1ZSI6WyJhbGlvdGgiXX0sImJ1aWxkX3Rh
+cmdldCI6eyJzdGF0dXMiOiJtZWFzdXJlZCIsInZhbHVlIjoiYWFyY2g2NC11bmtub3duLW5vbmUi
+fSwicnVzdGNfdmVyc2lvbiI6eyJzdGF0dXMiOiJtZWFzdXJlZCIsInZhbHVlIjoicnVzdGMgMS45
+NC4xIChlNDA4OTQ3YmYgMjAyNi0wMy0yNSkifSwibW9kZWxfc2hhMjU2Ijp7InN0YXR1cyI6Im1l
+YXN1cmVkIiwidmFsdWUiOiJiOTc0MjExNDk2OWRmNjEwNDY0NmNiMDlkODZiYzZiZGVmOWVhYThm
+MDY5NzMzYjdjYTA2MzdhOWFkMzZiMjNjIn0sInByb21wdF9zaGEyNTYiOnsic3RhdHVzIjoibWVh
+c3VyZWQiLCJ2YWx1ZSI6IjZiMzhkYTdlMzY3ZGYyODI0MDAyYzAxMDQ1ZDZlMGM4NmMyMjU4YzQy
+NGY5MGU0ZTE2OTBlNTkwZTkzNWU5ZTkifSwiYmluYXJ5X3NoYTI1NiI6eyJzdGF0dXMiOiJ1bmF2
+YWlsYWJsZSIsInJlYXNvbiI6ImJpbmFyeV9zaGEyNTYgKHNldCBCTUxMTV9CSU5BUllfU0hBMjU2
+IG9yIGZpbGwgYXQgcnVudGltZSkgaXMgbWlzc2luZyBvciBub3QgYSA2NC1oZXggU0hBLTI1NiBk
+aWdlc3QifSwiYm9vdF9pbWFnZV9zaGEyNTYiOnsic3RhdHVzIjoidW5hdmFpbGFibGUiLCJyZWFz
+b24iOiJib290LWltYWdlIGhhc2ggd2FzIG5vdCBtZWFzdXJlZCBieSB0aGlzIGNhbGxlciJ9LCJj
+YW1wYWlnbl9pZCI6eyJzdGF0dXMiOiJ1bmF2YWlsYWJsZSIsInJlYXNvbiI6ImNhbXBhaWduIElE
+IHdhcyBub3Qgc2V0IGJ5IHRoZSBiZW5jaG1hcmsgY2FsbGVyIn0sImNwdV90b3BvbG9neSI6eyJz
+dGF0dXMiOiJtZWFzdXJlZCIsInZhbHVlIjpbeyJjcHUiOjAsIm1waWRyIjowLCJjbHVzdGVyIjpu
+dWxsLCJwYXJ0IjpudWxsLCJtYXhfa2h6IjpudWxsfSx7ImNwdSI6MSwibXBpZHIiOjI1NiwiY2x1
+c3RlciI6bnVsbCwicGFydCI6bnVsbCwibWF4X2toeiI6bnVsbH0seyJjcHUiOjIsIm1waWRyIjo1
+MTIsImNsdXN0ZXIiOm51bGwsInBhcnQiOm51bGwsIm1heF9raHoiOm51bGx9LHsiY3B1IjozLCJt
+cGlkciI6NzY4LCJjbHVzdGVyIjpudWxsLCJwYXJ0IjpudWxsLCJtYXhfa2h6IjpudWxsfSx7ImNw
+dSI6NCwibXBpZHIiOjEwMjQsImNsdXN0ZXIiOm51bGwsInBhcnQiOiJDb3J0ZXgtQTc3IiwibWF4
+X2toeiI6bnVsbH0seyJjcHUiOjUsIm1waWRyIjoxMjgwLCJjbHVzdGVyIjpudWxsLCJwYXJ0Ijoi
+Q29ydGV4LUE3NyIsIm1heF9raHoiOm51bGx9LHsiY3B1Ijo2LCJtcGlkciI6MTUzNiwiY2x1c3Rl
+ciI6bnVsbCwicGFydCI6IkNvcnRleC1BNzciLCJtYXhfa2h6IjpudWxsfSx7ImNwdSI6NywibXBp
+ZHIiOjE3OTIsImNsdXN0ZXIiOm51bGwsInBhcnQiOiJDb3J0ZXgtQTc3IiwibWF4X2toeiI6bnVs
+bH1dfSwid29ya2VyX2FmZmluaXR5Ijp7InN0YXR1cyI6Im1lYXN1cmVkIiwidmFsdWUiOnsibWFp
+bl9jb3JlIjo3LCJwb29sX21hc2siOiIweDcwIiwid29ya2VycyI6NH19LCJmcmVxdWVuY3lfb2Jz
+ZXJ2YXRpb25zIjp7InN0YXR1cyI6InVuYXZhaWxhYmxlIiwicmVhc29uIjoibm8gQ1BVIGZyZXF1
+ZW5jeSBzYW1wbGVzIHdlcmUgcmVjb3JkZWQgZHVyaW5nIHRoZSBtZWFzdXJlZCBydW5zIn0sInRo
+ZXJtYWxfb2JzZXJ2YXRpb25zIjp7InN0YXR1cyI6Im1lYXN1cmVkIiwidmFsdWUiOnsic3RhcnRf
+bWMiOls0OTYwMCw1MDAwMCw1MDgwMF0sImVuZF9tYyI6WzUwNDAwLDUwODAwLDUxNTAwXSwibWlu
+X21jIjo0ODAwMCwibWF4X21jIjo1MTUwMH19LCJldmlkZW5jZV9jbGFzc2lmaWNhdGlvbiI6eyJz
+dGF0dXMiOiJtZWFzdXJlZCIsInZhbHVlIjoicGh5c2ljYWwtZGV2aWNlIn0sImVudmlyb25tZW50
+X2NsYXNzIjp7InN0YXR1cyI6Im1lYXN1cmVkIiwidmFsdWUiOiJwaHlzaWNhbF9iYXJlX21ldGFs
+In0sIm1vZGVsX2ZpbmdlcnByaW50Ijp7InN0YXR1cyI6Im1lYXN1cmVkIiwidmFsdWUiOiJiOTc0
+MjExNDk2OWRmNjEwNDY0NmNiMDlkODZiYzZiZGVmOWVhYThmMDY5NzMzYjdjYTA2MzdhOWFkMzZi
+MjNjIn0sInByb21wdF90b2tlbl9pZHMiOnsic3RhdHVzIjoibWVhc3VyZWQiLCJ2YWx1ZSI6IjZi
+MzhkYTdlMzY3ZGYyODI0MDAyYzAxMDQ1ZDZlMGM4NmMyMjU4YzQyNGY5MGU0ZTE2OTBlNTkwZTkz
+NWU5ZTkifSwiY29udGV4dF9sZW4iOnsic3RhdHVzIjoibWVhc3VyZWQiLCJ2YWx1ZSI6NDA5Nn0s
+IndvcmtlcnMiOnsic3RhdHVzIjoibWVhc3VyZWQiLCJ2YWx1ZSI6NH0sImJhY2tlbmQiOnsic3Rh
+dHVzIjoibWVhc3VyZWQiLCJ2YWx1ZSI6ImFhcmNoNjQtbmVvbi1kb3Rwcm9kLWZwMTYifSwiYmFj
+a2VuZF9mYWxsYmFjayI6eyJzdGF0dXMiOiJtZWFzdXJlZCIsInZhbHVlIjpmYWxzZX0sIndlaWdo
+dF9sYXlvdXQiOnsic3RhdHVzIjoibWVhc3VyZWQiLCJ2YWx1ZSI6ImYzMixxNF9rLHE2X2sifSwi
+Y3B1X2FmZmluaXR5Ijp7InN0YXR1cyI6Im1lYXN1cmVkIiwidmFsdWUiOiI0LDUsNiw3In0sInRo
+ZXJtYWxfc2Vuc29yIjp7InN0YXR1cyI6Im1lYXN1cmVkIiwidmFsdWUiOiJ0c2VuczA6Y3B1LWhv
+dHRlc3QifSwidGhlcm1hbF9ib3VuZGFyeSI6eyJzdGF0dXMiOiJtZWFzdXJlZCIsInZhbHVlIjoi
+cGxhdGZvcm0gVGhlcm1hbFNlbnNvciBzYW1wbGVkIGF0IHJlcGV0aXRpb24gc3RhcnQsIGVhY2gg
+Ym91bmRlZCBwcmVmaWxsL2RlY29kZSBzdGVwIGJvdW5kYXJ5IGJlZm9yZSB0aW1lZCB3b3JrLCBh
+bmQgcmVwZXRpdGlvbiBlbmQifX0sIndvcmtsb2FkIjpudWxsfQ==
+BMLLM-RESULT-END name=benchmark.json crc32=0x7f22519b
+BMLLM: BENCH result_export=true status=sent via serial (10240 bytes, crc32=0x7f22519b)
+BMLLM-JSON-BEGIN
+{"schema_version":2,"device":"xiaomi-alioth","hardware_variant":null,"boot_env":"physical-bare-metal","firmware":null,"git_commit":"028cf85595b98535e54ec035d648ff5dd3beb463","build_id":"0.1.0+g028cf85595b9-release","compiler":"rustc 1.94.1 (e408947bf 2026-03-25)","target_features":"neon","cpu_features":{"neon":true,"fp16":true,"dotprod":true,"i8mm":false,"sve":false},"backend":"aarch64-neon-dotprod-fp16","model_sha256":"b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c","model_arch":"qwen35","quantization":"f32,q4_k,q6_k","prompt_sha256":"6b38da7e367df2824002c01045d6e0c86c2258c424f90e4e1690e590e935e9e9","config":{"prompt_tokens":[12162,5028,264,854,1017,557,264,2526,324,55965,383,264,89721,12552,13,6983,11129,279,51624,42942,279,9506,30129,321,12647,279,27056,748,421,30592,1362,1423,836,1560,2046,1472,279,6121,2919,13,561,1208,303,279,13721,21118,279,51624,1521,279,3000,2496,4490,11,1442,948,42046,33757,279,10708,321,10849,9469,279,8720,13,3648,12050,6353,264,3777,3616,11136,440,264,19340,14882,321,4439,279,51624,1204,279,27056,6237,13,1216,8280,1024,279,34844,39147,11,279,4101,288,839,321,279,1248,32313,421,6316,279,2172,17796,13,2838,32577,15060,321,5947,1396,7472,303,264,35935,13,2844,3603,279,9662,5924,15766,1056,5316,1362,5909,11,321,16382,21504,4022,30065,2272,279,22317,13,561,51624,19013,33206,321,14936,279,22690,22424,3808,279,22002,1345,279,3616,8341,279,3807,19074,303,279,2545,42558,13,2332,37119,11,2250,19340,30592,5743,20359,310,279,54517,13,561,58772,6895,15530,321,7948,14799,310,279,20618,11,321,279,51624,3125,1070,421,279,3000,44331,310,4858,852,40300,364,424,13,5369,421,1834,383,11,279,3616,11653,279,12552,1754,1936,321,9218,310,10691,279,288,839,11,42572,279,39147,321,1301,279,8831,494,279,28552,13,21622,2843,1292,5924,279,51624,11339,11,321,2748,3571,310,2466,1024,1204,279,27056,6237,13,2838,2590,18018,279,1788,1560,25,264,23271,3000,11,264,16097,1375,321,264,7948,4593,513,3213,310,8214,264,14882,2046,13,198,12162,5028,264,854,1017,557,264,2526,324,55965,383,264,89721,12552,13,6983,11129,279,51624,42942,279,9506,30129,321,12647,279,27056,748,421,30592,1362,1423,836,1560,2046,1472,279,6121,2919,13,561,1208,303,279,13721,21118,279,51624,1521,279,3000,2496,4490,11,1442,948,42046,33757,279,10708,321,10849,9469,279,8720,13,3648,12050,6353,264,3777,3616,11136,440,264,19340,14882,321,4439,279,51624,1204,279,27056,6237,13,1216,8280,1024,279,34844,39147,11,279,4101,288,839,321,279,1248,32313,421,6316,279,2172,17796,13,2838,32577,15060,321,5947,1396,7472,303,264,35935,13,2844,3603,279,9662,5924,15766,1056,5316,1362,5909,11,321,16382,21504,4022,30065,2272,279,22317,13,561,51624,19013,33206,321,14936,279,22690,22424,3808,279,22002,1345,279,3616,8341,279,3807,19074,303,279,2545,42558,13,2332,37119,11,2250,19340,30592,5743,20359,310,279,54517,13,561,58772,6895,15530,321,7948,14799,310,279,20618,11,321,279,51624,3125,1070,421,279,3000,44331,310,4858,852,40300,364,424,13,5369,421,1834,383,11,279,3616,11653,279,12552,1754,1936,321,9218,310,10691,279,288,839,11,42572,279,39147,321,1301,279,8831,494,279,28552,13,21622,2843],"output_tokens":64,"context_len":4096,"workers":4,"warmup_runs":1,"measured_runs":3,"sampler":{"temperature":0,"top_k":0,"top_p":1,"seed":0},"stop_at_eos":false,"ui_enabled":false},"model_load_ns":16131068073,"engine_init_ns":13559428,"weight_bytes":536347904,"kv_cache_bytes":120864768,"scratch_bytes":3624236,"peak_engine_alloc_bytes":124489772,"system_available_bytes":null,"runs":[{"prefill_ns":8243082448,"ttft_ns":8244753594,"token_latencies_ns":[52497083,52478802,52565885,52427917,54033125,52474479,52500052,52547968,52487031,52499792,52499427,52608959,52518125,52449219,52555938,52588125,52642761,52478385,52553177,52595260,52564115,52570364,52649844,54061406,52596146,52551563,52705104,52770833,52640313,52837917,52625053,52638958,52859740,52823542,52648281,52818646,52655468,52734323,52791302,52763281,52754218,52859479,54368906,52814427,52846198,52839271,52778594,52876979,52740521,52923125,52859791,52881823,52789479,52845937,52931875,52990573,52891510,52956250,52943541,52877865,52936614,54522812,53000886],"generated":[1292,5924,279,51624,11339,11,321,2748,3571,310,2466,1024,1204,279,27056,6237,13,2838,2590,18018,279,1788,1560,25,264,23271,3000,11,264,16097,1375,321,264,7948,4593,513,3213,310,8214,264,14882,2046,13,198,12162,5028,264,854,1017,557,264,2526,324,55965,383,264,89721,12552,13,6983,11129,279,51624,42942],"temperature_start_mc":49600,"temperature_end_mc":50400,"temperature_min_mc":48000,"temperature_max_mc":50400,"temperature_samples":82,"cpu_khz_start":null,"cpu_khz_end":null,"cpu_khz_min":null,"cpu_khz_max":null,"cpu_khz_samples":0,"cancelled":false},{"prefill_ns":8242599374,"ttft_ns":8243975208,"token_latencies_ns":[52459010,52457656,52495937,52468802,52431562,52516562,52570729,52506615,52591927,52576250,52647969,52410000,52560052,54090052,52668854,52498125,52628438,52610104,52755312,52578125,52614010,52673438,52615677,52623281,52625625,52746875,52752135,52643802,52690365,52638021,52675677,52798334,54392292,52794739,52718021,52683281,52737396,52797292,52620261,52775313,52805105,52838333,52785209,52849479,52853906,52899531,52842969,52732396,52843125,52736823,52925573,54358906,52892552,52893125,52849583,52848177,52914843,52942708,52945000,52986302,52928854,53022760,52915104],"generated":[1292,5924,279,51624,11339,11,321,2748,3571,310,2466,1024,1204,279,27056,6237,13,2838,2590,18018,279,1788,1560,25,264,23271,3000,11,264,16097,1375,321,264,7948,4593,513,3213,310,8214,264,14882,2046,13,198,12162,5028,264,854,1017,557,264,2526,324,55965,383,264,89721,12552,13,6983,11129,279,51624,42942],"temperature_start_mc":50000,"temperature_end_mc":50800,"temperature_min_mc":48400,"temperature_max_mc":50800,"temperature_samples":82,"cpu_khz_start":null,"cpu_khz_end":null,"cpu_khz_min":null,"cpu_khz_max":null,"cpu_khz_samples":0,"cancelled":false},{"prefill_ns":8243072136,"ttft_ns":8244899792,"token_latencies_ns":[52499948,52453021,52405833,52348489,54021979,52458177,52608854,52591979,52517500,52494896,52544271,52490625,52537344,52615937,52596094,52576771,52467916,52735781,52616823,52708021,52654843,52545521,52575886,54058750,52661823,52690729,52627656,52641563,52742968,52796094,52794427,52724010,52643750,52816927,52628438,52758490,52810885,52847864,52772917,52730989,52767292,52900937,54272396,52824479,52845782,52751979,52866250,52781406,52876718,52784792,52844062,52907083,52887084,52916719,52909531,52871302,52927344,52962708,52939219,53006511,53027239,65372604,53010937],"generated":[1292,5924,279,51624,11339,11,321,2748,3571,310,2466,1024,1204,279,27056,6237,13,2838,2590,18018,279,1788,1560,25,264,23271,3000,11,264,16097,1375,321,264,7948,4593,513,3213,310,8214,264,14882,2046,13,198,12162,5028,264,854,1017,557,264,2526,324,55965,383,264,89721,12552,13,6983,11129,279,51624,42942],"temperature_start_mc":50800,"temperature_end_mc":51500,"temperature_min_mc":48800,"temperature_max_mc":51500,"temperature_samples":82,"cpu_khz_start":null,"cpu_khz_end":null,"cpu_khz_min":null,"cpu_khz_max":null,"cpu_khz_samples":0,"cancelled":false}],"energy_method":"not-measured","energy_boundary":null,"energy_joules":null,"evidence":"physical-device","failure":null,"provenance":{"git_revision":{"status":"measured","value":"028cf85595b98535e54ec035d648ff5dd3beb463"},"source_tree_hash":{"status":"measured","value":"079f0c32e4c5503ae1761c11a75b5587c84302c4"},"source_tree_dirty":{"status":"measured","value":false},"build_profile":{"status":"measured","value":"release"},"build_features":{"status":"measured","value":["alioth"]},"build_target":{"status":"measured","value":"aarch64-unknown-none"},"rustc_version":{"status":"measured","value":"rustc 1.94.1 (e408947bf 2026-03-25)"},"model_sha256":{"status":"measured","value":"b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c"},"prompt_sha256":{"status":"measured","value":"6b38da7e367df2824002c01045d6e0c86c2258c424f90e4e1690e590e935e9e9"},"binary_sha256":{"status":"unavailable","reason":"binary_sha256 (set BMLLM_BINARY_SHA256 or fill at runtime) is missing or not a 64-hex SHA-256 digest"},"boot_image_sha256":{"status":"unavailable","reason":"boot-image hash was not measured by this caller"},"campaign_id":{"status":"unavailable","reason":"campaign ID was not set by the benchmark caller"},"cpu_topology":{"status":"measured","value":[{"cpu":0,"mpidr":0,"cluster":null,"part":null,"max_khz":null},{"cpu":1,"mpidr":256,"cluster":null,"part":null,"max_khz":null},{"cpu":2,"mpidr":512,"cluster":null,"part":null,"max_khz":null},{"cpu":3,"mpidr":768,"cluster":null,"part":null,"max_khz":null},{"cpu":4,"mpidr":1024,"cluster":null,"part":"Cortex-A77","max_khz":null},{"cpu":5,"mpidr":1280,"cluster":null,"part":"Cortex-A77","max_khz":null},{"cpu":6,"mpidr":1536,"cluster":null,"part":"Cortex-A77","max_khz":null},{"cpu":7,"mpidr":1792,"cluster":null,"part":"Cortex-A77","max_khz":null}]},"worker_affinity":{"status":"measured","value":{"main_core":7,"pool_mask":"0x70","workers":4}},"frequency_observations":{"status":"unavailable","reason":"no CPU frequency samples were recorded during the measured runs"},"thermal_observations":{"status":"measured","value":{"start_mc":[49600,50000,50800],"end_mc":[50400,50800,51500],"min_mc":48000,"max_mc":51500}},"evidence_classification":{"status":"measured","value":"physical-device"},"environment_class":{"status":"measured","value":"physical_bare_metal"},"model_fingerprint":{"status":"measured","value":"b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c"},"prompt_token_ids":{"status":"measured","value":"6b38da7e367df2824002c01045d6e0c86c2258c424f90e4e1690e590e935e9e9"},"context_len":{"status":"measured","value":4096},"workers":{"status":"measured","value":4},"backend":{"status":"measured","value":"aarch64-neon-dotprod-fp16"},"backend_fallback":{"status":"measured","value":false},"weight_layout":{"status":"measured","value":"f32,q4_k,q6_k"},"cpu_affinity":{"status":"measured","value":"4,5,6,7"},"thermal_sensor":{"status":"measured","value":"tsens0:cpu-hottest"},"thermal_boundary":{"status":"measured","value":"platform ThermalSensor sampled at repetition start, each bounded prefill/decode step boundary before timed work, and repetition end"}},"workload":null}
+BMLLM-JSON-END
+BMLLM: BENCH PASS
+BMLLM: alioth stage2 DONE; holding screen (hold Power 10-15 s to reset)
+BMLLM: cpufreq summary peak=51 C throttle_steps=0 ticks=6342 checks=127 no_reading=0
+BMLLM: cpufreq end silver cpu0-3: requested idx 3 = 614 MHz, running 614 MHz
+BMLLM: cpufreq end gold cpu4-6: requested idx 3 = 1056 MHz, running 1056 MHz
+BMLLM: cpufreq end prime cpu7: requested idx 3 = 1190 MHz, running 1190 MHz
+BMLLM: cpufreq end L3 cache: requested idx 3 = 614 MHz, running 614 MHz
+BMLLM: cpufreq end hottest CPU sensor 48 C
+BMLLM: holding; serial commands: 'reboot' | 'reboot bootloader'

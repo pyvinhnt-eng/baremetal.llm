@@ -517,6 +517,7 @@ fn q8_accel_config(fallback: FallbackPolicy) -> AcceleratorConfig {
         allow_f32_matmul: false,
         allow_q8_0_f32_matmul: true,
         allow_numeric_change: true,
+        allow_tq1_q8_k: false,
         fallback,
         max_wait_ticks: 60_000,
         device_buffer_alignment: Alignment::F32,
@@ -1636,6 +1637,10 @@ struct RecordingCpu {
 }
 
 impl compute::Backend for RecordingCpu {
+    fn lost(&self) -> bool {
+        false
+    }
+
     fn name(&self) -> &'static str {
         self.inner.name()
     }
@@ -1696,6 +1701,10 @@ struct F32ActivationQ8Cpu {
 }
 
 impl compute::Backend for F32ActivationQ8Cpu {
+    fn lost(&self) -> bool {
+        false
+    }
+
     fn name(&self) -> &'static str {
         "f32-activation-q8-cpu-oracle"
     }

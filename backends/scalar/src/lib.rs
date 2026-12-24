@@ -5,14 +5,16 @@
 
 use compute::f16::{f16_to_f32, f32_to_f16};
 use compute::{
-    read_f32, Activation, Backend, GgmlType, WeightMatrix, Q4_0_BLOCK_BYTES, Q4_K_BLOCK_BYTES,
-    Q5_K_BLOCK_BYTES, Q6_K_BLOCK_BYTES, Q8_0_BLOCK_BYTES, Q8_K_BLOCK_BYTES, QK, QK_K,
+    q3_k_quants, q3_k_scales, read_f32, tq1_0_trits, Activation, Backend, GgmlType, WeightMatrix,
+    Q2_K_BLOCK_BYTES, Q3_K_BLOCK_BYTES, Q4_0_BLOCK_BYTES, Q4_K_BLOCK_BYTES, Q5_K_BLOCK_BYTES,
+    Q6_K_BLOCK_BYTES, Q8_0_BLOCK_BYTES, Q8_K_BLOCK_BYTES, QK, QK_K, TQ1_0_BLOCK_BYTES,
 };
 use core::ops::Range;
 
 pub use compute::math::{expf, sqrtf};
 pub use compute::{
-    dequantize_row_q4_k, dequantize_row_q5_k, dequantize_row_q6_k, get_scale_min_k4,
+    dequantize_row_q2_k, dequantize_row_q3_k, dequantize_row_q4_k, dequantize_row_q5_k,
+    dequantize_row_q6_k, dequantize_row_tq1_0, get_scale_min_k4,
 };
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -252,6 +254,89 @@ pub fn dot_row_q6_k(w: &[u8], x: &[u8]) -> f32 {
     sumf
 }
 
+/// `Q2_K` row x `Q8_K` row dot in the order of GGML's generic reference:
+/// per super-block `sum += dall * isum - dmin * msum` (no FMA), where both
+/// integer sums are exact.
+pub fn dot_row_q2_k(w: &[u8], x: &[u8]) -> f32 {
+    assert_eq!(w.len() % Q2_K_BLOCK_BYTES, 0);
+    assert_eq!(x.len(), w.len() / Q2_K_BLOCK_BYTES * Q8_K_BLOCK_BYTES);
+    let mut sumf = 0.0f32;
+    for (wb, xb) in w
+        .chunks_exact(Q2_K_BLOCK_BYTES)
+        .zip(x.chunks_exact(Q8_K_BLOCK_BYTES))
+    {
+        let scales = &wb[..16];
+        let qs = &wb[16..80];
+        let xq = &xb[4..4 + QK_K];
+        let bsums = &xb[4 + QK_K..];
+        let mut msum = 0i32;
+        for (&sc, b) in scales.iter().zip(bsums.chunks_exact(2)) {
+            msum += i32::from(i16::from_le_bytes([b[0], b[1]])) * i32::from(sc >> 4);
+        }
+        let mut isum = 0i32;
+        for (n, &v) in xq.iter().enumerate() {
+            let q = (qs[(n / 128) * 32 + n % 32] >> (2 * ((n / 32) % 4))) & 3;
+            isum += i32::from(scales[n / 16] & 0x0F) * i32::from(q) * i32::from(v as i8);
+        }
+        let yd = read_f32(xb, 0);
+        let dall = yd * f16_to_f32(u16::from_le_bytes([wb[80], wb[81]]));
+        let dmin = yd * f16_to_f32(u16::from_le_bytes([wb[82], wb[83]]));
+        sumf += dall * isum as f32 - dmin * msum as f32;
+    }
+    sumf
+}
+
+/// `Q3_K` row x `Q8_K` row dot in the order of GGML's generic reference.
+/// Eight f32 lanes (element index modulo 8) accumulate across the whole row,
+/// each adding `d * isum[lane]` per super-block; the lanes are summed in
+/// order at the end. The result is therefore not a sum of per-block dots.
+pub fn dot_row_q3_k(w: &[u8], x: &[u8]) -> f32 {
+    assert_eq!(w.len() % Q3_K_BLOCK_BYTES, 0);
+    assert_eq!(x.len(), w.len() / Q3_K_BLOCK_BYTES * Q8_K_BLOCK_BYTES);
+    let mut lanes = [0.0f32; 8];
+    for (wb, xb) in w
+        .chunks_exact(Q3_K_BLOCK_BYTES)
+        .zip(x.chunks_exact(Q8_K_BLOCK_BYTES))
+    {
+        let scales = q3_k_scales(&wb[96..108]);
+        let quants = q3_k_quants(wb);
+        let xq = &xb[4..4 + QK_K];
+        let mut isum = [0i32; 8];
+        for (n, (&q, &v)) in quants.iter().zip(xq).enumerate() {
+            isum[n % 8] += (i32::from(scales[n / 16]) - 32) * i32::from(q) * i32::from(v as i8);
+        }
+        let d = f16_to_f32(u16::from_le_bytes([wb[108], wb[109]])) * read_f32(xb, 0);
+        for (lane, &s) in lanes.iter_mut().zip(&isum) {
+            *lane += d * s as f32;
+        }
+    }
+    let mut sumf = 0.0f32;
+    for lane in lanes {
+        sumf += lane;
+    }
+    sumf
+}
+
+/// `TQ1_0` row x `Q8_K` row dot, super-blocks in memory order:
+/// `acc += isum * (d_w * d_x)` with an exact integer `isum` and no FMA.
+pub fn dot_row_tq1_0(w: &[u8], x: &[u8]) -> f32 {
+    assert_eq!(w.len() % TQ1_0_BLOCK_BYTES, 0);
+    assert_eq!(x.len(), w.len() / TQ1_0_BLOCK_BYTES * Q8_K_BLOCK_BYTES);
+    let mut sumf = 0.0f32;
+    for (wb, xb) in w
+        .chunks_exact(TQ1_0_BLOCK_BYTES)
+        .zip(x.chunks_exact(Q8_K_BLOCK_BYTES))
+    {
+        let mut isum = 0i32;
+        for (&t, &v) in tq1_0_trits(wb).iter().zip(&xb[4..4 + QK_K]) {
+            isum += i32::from(t) * i32::from(v as i8);
+        }
+        let d = f16_to_f32(u16::from_le_bytes([wb[52], wb[53]])) * read_f32(xb, 0);
+        sumf += isum as f32 * d;
+    }
+    sumf
+}
+
 /// GGML `nearest_int`: adds the 1.5·2^23 magic constant and reads the
 /// mantissa bits, i.e. ties-to-even under the default FPU rounding mode.
 #[inline]
@@ -342,6 +427,10 @@ fn libm_round(v: f32) -> f32 {
 }
 
 impl Backend for Scalar {
+    fn lost(&self) -> bool {
+        false
+    }
+
     fn name(&self) -> &'static str {
         "scalar"
     }
@@ -421,7 +510,12 @@ impl Backend for Scalar {
                     *o = s;
                 }
             }
-            GgmlType::Q4_K | GgmlType::Q5_K | GgmlType::Q6_K => {
+            GgmlType::Q4_K
+            | GgmlType::Q5_K
+            | GgmlType::Q6_K
+            | GgmlType::Q2_K
+            | GgmlType::Q3_K
+            | GgmlType::TQ1_0 => {
                 let xq = x.q8_k.expect("K-quant matvec requires Q8_K activation");
                 assert_eq!(xq.len(), w.cols() / QK_K * Q8_K_BLOCK_BYTES);
                 for (o, r) in out.iter_mut().zip(rows) {
@@ -430,6 +524,9 @@ impl Backend for Scalar {
                         GgmlType::Q4_K => dot_row_q4_k(row, xq),
                         GgmlType::Q5_K => dot_row_q5_k(row, xq),
                         GgmlType::Q6_K => dot_row_q6_k(row, xq),
+                        GgmlType::Q2_K => dot_row_q2_k(row, xq),
+                        GgmlType::Q3_K => dot_row_q3_k(row, xq),
+                        GgmlType::TQ1_0 => dot_row_tq1_0(row, xq),
                         _ => unreachable!(),
                     };
                 }

@@ -102,6 +102,10 @@ pub enum Phase {
     SensorFault,
     /// Over-temperature or guard stop: row 0, no fast memory.
     EmergencyStop,
+    /// Reading, verifying and unpacking a model. No row cap of its own: the
+    /// policy row, under the same temperature and rise caps as any load. What
+    /// it did to the temperature does not count against the run that follows.
+    Loading,
 }
 
 impl Phase {
@@ -115,15 +119,66 @@ impl Phase {
             Self::Cooldown => "Cooldown",
             Self::SensorFault => "SensorFault",
             Self::EmergencyStop => "EmergencyStop",
+            Self::Loading => "Loading",
         }
     }
 
     pub const fn is_active(self) -> bool {
         matches!(
             self,
-            Self::ShortInteractive | Self::Prefill | Self::Decode | Self::Sustained
+            Self::ShortInteractive | Self::Prefill | Self::Decode | Self::Sustained | Self::Loading
         )
     }
+}
+
+/// The values Phase 25B step 2 tuned. [`GovernorTuning::PHASE22`] is the
+/// original behaviour; neither touches a guard limit, and the governor can
+/// still only lower the policy's row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GovernorTuning {
+    /// Cap while idle or cooling down, and so the row a turn starts from:
+    /// the first `(below temperature, row)` that matches, else
+    /// `hot_idle_row`. A warm chip must start low, because the onset jump of a
+    /// high row could carry it past the 65 C brake ceiling.
+    pub idle_rows: [(i32, u32); 2],
+    pub hot_idle_row: u32,
+    /// Rise ignores samples taken before this long after a load begins: the
+    /// die jumps several degrees at once at any load.
+    pub onset_ns: u64,
+    /// Rise bands `(projected rise, cap)`, highest first.
+    pub rise_caps: [(i32, u32); 3],
+    /// No upward step at or above this projected rise.
+    pub up_below_mc: i32,
+    /// Upward rows per tick.
+    pub up_rows: u32,
+    /// An extra `(temperature, cap)` below the throttle band, so a long run
+    /// settles instead of climbing into it.
+    pub settle_cap: (i32, u32),
+}
+
+impl GovernorTuning {
+    pub const PHASE22: Self = Self {
+        idle_rows: [(i32::MAX, ROW_IDLE), (i32::MAX, ROW_IDLE)],
+        hot_idle_row: ROW_IDLE,
+        onset_ns: 0,
+        rise_caps: [
+            (RISE_SOFT_MILLICELSIUS, ROW_RISE_SOFT_CAP),
+            (RISE_MID_MILLICELSIUS, ROW_RISE_MID_CAP),
+            (RISE_FLAT_MILLICELSIUS, ROW_RISE_FLAT_CAP),
+        ],
+        up_below_mc: RAMP_UP_BELOW_MC,
+        up_rows: UP_STEP_ROWS,
+        settle_cap: (i32::MAX, LUT_ROWS as u32 - 1),
+    };
+    pub const TUNED: Self = Self {
+        idle_rows: [(45_000, LUT_ROWS as u32 - 1), (52_000, ROW_IDLE)],
+        hot_idle_row: ROW_STOP,
+        onset_ns: 1_000_000_000,
+        rise_caps: [(7_500, 6), (7_000, 8), (6_500, 10)],
+        up_below_mc: 6_500,
+        up_rows: UP_STEP_ROWS,
+        settle_cap: (62_000, 6),
+    };
 }
 
 /// Inputs for one 0.5 s governor tick.
@@ -171,6 +226,9 @@ pub struct Governor {
     last_phase: Option<Phase>,
     fault_latched: bool,
     last_fast_ns: Option<u64>,
+    tuning: GovernorTuning,
+    /// Samples older than this do not count towards the rise.
+    rise_from_ns: u64,
 }
 
 impl Default for Governor {
@@ -180,8 +238,19 @@ impl Default for Governor {
 }
 
 impl Governor {
+    /// The governor the platform runs.
+    pub const fn tuned() -> Self {
+        Self::with_tuning(GovernorTuning::TUNED)
+    }
+
     pub const fn new() -> Self {
+        Self::with_tuning(GovernorTuning::PHASE22)
+    }
+
+    pub const fn with_tuning(tuning: GovernorTuning) -> Self {
         Self {
+            tuning,
+            rise_from_ns: 0,
             history: [None; HISTORY_LEN],
             next: 0,
             last_temp: None,
@@ -226,7 +295,7 @@ impl Governor {
         for entry in self.history.iter().flatten() {
             let (at_ns, mc) = *entry;
             let age = now_ns.saturating_sub(at_ns);
-            if age <= DEFAULT_RISE_WINDOW_NS {
+            if age <= DEFAULT_RISE_WINDOW_NS && at_ns >= self.rise_from_ns.min(now_ns) {
                 covered_ns = covered_ns.max(age);
                 min = min.min(mc);
                 max = max.max(mc);
@@ -284,6 +353,18 @@ impl Governor {
             _ => return self.latch_fault(),
         };
 
+        // A run that follows loading is a new load, with or without an idle
+        // tick between them.
+        let new_load = self.last_phase.is_none_or(|last| {
+            !last.is_active() || (last == Phase::Loading && phase != Phase::Loading)
+        });
+        if self.tuning.onset_ns > 0 && phase.is_active() && new_load {
+            self.rise_from_ns = now_ns.saturating_add(self.tuning.onset_ns);
+        }
+        // During the onset itself there is no earlier sample to compare with.
+        if now_ns < self.rise_from_ns {
+            self.last_temp = None;
+        }
         let (rise, projected, span, covered_ns) = self.record_history(now_ns, temp_mc);
 
         if phase == Phase::EmergencyStop
@@ -311,7 +392,12 @@ impl Governor {
         self.last_phase = Some(effective_phase);
 
         if matches!(effective_phase, Phase::Idle | Phase::Cooldown) {
-            self.cap = ROW_IDLE;
+            self.cap = self
+                .tuning
+                .idle_rows
+                .iter()
+                .find(|&&(below_mc, _)| temp_mc < below_mc)
+                .map_or(self.tuning.hot_idle_row, |&(_, row)| row);
             let hot =
                 temp_mc >= DEFAULT_THROTTLE_MILLICELSIUS || guard_state == ThermalState::Throttled;
             let held = !hot
@@ -337,12 +423,16 @@ impl Governor {
         } else if temp_mc >= DEFAULT_WARN_MILLICELSIUS || guard_state == ThermalState::Warning {
             limit = limit.min(ROW_WARN_CAP);
         }
-        if projected >= RISE_SOFT_MILLICELSIUS {
-            limit = limit.min(ROW_RISE_SOFT_CAP);
-        } else if projected >= RISE_MID_MILLICELSIUS {
-            limit = limit.min(ROW_RISE_MID_CAP);
-        } else if projected >= RISE_FLAT_MILLICELSIUS {
-            limit = limit.min(ROW_RISE_FLAT_CAP);
+        if temp_mc >= self.tuning.settle_cap.0 {
+            limit = limit.min(self.tuning.settle_cap.1);
+        }
+        if let Some(&(_, cap)) = self
+            .tuning
+            .rise_caps
+            .iter()
+            .find(|&&(rise_mc, _)| projected >= rise_mc)
+        {
+            limit = limit.min(cap);
         }
 
         let flat = covered_ns + 2 * TICK_NS >= DEFAULT_RISE_WINDOW_NS
@@ -360,6 +450,7 @@ impl Governor {
             Phase::Prefill => ROW_PREFILL,
             Phase::Decode => ROW_DECODE,
             Phase::Sustained => ROW_SUSTAINED,
+            Phase::Loading => LUT_ROWS as u32 - 1,
             Phase::Idle | Phase::Cooldown | Phase::SensorFault | Phase::EmergencyStop => ROW_IDLE,
         };
         let desired = phase_base.min(limit);
@@ -370,8 +461,8 @@ impl Governor {
             self.cap = desired;
         } else if new_short_turn && flat {
             self.cap = desired.min(ROW_SHORT_JUMP.max(self.cap));
-        } else if projected < RAMP_UP_BELOW_MC {
-            self.cap = self.cap.saturating_add(UP_STEP_ROWS).min(desired);
+        } else if projected < self.tuning.up_below_mc {
+            self.cap = self.cap.saturating_add(self.tuning.up_rows).min(desired);
         }
         if self.cap > limit {
             self.cap = limit;
@@ -396,7 +487,7 @@ impl Governor {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::thermal_guard::cpufreq_policy::{
         decide_with_guard_state, FreqDecision, FreqReason, RiseRamp, LUT_ROWS,
@@ -465,10 +556,10 @@ mod tests {
     /// voltage/leakage nonlinearity, no fan, and no board gradient. Results
     /// are SIMULATED and must not be presented as hardware measurements.
     #[derive(Clone, Debug)]
-    struct SimChip {
-        die_mc: f64,
+    pub(crate) struct SimChip {
+        pub(crate) die_mc: f64,
         body_mc: f64,
-        dissipation_scale: f64,
+        pub(crate) dissipation_scale: f64,
     }
 
     impl SimChip {
@@ -480,7 +571,7 @@ mod tests {
         const BASE_POWER_W: f64 = 0.8;
         const POWER_PER_ROW_W: f64 = 0.9;
 
-        fn new(die_mc: i32, body_mc: i32) -> Self {
+        pub(crate) fn new(die_mc: i32, body_mc: i32) -> Self {
             Self {
                 die_mc: die_mc as f64,
                 body_mc: body_mc as f64,
@@ -488,11 +579,11 @@ mod tests {
             }
         }
 
-        fn reading_mc(&self) -> i32 {
+        pub(crate) fn reading_mc(&self) -> i32 {
             self.die_mc.round() as i32
         }
 
-        fn step_tick(&mut self, row: u32) {
+        pub(crate) fn step_tick(&mut self, row: u32) {
             let dt = TICK_NS as f64 / 1_000_000_000.0;
             let power_w = Self::BASE_POWER_W + Self::POWER_PER_ROW_W * row as f64;
             let t_die = self.die_mc / 1000.0;
@@ -1482,5 +1573,98 @@ mod tests {
             let idle = tick_input(now + TICK_NS, Ok(mc), ThermalState::Ok, Phase::Idle);
             assert_eq!(gov.tick(idle).fast_memory, held, "{mc}");
         }
+    }
+
+    fn at(g: &mut Governor, half_s: u64, mc: i32, phase: Phase) -> GovernorProposal {
+        g.tick(TickInput {
+            now_ns: half_s * TICK_NS,
+            sample: Ok(mc),
+            guard_state: ThermalState::Ok,
+            phase,
+            bandwidth_demand_mb_s: None,
+            utilization_permille: None,
+        })
+    }
+
+    #[test]
+    fn loading_is_capped_only_by_temperature_and_rise() {
+        // A steady warm chip that would idle at row 2 climbs to the top.
+        let mut g = Governor::tuned();
+        assert_eq!(at(&mut g, 0, 47_000, Phase::Idle).row_cap, ROW_IDLE);
+        let mut cap = 0;
+        for t in 1..40 {
+            cap = at(&mut g, t, 47_000, Phase::Loading).row_cap;
+        }
+        assert_eq!(cap, LUT_ROWS as u32 - 1);
+        // The rise and temperature caps of any load still apply.
+        assert_eq!(at(&mut g, 40, 54_600, Phase::Loading).row_cap, 6);
+        for (mc, most) in [
+            (60_000, ROW_WARN_CAP),
+            (62_000, 6),
+            (65_000, 4),
+            (70_000, 0),
+        ] {
+            let mut g = Governor::tuned();
+            for t in 0..40 {
+                cap = at(&mut g, t, mc, Phase::Loading).row_cap;
+            }
+            assert!(cap <= most, "{mc} {cap}");
+        }
+        let mut g = Governor::tuned();
+        let mut bad = TickInput {
+            now_ns: 0,
+            sample: Err(SensorError::Unavailable),
+            guard_state: ThermalState::Ok,
+            phase: Phase::Loading,
+            bandwidth_demand_mb_s: None,
+            utilization_permille: None,
+        };
+        assert_eq!(g.tick(bad).row_cap, ROW_STOP);
+        bad.sample = Ok(40_000);
+        assert_eq!(g.tick(bad).phase, Phase::SensorFault);
+    }
+
+    #[test]
+    fn the_rise_from_loading_does_not_count_against_the_first_prompt() {
+        // Loading takes the chip from 40 to 55 C. The prompt follows, with
+        // and without an idle tick in between.
+        for idle_between in [false, true] {
+            let mut g = Governor::tuned();
+            for t in 0..30 {
+                at(&mut g, t, 40_000 + 500 * t as i32, Phase::Loading);
+            }
+            let mut t = 30;
+            if idle_between {
+                at(&mut g, t, 55_000, Phase::Idle);
+                t += 1;
+            }
+            let first = at(&mut g, t, 55_000, Phase::Prefill);
+            assert_eq!(first.rise_millicelsius, 0, "{idle_between}");
+            // Past the onset, only what happened since then counts.
+            let later = at(&mut g, t + 3, 57_000, Phase::Prefill);
+            assert_eq!(later.rise_millicelsius, 0, "{idle_between}");
+            assert_eq!(
+                at(&mut g, t + 4, 58_000, Phase::Decode).rise_millicelsius,
+                1_000
+            );
+        }
+        // Loading is not a guarded run: the guard's rise history starts at
+        // admission, so an 8 C climb during loading cannot brake the prompt.
+        let clock = MockClock::new(0);
+        let sensor = MockSensor {
+            value: Cell::new(Some(40_000)),
+        };
+        let mut guard = ThermalGuard::new(ThermalPolicy::default(), Some(&sensor), &clock);
+        for s in 0..10 {
+            guard.poll_at(s * 1_000_000_000, Ok(40_000 + 1_500 * s as i32));
+        }
+        clock.set(10_000_000_000);
+        sensor.value.set(Some(53_500));
+        guard.begin_now(100, 0).unwrap();
+        for s in 11..20 {
+            assert!(guard.poll_at(s * 1_000_000_000, Ok(56_000)), "{s}");
+        }
+        assert_eq!(guard.telemetry().brakes, 0);
+        assert_eq!(guard.stop_reason(), None);
     }
 }

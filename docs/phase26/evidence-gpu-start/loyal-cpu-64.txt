@@ -1,0 +1,73 @@
+BMLLM: alioth heap free=0x1e48cf2c0 total=0x1e48cf2c0 blocks=11 exclusions=29
+BMLLM: bootargs: bmllm.stage=2 bmllm.smp=on bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.mode=infer bmllm.models=dsu bmllm.model=models/loyal-6gb.gguf bmllm.governor=on bmllm.cpufreq=10 bmllm.memclk=2092 bmllm.failsafe=reset bmllm.wdt=on bmllm.deadline=500 bmllm.prompt=fox bmllm.tokens=64 (+67 other)
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf bytes=6163839520 ms=81415 mib_s=72.2 mount_ms=59 read_verify_ms=81356 integrity=verified
+BMLLM: PROMPT_TOKENS 760,3841,13477,37550,33075,888,279,15217,5388,13
+BMLLM: THERMAL TRACE ms=0 temp=54600 state=Ok tok=0 row=10/10/10 MHz=1248/1766/1977
+BMLLM: THERMAL ok mode=infer state=Ok reason=StartOk no_sensor_policy=refuse temp=54600
+BMLLM: THERMAL TRACE ms=1026 temp=60100 state=Warning tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=2040 temp=60100 state=Warning tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=3047 temp=59700 state=Ok tok=1 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=4060 temp=59700 state=Ok tok=2 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=5066 temp=60500 state=Warning tok=3 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=6072 temp=60500 state=Warning tok=4 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=7077 temp=60800 state=Warning tok=5 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=8084 temp=60800 state=Warning tok=6 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=9090 temp=60800 state=Warning tok=7 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=10102 temp=59300 state=Ok tok=8 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=11187 temp=60800 state=Warning tok=9 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=12195 temp=60800 state=Warning tok=11 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=13200 temp=61200 state=Warning tok=12 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=14202 temp=61200 state=Warning tok=13 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=15209 temp=61600 state=Warning tok=14 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=16216 temp=61600 state=Warning tok=15 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=17222 temp=59700 state=Ok tok=16 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=18235 temp=61200 state=Warning tok=17 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=19242 temp=61600 state=Warning tok=18 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=20252 temp=59700 state=Ok tok=19 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=21263 temp=61200 state=Warning tok=20 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=22270 temp=61600 state=Warning tok=21 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=23283 temp=59700 state=Ok tok=22 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=24291 temp=60800 state=Warning tok=23 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=25294 temp=61600 state=Warning tok=24 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=26303 temp=62000 state=Warning tok=25 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=27306 temp=60100 state=Warning tok=27 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=28331 temp=59700 state=Ok tok=27 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=29332 temp=61600 state=Warning tok=29 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=30345 temp=60100 state=Warning tok=30 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=31355 temp=60100 state=Warning tok=31 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=32367 temp=59700 state=Ok tok=32 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=33376 temp=61200 state=Warning tok=33 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=34380 temp=60100 state=Warning tok=34 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=35386 temp=59700 state=Ok tok=35 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=36393 temp=61600 state=Warning tok=36 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=37401 temp=60100 state=Warning tok=37 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=38410 temp=59700 state=Ok tok=38 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=39416 temp=61200 state=Warning tok=39 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=40428 temp=60100 state=Warning tok=40 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=41438 temp=59700 state=Ok tok=41 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=42440 temp=61200 state=Warning tok=42 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=43448 temp=61600 state=Warning tok=43 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=44457 temp=59700 state=Ok tok=44 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=45465 temp=61600 state=Warning tok=45 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=46468 temp=60500 state=Warning tok=46 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=47481 temp=60100 state=Warning tok=47 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=48491 temp=59700 state=Ok tok=48 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=49501 temp=61200 state=Warning tok=49 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=50509 temp=61600 state=Warning tok=50 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=51510 temp=60100 state=Warning tok=51 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=52523 temp=59700 state=Ok tok=52 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=53528 temp=61600 state=Warning tok=53 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=54537 temp=62000 state=Warning tok=54 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=55539 temp=59700 state=Ok tok=55 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=56542 temp=61600 state=Warning tok=56 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=57555 temp=60100 state=Warning tok=57 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=58566 temp=60100 state=Warning tok=58 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=59579 temp=59700 state=Ok tok=59 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=60590 temp=61600 state=Warning tok=60 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=61599 temp=62000 state=Warning tok=61 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=62612 temp=60100 state=Warning tok=62 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=63624 temp=59700 state=Ok tok=63 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL summary mode=infer last=59700 min=54600 max=62000 samples=64 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: TOKENS 198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217,5388,13,198,760,3841,13477,37550,33075,888,279,15217
+BMLLM: TIMINGS label="Physical bare metal (unvalidated thermal)" prefill_tok_s=3.54 decode_tok_s=1.03 ttft_ms=2823.236 prefill_ns=2822555937 decode_ns=60949720104 decode_steps=63 generated=64 tokens=64
+BMLLM: INFER PASS

@@ -5,6 +5,61 @@ Orchestrator: Claude Opus 5.5. Implementation: DeepSeek V4.1 Flash via OpenCode
 not exposed by the provider — the project owner approved this id), run as Orca
 workers in isolated git worktrees.
 
+## LFM3-Omni-2B, web page and USB
+
+On the POCO F3, 2026-12-24. Numbers, limits and what was missed: [`lfm3/REPORT.md`](lfm3/REPORT.md).
+
+| Item | Result |
+|---|---|
+| Text | the reference's tokens, about 14 tok/s; stays on the CPU |
+| Pictures | work; slower than estimated (first word after 11 to 14 s); the Q4_0 encoder misses the accuracy limit set beforehand |
+| Sounds and spoken replies | work, as files through the web page |
+| Web page over the USB cable | works from macOS |
+| Cable pulled | 25 forced and 4 real disconnects, nothing lost |
+| Wi-Fi | a study only: [`lfm3/WIFI.md`](lfm3/WIFI.md) |
+
+## Phase 24 — Loyal 6GB
+
+HOST TESTED on a Mac; later run on the phone, see phases 25 and 27 below. Workers:
+Claude Sonnet 5.6. State, gates and limits: [`phase24/PARITY.md`](phase24/PARITY.md).
+
+## Phase 27 — GPU reliability, speed and long chats on the phone
+
+Full Loyal 27B on the POCO F3, CPU and GPU together, 2026-12-24. BARE-METAL HARDWARE VERIFIED unless marked.
+Details and evidence: [`phase27/SESSION-15.md`](phase27/SESSION-15.md).
+
+| Target | Result |
+|---|---|
+| Loading under 45 s | MET: 19.6 to 22.9 s |
+| Decode 3 tok/s | NOT MET: 2.08 (warm) to 2.90 (cool) |
+| Prefill 8 tok/s | NOT MET: 6.44 to 6.99 |
+| 30 minutes of inference | only with pauses for heat; no fault, at most 63.6 C |
+| Touch within 100 ms at p95 | 11 finger taps in a reply, 2026-12-24: at most 44 ms. Too few for a p95 |
+| No numerical change | MET: the same tokens in every run |
+
+GPU faults, a hang and a 65 C stop are HOST TESTED only.
+
+Chat history and a clearer chat screen: [`phase27/CHAT-HISTORY.md`](phase27/CHAT-HISTORY.md). On the phone the chats
+are in memory only; `tools/alioth-chats.py` saves them to a computer.
+
+## Phase 25 — touch, heat and speed on the phone
+
+HARDWARE VERIFIED on the owner's POCO F3, 2026-12-22 and 23, unless marked.
+Evidence: `benchmarks/results/alioth-baremetal/phase25-hardware/`.
+
+| Item | Result |
+|---|---|
+| Touch interface | On by default in `bmllm.mode=tui`; Stop, scrolling and typing work during a slow Loyal reply; no speed cost (within 0.5%). Details: [`input.md`](input.md) |
+| Heat | A fast rise slows the clock instead of ending the reply; 30 minutes of Qwen completes after a fix. No stop limit changed. [`phase25/THERMAL.md`](phase25/THERMAL.md) |
+| Loyal 27B speed | 0.97 tok/s decode, 2.73 prefill in a one-shot run. [`phase25/LOYAL-SPEED.md`](phase25/LOYAL-SPEED.md) |
+| Slow cores (25E) | Not used: +4% decode, -15% prefill for Loyal. [`phase25/SCHEDULER.md`](phase25/SCHEDULER.md) |
+| Fair comparison (25F) | At one low CPU clock, llama.cpp is fastest, our Android build second, bare metal third. Raising the bare-metal L3 clock (`bmllm.l3`, test only) closes most of the gap to our Android build. |
+
+Open: bare metal runs slower than Android once hot (recovery stays below 60 C
+and the L3 clock follows the CPU row); llama.cpp reads long prompts about a
+third faster than our Android build; 128-token prefill on bare metal is 7%
+behind our Android build for an unknown reason. Energy was not measured.
+
 ## Phase 22 — in progress
 
 On `main` (merged 2026-12-20; it started from `becb7d4` on a `phase22` branch,

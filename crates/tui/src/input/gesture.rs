@@ -48,6 +48,15 @@ impl GestureConfig {
         long_press_repeat_ns: 100_000_000,
         debounce_ns: 40_000_000,
     };
+
+    /// [`Self::DEFAULT`] with the slop scaled to the screen: about 1.3 mm,
+    /// which is 20 px on a 1080 px wide phone panel. Never below the default.
+    pub fn for_screen(shorter_side_px: u32) -> Self {
+        Self {
+            slop_px: (shorter_side_px / 54).max(Self::DEFAULT.slop_px),
+            ..Self::DEFAULT
+        }
+    }
 }
 
 impl Default for GestureConfig {

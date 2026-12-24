@@ -1,12 +1,20 @@
 //! Fork-join worker pool over PSCI-started secondary cores.
 //!
-//! Core 0 is a participant. Each secondary parks in `wfe` waiting for the job
-//! epoch to change, wakes on `sev`, pulls task indices from an atomic counter
-//! on the job descriptor and publishes completion with release stores. The
-//! main core publishes the descriptor and epoch with release ordering, helps
-//! drain the queue, waits for every task with acquire ordering, and then
-//! waits for all secondaries to publish an idle bit before the stack-allocated
+//! The caller (core 0 unless [`handoff_main`] moved it) is a participant.
+//! Each secondary parks in `wfe` until a new submission is published, wakes on
+//! `sev`, pulls task indices from an atomic counter on the job descriptor and
+//! publishes completion with release stores. The caller publishes the
+//! descriptor and the submission with release ordering, helps drain the queue,
+//! waits for every task with acquire ordering, and then waits for every
+//! participant of that submission to acknowledge before the stack-allocated
 //! job descriptor is destroyed and `run` returns.
+//!
+//! Who takes part, the start-up handshake and the run lock are in the
+//! `worker-sync` crate, where loom models them on the host
+//! (`docs/phase26/WORKER-POOL.md`).
+//!
+//! `run` is not re-entrant: calling it from a task panics at once. There is no
+//! cancellation; a run returns after all its tasks, or the calling core halts.
 //!
 //! Per-worker instrumentation uses relaxed atomics only (no locks, no
 //! allocation on the task path). Counters are updated once per participating
@@ -14,15 +22,22 @@
 //! worker's stack and is converted to nanoseconds once per run when enabled.
 //! Statistics can be disabled at runtime with [`WorkerPool::set_stats_enabled`].
 
+// A timed-out wait panics while secondaries may still hold the stack `Job`.
+// That is sound only because the panic never unwinds that frame: the kernel
+// aborts, and its handler parks the core on the same stack, below the frame.
+#[cfg(all(target_os = "none", not(panic = "abort")))]
+compile_error!("the worker pool needs panic = \"abort\": unwinding would free a live job");
+
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
 use platform_api::{WorkerPool as WorkerPoolTrait, WorkerStat};
+use worker_sync::{Busy, ConfigLock, PoolState, RunLock, Watcher};
 
 use crate::psci::Psci;
 use crate::timer;
 
-pub const MAX_WORKERS: usize = 8;
+pub const MAX_WORKERS: usize = worker_sync::MAX_CORES;
 const SECONDARY_START_TIMEOUT: u32 = 200_000_000;
-/// Seconds-scale timeouts for core-0 job/lock synchronization, measured with
+/// Seconds-scale timeouts for the caller's job/lock synchronization, measured with
 /// the architected generic counter (frequency-independent).
 const RUN_LOCK_TIMEOUT_SECS: u64 = 30;
 /// Task-completion wait: resets whenever another task finishes, so a slow
@@ -41,19 +56,9 @@ struct Job<'a> {
     done: AtomicUsize,
 }
 
-static ONLINE_MASK: AtomicU64 = AtomicU64::new(0);
-static SECONDARY_MASK: AtomicU64 = AtomicU64::new(0);
-static WORKER_COUNT: AtomicUsize = AtomicUsize::new(1);
-static EPOCH: AtomicU64 = AtomicU64::new(0);
-static IDLE_MASK: AtomicU64 = AtomicU64::new(0);
+/// Participants, caller, start-up handshake and run lock.
+static POOL: PoolState<AtomicU64> = PoolState::new();
 static JOB: AtomicPtr<Job<'static>> = AtomicPtr::new(core::ptr::null_mut());
-static RUN_LOCK: AtomicBool = AtomicBool::new(false);
-/// Core that calls `run` (the coordinator); 0 unless [`handoff_main`] moved
-/// the main program to another core.
-static CALLER: AtomicUsize = AtomicUsize::new(0);
-/// Cores other than the caller that take part in `run` (a subset of the
-/// online cores, see [`set_participants`]). Non-participants ignore jobs.
-static PARTICIPANTS: AtomicU64 = AtomicU64::new(0);
 
 /// Main-program handoff to another core ([`handoff_main`]).
 struct Handoff<'a> {
@@ -127,7 +132,7 @@ pub fn core_midr(core_id: usize) -> Option<u64> {
 fn wfe() {
     // SAFETY: WFE is an event wait with no memory operands; it only waits for
     // an event (SEV, timer, interrupt). Deliberately *not* `nomem`: the asm
-    // block is a compiler barrier, so the EPOCH re-check that follows a wake
+    // block is a compiler barrier, so the submission re-check that follows a wake
     // cannot be hoisted above the wait (audit H14-8).
     unsafe { core::arch::asm!("wfe", options(nostack)) };
 }
@@ -135,31 +140,34 @@ fn wfe() {
 #[inline]
 fn sev() {
     // SAFETY: `dsb ish` completes all prior memory accesses (in particular
-    // the EPOCH publication in `run`) to the inner-shareable domain before
+    // the submission published by `run`) to the inner-shareable domain before
     // `sev` signals the other PEs; SEV itself is not a barrier, so without it
-    // a secondary could wake, read the old EPOCH and sleep again with no
+    // a secondary could wake, read the old submission and sleep again with no
     // further event (lost wake-up, audit H14-8). Not `nomem`: compiler
     // barrier for the same reason. No memory operands, no stack use.
     unsafe { core::arch::asm!("dsb ish", "sev", options(nostack)) };
 }
 
 /// Entry point called from the secondary assembly trampoline with the core's
-/// MPIDR affinity-0 index. Marks the core online and enters the job loop.
+/// MPIDR affinity-0 index. Records the MIDR, then joins the pool: the core
+/// reads its starting submission before it reports ready, so the first run
+/// cannot be mistaken for an old one.
 #[no_mangle]
 pub extern "C" fn secondary_main(core_id: usize) -> ! {
-    if core_id < 64 {
-        ONLINE_MASK.fetch_or(1u64 << core_id, Ordering::Release);
-    }
     record_core_midr(core_id, crate::cpu::read_midr());
-    job_loop(core_id)
+    if core_id >= MAX_WORKERS {
+        loop {
+            wfe();
+        }
+    }
+    let watcher = POOL.join(core_id);
+    job_loop(core_id, watcher)
 }
 
-/// The worker loop: wait for a new job epoch, claim tasks if this core
-/// participates, publish idle; also picks up a main-program handoff aimed
-/// at this core (then this core becomes the caller and never returns here).
-fn job_loop(core_id: usize) -> ! {
-    let bit = 1u64 << core_id;
-    let mut seen = EPOCH.load(Ordering::Acquire);
+/// The worker loop: wait for a new submission, claim tasks if this core is in
+/// it, acknowledge; also picks up a main-program handoff aimed at this core
+/// (then this core becomes the caller and never returns here).
+fn job_loop(core_id: usize, mut watcher: Watcher) -> ! {
     let mut idle_since_ticks = 0u64;
     let mut have_idle = false;
     loop {
@@ -178,15 +186,11 @@ fn job_loop(core_id: usize) -> ! {
                     }
                 }
             }
-            let epoch = EPOCH.load(Ordering::Acquire);
-            if epoch != seen {
-                seen = epoch;
-                if PARTICIPANTS.load(Ordering::Acquire) & bit != 0 {
-                    break;
-                }
-                continue;
+            match POOL.poll(&mut watcher, core_id) {
+                Some(true) => break,
+                Some(false) => {}
+                None => wfe(),
             }
-            wfe();
         }
         let enabled = STATS_ENABLED.load(Ordering::Relaxed);
         let job_start_ticks = if enabled { timer::counter_value() } else { 0 };
@@ -200,12 +204,13 @@ fn job_loop(core_id: usize) -> ! {
         let mut busy_raw = 0u64;
         let job = JOB.load(Ordering::Acquire);
         if !job.is_null() {
-            // SAFETY: `job` points to the stack-allocated Job of `WorkerPool::run`
-            // on core 0. It is published with a release store before the epoch
-            // is incremented and core 0 does not return from `run` until this
-            // core has set its idle bit, so the descriptor and closure remain
-            // alive for the whole duration of this borrow (the 'static pointer
-            // type only erases the stack lifetime).
+            // SAFETY: this core is a participant of the submission it just
+            // polled, so `job` points to the stack Job of that
+            // `WorkerPool::run`: it was stored before the submission was
+            // published, and the caller neither leaves `run` (a timeout halts
+            // it in place) nor submits again until this core has
+            // acknowledged. The 'static pointer type only erases the stack
+            // lifetime.
             unsafe {
                 let job = &*job;
                 loop {
@@ -241,8 +246,8 @@ fn job_loop(core_id: usize) -> ! {
                 add_relaxed(&counters.wait_ns, wait_ns);
             }
         }
-        // Timestamp the idle period *before* publishing idle: once IDLE_MASK is
-        // set, core 0 may start the next run immediately, and a timestamp
+        // Timestamp the idle period *before* publishing idle: once it is
+        // published, the caller may start the next run immediately, and a timestamp
         // taken afterwards would under-count wait_ns (audit H14-19).
         if enabled {
             idle_since_ticks = timer::counter_value();
@@ -250,7 +255,7 @@ fn job_loop(core_id: usize) -> ! {
         } else {
             have_idle = false;
         }
-        IDLE_MASK.fetch_or(1u64 << core_id, Ordering::Release);
+        POOL.acknowledge(core_id);
     }
 }
 
@@ -269,10 +274,6 @@ pub fn bring_up(psci: &Psci, cpu_mpidr: &[u64], entry_addr: usize) -> usize {
     bring_up_mapped(psci, &targets[..count], entry_addr)
 }
 
-/// Like [`bring_up`] but with explicit `(target_mpidr, core_id)` pairs so a
-/// board whose DT encodes the core index in another affinity level (alioth:
-/// `0x0, 0x100 .. 0x700`) can drive the same worker masks and stack slots.
-/// `core_id` must be `1..MAX_WORKERS` for secondaries; core 0 is implicit.
 /// MMU registers for secondary cores: `[MAIR_EL1, TCR_EL1, TTBR0_EL1,
 /// SCTLR_EL1]`. Written by a platform whose core 0 runs with the MMU on
 /// (alioth) and cleaned to PoC, because secondaries read it with the MMU
@@ -281,16 +282,22 @@ pub fn bring_up(psci: &Psci, cpu_mpidr: &[u64], entry_addr: usize) -> usize {
 #[no_mangle]
 pub static mut BMLLM_SECONDARY_MMU: [u64; 4] = [0; 4];
 
+/// Like [`bring_up`] but with explicit `(target_mpidr, core_id)` pairs so a
+/// board whose DT encodes the core index in another affinity level (alioth:
+/// `0x0, 0x100 .. 0x700`) can drive the same worker masks and stack slots.
+/// `core_id` must be `1..MAX_WORKERS` for secondaries; core 0 is implicit.
+///
+/// A core that reports ready only after its start timeout is never admitted:
+/// it waits in the worker loop and no run includes it. A second call keeps the
+/// cores already admitted.
 pub fn bring_up_mapped(psci: &Psci, targets: &[(u64, usize)], entry_addr: usize) -> usize {
-    ONLINE_MASK.store(1, Ordering::Release); // core 0
-    let mut secondary_mask = 0u64;
-    let mut online = 1usize;
+    let mut started = 1u64; // core 0
     for &(mpidr, core_id) in targets {
         if core_id == 0 || core_id >= MAX_WORKERS {
             continue;
         }
         let bit = 1u64 << core_id;
-        if SECONDARY_MASK.load(Ordering::Acquire) & bit != 0 {
+        if POOL.admitted() & bit != 0 {
             continue;
         }
         let result = psci.cpu_on(mpidr, entry_addr as u64, core_id as u64);
@@ -298,55 +305,50 @@ pub fn bring_up_mapped(psci: &Psci, targets: &[(u64, usize)], entry_addr: usize)
             continue;
         }
         let mut spins = 0u32;
-        while ONLINE_MASK.load(Ordering::Acquire) & bit == 0 {
+        let ready = loop {
+            if POOL.is_ready(core_id) {
+                break true;
+            }
             core::hint::spin_loop();
             spins = spins.wrapping_add(1);
             if spins >= SECONDARY_START_TIMEOUT {
-                crate::uart::print(format_args!(
-                    "BMLLM: smp secondary core {} online timeout\n",
-                    core_id
-                ));
-                break;
+                break false;
             }
-        }
-        if ONLINE_MASK.load(Ordering::Acquire) & bit != 0 {
-            SECONDARY_MASK.fetch_or(bit, Ordering::Release);
-            secondary_mask |= bit;
-            online += 1;
+        };
+        if ready {
+            started |= bit;
+        } else {
+            crate::uart::print(format_args!(
+                "BMLLM: smp secondary core {} online timeout\n",
+                core_id
+            ));
         }
     }
-    SECONDARY_MASK.store(secondary_mask, Ordering::Release);
-    PARTICIPANTS.store(secondary_mask, Ordering::Release);
-    WORKER_COUNT.store(online, Ordering::Release);
-    online
+    config_lock().admit(started);
+    POOL.admitted().count_ones() as usize
 }
 
-/// Restricts `run` to the caller plus the online cores in `mask` (bit n =
+/// Restricts `run` to the caller plus the admitted cores in `mask` (bit n =
 /// core n; the caller's own bit is ignored). Returns the new worker count.
-/// Call only between `run`s, from the caller.
+/// Waits (bounded) for an active run to end. Calling it from inside a task
+/// therefore times out and panics.
 pub fn set_participants(mask: u64) -> usize {
-    let caller = CALLER.load(Ordering::Relaxed);
-    let online = ONLINE_MASK.load(Ordering::Acquire);
-    let parts = mask & online & !(1u64 << caller);
-    PARTICIPANTS.store(parts, Ordering::Release);
-    let count = parts.count_ones() as usize + 1;
-    WORKER_COUNT.store(count, Ordering::Release);
-    count
+    config_lock().set_participants(mask).count_ones() as usize + 1
 }
 
-/// Online cores (bit n = core n).
+/// Cores in the pool (bit n = core n): core 0 and every admitted secondary.
 pub fn online_mask() -> u64 {
-    ONLINE_MASK.load(Ordering::Acquire)
+    POOL.admitted()
 }
 
 /// Active secondary participants (bit n = core n), excluding the caller.
 pub fn participants_mask() -> u64 {
-    PARTICIPANTS.load(Ordering::Acquire)
+    POOL.participants()
 }
 
 /// Core currently acting as the `run` caller.
 pub fn caller() -> usize {
-    CALLER.load(Ordering::Relaxed)
+    POOL.caller()
 }
 
 /// Moves the main program to core `target` (which must be online and idle
@@ -354,16 +356,20 @@ pub fn caller() -> usize {
 /// the calling core (the old caller) joins the worker loop as a participant
 /// and never returns. Interrupts routed to the calling core keep being
 /// served there. Returns only if `target` is not online (`f` not run).
+/// Panics if called while a run is active.
 pub fn handoff_main(target: usize, f: &(dyn Fn() + Sync)) {
-    let me = CALLER.load(Ordering::Relaxed);
-    let online = ONLINE_MASK.load(Ordering::Acquire);
-    if target >= MAX_WORKERS || target == me || online & (1u64 << target) == 0 {
+    let me = POOL.caller();
+    let mut config = match POOL.try_config() {
+        Ok(config) => config,
+        Err(Busy::Running) => panic!("handoff_main during WorkerPool::run"),
+        Err(Busy::Configuring) => config_lock(),
+    };
+    // Same participant set, with the old caller in and the new one out. The
+    // watcher is taken now, before `target` can submit anything.
+    let Some(watcher) = config.handoff(target) else {
         return;
-    }
-    // Same participant set, with the old caller in and the new one out.
-    let parts = (PARTICIPANTS.load(Ordering::Acquire) | (1u64 << me)) & !(1u64 << target);
-    PARTICIPANTS.store(parts, Ordering::Release);
-    CALLER.store(target, Ordering::Release);
+    };
+    drop(config);
     let h = Handoff { target, f };
     HANDOFF.store(
         &h as *const Handoff<'_> as *mut Handoff<'static>,
@@ -371,7 +377,45 @@ pub fn handoff_main(target: usize, f: &(dyn Fn() + Sync)) {
     );
     sev();
     // This frame (and `h`, `f`) must outlive the target's use: never return.
-    job_loop(me)
+    job_loop(me, watcher)
+}
+
+fn config_lock() -> ConfigLock<'static, AtomicU64> {
+    let mut lock = None;
+    wait_bounded(
+        || {
+            lock = POOL.try_config().ok();
+            lock.is_some()
+        },
+        || 0,
+        RUN_LOCK_TIMEOUT_SECS,
+        "run lock",
+    );
+    lock.expect("wait_bounded returns only when ready")
+}
+
+/// Takes the run lock. A run already active means a nested (or concurrent)
+/// `run`: waiting would deadlock, so fail now. A configuration change is short
+/// and is waited for.
+#[inline]
+fn run_lock() -> RunLock<'static, AtomicU64> {
+    match POOL.try_run() {
+        Ok(lock) => lock,
+        Err(Busy::Running) => panic!("WorkerPool::run is not re-entrant"),
+        Err(Busy::Configuring) => {
+            let mut lock = None;
+            wait_bounded(
+                || {
+                    lock = POOL.try_run().ok();
+                    lock.is_some()
+                },
+                || 0,
+                RUN_LOCK_TIMEOUT_SECS,
+                "run lock",
+            );
+            lock.expect("wait_bounded returns only when ready")
+        }
+    }
 }
 
 fn wait_ticks(timeout_secs: u64) -> u64 {
@@ -439,17 +483,31 @@ impl WorkerPool {
 
 impl WorkerPoolTrait for WorkerPool {
     fn workers(&self) -> usize {
-        WORKER_COUNT.load(Ordering::Acquire)
+        POOL.participants().count_ones() as usize + 1
     }
 
     fn run(&self, n_tasks: usize, f: &(dyn Fn(usize) + Sync)) {
         if n_tasks == 0 {
             return;
         }
+        self.run_beside(n_tasks, f, &mut || {});
+    }
+
+    /// The secondaries start on the tasks as soon as they are published; the
+    /// caller runs `here`, then helps with what is left.
+    fn run_beside(&self, n_tasks: usize, f: &(dyn Fn(usize) + Sync), here: &mut dyn FnMut()) {
+        if n_tasks == 0 {
+            here();
+            return;
+        }
         let enabled = STATS_ENABLED.load(Ordering::Relaxed);
-        let workers = WORKER_COUNT.load(Ordering::Acquire);
-        let me = CALLER.load(Ordering::Relaxed);
-        if workers <= 1 {
+        let dispatch_start_ticks = enabled.then(timer::counter_value);
+        // Taken on the serial path too, so a nested run fails the same way
+        // with one core as with eight.
+        let mut lock = run_lock();
+        let me = POOL.caller();
+        if lock.participants() == 0 {
+            here();
             let mut busy_raw = 0u64;
             if enabled {
                 STATS[me].active.store(true, Ordering::Relaxed);
@@ -474,20 +532,6 @@ impl WorkerPoolTrait for WorkerPool {
             }
             return;
         }
-        let dispatch_start_ticks = enabled.then(timer::counter_value);
-        wait_bounded(
-            || {
-                RUN_LOCK
-                    .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-                    .is_ok()
-            },
-            || 0,
-            RUN_LOCK_TIMEOUT_SECS,
-            "run lock",
-        );
-        let secondaries = PARTICIPANTS.load(Ordering::Acquire);
-        IDLE_MASK.store(0, Ordering::Release);
-
         let job = Job {
             f,
             n: n_tasks,
@@ -495,10 +539,10 @@ impl WorkerPoolTrait for WorkerPool {
             done: AtomicUsize::new(0),
         };
         // Erase the stack lifetime for publication; `run` keeps `job` alive
-        // until every secondary has acknowledged idleness.
+        // until every participant has acknowledged.
         let job_ptr = &job as *const Job<'_> as *mut Job<'static>;
         JOB.store(job_ptr, Ordering::Release);
-        EPOCH.fetch_add(1, Ordering::AcqRel);
+        let secondaries = lock.publish();
         sev();
         let dispatch_ns = dispatch_start_ticks
             .map(|start| {
@@ -509,7 +553,9 @@ impl WorkerPoolTrait for WorkerPool {
             })
             .unwrap_or(0);
 
-        // Core 0 participates in the task queue.
+        here();
+
+        // The caller participates in the task queue.
         if enabled {
             STATS[me].active.store(true, Ordering::Relaxed);
         }
@@ -545,7 +591,7 @@ impl WorkerPoolTrait for WorkerPool {
             "task completion",
         );
         wait_bounded(
-            || IDLE_MASK.load(Ordering::Acquire) & secondaries == secondaries,
+            || POOL.all_idle(secondaries),
             || 0,
             IDLE_WAIT_TIMEOUT_SECS,
             "secondary idle",
@@ -563,7 +609,7 @@ impl WorkerPoolTrait for WorkerPool {
             add_relaxed(&STATS[me].dispatch_ns, dispatch_ns);
         }
         JOB.store(core::ptr::null_mut(), Ordering::Release);
-        RUN_LOCK.store(false, Ordering::Release);
+        drop(lock);
     }
 
     /// Parallel override of the serial default: each chunk is one task, so
@@ -598,7 +644,7 @@ impl WorkerPoolTrait for WorkerPool {
     }
 
     fn worker_stats(&self, out: &mut [WorkerStat]) -> usize {
-        let online = ONLINE_MASK.load(Ordering::Acquire);
+        let online = POOL.admitted();
         let mut written = 0usize;
         for (core_id, counters) in STATS.iter().enumerate() {
             if online & (1u64 << core_id) == 0 {
@@ -614,7 +660,7 @@ impl WorkerPoolTrait for WorkerPool {
                 tasks: counters.tasks.load(Ordering::Relaxed),
                 busy_ns: Some(counters.busy_ns.load(Ordering::Relaxed)),
                 wait_ns: Some(counters.wait_ns.load(Ordering::Relaxed)),
-                dispatch_ns: (core_id == CALLER.load(Ordering::Relaxed))
+                dispatch_ns: (core_id == POOL.caller())
                     .then(|| counters.dispatch_ns.load(Ordering::Relaxed)),
                 active: counters.active.load(Ordering::Relaxed),
             };

@@ -1,0 +1,11 @@
+repack: q4_0x4 0 tensors, 0 bytes, 11 ms; q8_0x4 0 tensors, 0 bytes, 11 ms
+[1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076]
+backend: aarch64-neon-dotprod-fp16
+workers: 6
+kv_type: f32
+prefill: 12.19 tok/s (4 tokens in 328.040 ms)
+decode: 4.95 tok/s (23 tokens in 4644.046 ms)
+ttft: 328.517 ms
+memory: kv_cache=32563200 B scratch=25928620 B session_total=58491820 B weights=1936480128 B
+memory_ledger: weights=1936480128 B tokenizer=17145630 B metadata=2042227 B kv-cache=3145728 B recurrent-state=28311552 B conv-history=1105920 B scratch=25928620 B live=2014159805 B peak=2014159805 B
+generated_tokens: 24

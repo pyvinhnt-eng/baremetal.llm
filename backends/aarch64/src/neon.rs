@@ -10,9 +10,7 @@
 //! nibble first half, high nibble second half).
 
 use compute::f16::{f16_to_f32, f32_to_f16};
-use compute::{
-    read_f32, WeightMatrix, Q4_0_BLOCK_BYTES, Q8_0_BLOCK_BYTES, Q8_K_BLOCK_BYTES, QK, QK_K,
-};
+use compute::{WeightMatrix, Q4_0_BLOCK_BYTES, Q8_0_BLOCK_BYTES, Q8_K_BLOCK_BYTES, QK, QK_K};
 use core::arch::aarch64::*;
 use core::arch::asm;
 use core::ops::Range;
@@ -29,7 +27,7 @@ use backend_scalar::{expf, sqrtf};
 // MMU on (Normal memory), where these accesses are architecturally fine.
 
 #[inline(always)]
-unsafe fn ld_u8x16(p: *const u8) -> uint8x16_t {
+pub(crate) unsafe fn ld_u8x16(p: *const u8) -> uint8x16_t {
     let r: uint8x16_t;
     // SAFETY: caller guarantees 16 readable bytes at `p`.
     unsafe {
@@ -40,9 +38,39 @@ unsafe fn ld_u8x16(p: *const u8) -> uint8x16_t {
 }
 
 #[inline(always)]
-unsafe fn ld_s8x16(p: *const i8) -> int8x16_t {
+pub(crate) unsafe fn ld_s8x16(p: *const i8) -> int8x16_t {
     // SAFETY: as `ld_u8x16`.
     unsafe { vreinterpretq_s8_u8(ld_u8x16(p.cast::<u8>())) }
+}
+
+/// # Safety
+/// `p` must be valid for 8 readable bytes. Byte elements: no alignment.
+#[inline(always)]
+pub(crate) unsafe fn ld_u8x8(p: *const u8) -> uint8x8_t {
+    let r: uint8x8_t;
+    // SAFETY: caller guarantees 8 readable bytes at `p`.
+    unsafe {
+        asm!("ld1 {{{0:v}.8b}}, [{1}]", out(vreg) r, in(reg) p,
+             options(pure, readonly, nostack, preserves_flags))
+    };
+    r
+}
+
+/// The two bytes at `p` as one little-endian `u16`, loaded at once.
+///
+/// # Safety
+/// `p` must be valid for 2 readable bytes of Normal memory (SCTLR.A clear, so
+/// any alignment).
+#[inline(always)]
+pub(crate) unsafe fn ld_u16(p: *const u8) -> u16 {
+    let bits: u32;
+    // SAFETY: caller guarantees 2 readable bytes at `p`; LDRH of Normal
+    // memory needs no alignment with the MMU on.
+    unsafe {
+        asm!("ldrh {w:w}, [{p}]", w = out(reg) bits, p = in(reg) p,
+             options(pure, readonly, nostack, preserves_flags))
+    };
+    bits as u16
 }
 
 #[inline(always)]
@@ -68,7 +96,7 @@ unsafe fn ld_u16x4(p: *const u16) -> uint16x4_t {
 }
 
 #[inline(always)]
-unsafe fn st_f32x4(p: *mut f32, v: float32x4_t) {
+pub(crate) unsafe fn st_f32x4(p: *mut f32, v: float32x4_t) {
     // SAFETY: caller guarantees 4 writable, f32-aligned values at `p`.
     unsafe {
         asm!("st1 {{{0:v}.4s}}, [{1}]", in(vreg) v, in(reg) p,
@@ -77,7 +105,7 @@ unsafe fn st_f32x4(p: *mut f32, v: float32x4_t) {
 }
 
 #[inline(always)]
-unsafe fn st_s8x16(p: *mut i8, v: int8x16_t) {
+pub(crate) unsafe fn st_s8x16(p: *mut i8, v: int8x16_t) {
     // SAFETY: caller guarantees 16 writable bytes at `p`.
     unsafe {
         asm!("st1 {{{0:v}.16b}}, [{1}]", in(vreg) v, in(reg) p,
@@ -140,7 +168,7 @@ unsafe fn load_scale(p: *const u8) -> f32 {
 /// Requires `neon` + `dotprod` on the calling core.
 #[inline]
 #[target_feature(enable = "neon,dotprod")]
-unsafe fn sdot(acc: int32x4_t, x: int8x16_t, y: int8x16_t) -> int32x4_t {
+pub(crate) unsafe fn sdot(acc: int32x4_t, x: int8x16_t, y: int8x16_t) -> int32x4_t {
     let mut r = acc;
     // SAFETY: register-only instruction; `dotprod` is enabled for this
     // function, so the running core is known to implement it. There is no
@@ -156,6 +184,87 @@ unsafe fn sdot(acc: int32x4_t, x: int8x16_t, y: int8x16_t) -> int32x4_t {
     }
     r
 }
+
+/// [`sdot`] without `FEAT_DotProd`: the sixteen i8 x i8 products fit `i16`
+/// (`-128 * -128 = 16384`) and are only ever added after widening to `i32`.
+///
+/// # Safety
+/// Requires `neon`; operands are register values.
+#[inline]
+#[target_feature(enable = "neon")]
+pub(crate) unsafe fn dot_neon(acc: int32x4_t, x: int8x16_t, y: int8x16_t) -> int32x4_t {
+    let lo = vpaddlq_s16(vmull_s8(vget_low_s8(x), vget_low_s8(y)));
+    let hi = vpaddlq_s16(vmull_high_s8(x, y));
+    vaddq_s32(acc, vpaddq_s32(lo, hi))
+}
+
+/// Four `f16` values (as bits) widened exactly to f32.
+///
+/// # Safety
+/// Requires `neon`.
+#[inline]
+#[target_feature(enable = "neon")]
+pub(crate) unsafe fn load_f16x4(h: [u16; 4]) -> float32x4_t {
+    let p = h.as_ptr();
+    // SAFETY: `h` holds four halves.
+    unsafe { load_scales4(p.cast(), p.add(1).cast(), p.add(2).cast(), p.add(3).cast()) }
+}
+
+/// Row/token tiling for the `$kernel::<R, N>` functions: four rows (then
+/// single rows) by four tokens (then two, then one). Writes
+/// `out[t * rows.len() + i]`.
+///
+/// Must expand inside an `unsafe fn` whose contract validates the shapes.
+macro_rules! drive {
+    ($kernel:ident, $w:ident, $xq:ident, $nb:ident, $tokens:ident, $rows:ident, $out:ident) => {{
+        let row_count = $rows.len();
+        let qrow = $nb * compute::Q8_K_BLOCK_BYTES;
+        assert_eq!($xq.len(), $tokens * qrow);
+        assert_eq!($out.len(), $tokens * row_count);
+        macro_rules! pass {
+            ($r:literal, $n:literal, $i:ident, $t:ident) => {{
+                let rp: [*const u8; $r] =
+                    core::array::from_fn(|k| $w.row($rows.start + $i + k).as_ptr());
+                let xp: [*const u8; $n] =
+                    core::array::from_fn(|k| $xq[($t + k) * qrow..($t + k + 1) * qrow].as_ptr());
+                // SAFETY: every row pointer covers one whole weight row and
+                // every token pointer one whole Q8_K row.
+                let f = unsafe { $kernel::<$r, $n>(rp, xp, $nb) };
+                for n in 0..$n {
+                    for r in 0..$r {
+                        $out[($t + n) * row_count + $i + r] = f[n][r];
+                    }
+                }
+            }};
+        }
+        macro_rules! all_rows {
+            ($n:literal, $t:ident) => {{
+                let mut i = 0;
+                while i + 4 <= row_count {
+                    pass!(4, $n, i, $t);
+                    i += 4;
+                }
+                while i < row_count {
+                    pass!(1, $n, i, $t);
+                    i += 1;
+                }
+            }};
+        }
+        let mut t = 0;
+        while t + 4 <= $tokens {
+            all_rows!(4, t);
+            t += 4;
+        }
+        if t + 2 <= $tokens {
+            all_rows!(2, t);
+            t += 2;
+        }
+        if t < $tokens {
+            all_rows!(1, t);
+        }
+    }};
+}
+pub(crate) use drive;
 
 /// Exact i32 sum of one 32-element i8 pair using SDOT.
 ///
@@ -393,7 +502,8 @@ pub(crate) unsafe fn matvec_f32(
         }
         let mut sum = vaddvq_f32(vaddq_f32(vaddq_f32(a0, a1), vaddq_f32(a2, a3)));
         while c < cols {
-            sum += read_f32(row, c) * x[c];
+            // SAFETY: c < cols and `row` holds `cols` f32 values.
+            sum += unsafe { load_f32_le(row.as_ptr().add(c * 4)) } * x[c];
             c += 1;
         }
         *o = sum;
@@ -425,8 +535,8 @@ pub(crate) unsafe fn matvec_f16_neon(
             for (j, t) in tmp.iter_mut().enumerate() {
                 let off = (c + j) * 2;
                 // SAFETY: c + 8 <= cols, so off + 2 <= cols * 2 == row.len().
-                let bits = unsafe { [rp.add(off).read(), rp.add(off + 1).read()] };
-                *t = f16_to_f32(u16::from_le_bytes(bits));
+                let bits = unsafe { ld_u16(rp.add(off)) };
+                *t = f16_to_f32(bits);
             }
             // SAFETY: `tmp` is 8 f32; c + 8 <= cols and x has cols f32.
             unsafe {
@@ -442,8 +552,8 @@ pub(crate) unsafe fn matvec_f16_neon(
             for (j, t) in tmp.iter_mut().enumerate() {
                 let off = (c + j) * 2;
                 // SAFETY: off + 2 <= cols * 2.
-                let bits = unsafe { [rp.add(off).read(), rp.add(off + 1).read()] };
-                *t = f16_to_f32(u16::from_le_bytes(bits));
+                let bits = unsafe { ld_u16(rp.add(off)) };
+                *t = f16_to_f32(bits);
             }
             // SAFETY: `tmp` has 4 f32; c + 4 <= cols.
             unsafe {
@@ -455,8 +565,8 @@ pub(crate) unsafe fn matvec_f16_neon(
         while c < cols {
             let off = c * 2;
             // SAFETY: off + 2 <= cols * 2 == row.len().
-            let bits = unsafe { [rp.add(off).read(), rp.add(off + 1).read()] };
-            sum += f16_to_f32(u16::from_le_bytes(bits)) * x[c];
+            let bits = unsafe { ld_u16(rp.add(off)) };
+            sum += f16_to_f32(bits) * x[c];
             c += 1;
         }
         *o = sum;
@@ -510,8 +620,8 @@ pub(crate) unsafe fn matvec_f16_fp16(
         while c < cols {
             let off = c * 2;
             // SAFETY: off + 2 <= cols * 2 == row.len().
-            let bits = unsafe { [rp.add(off).read(), rp.add(off + 1).read()] };
-            sum += f16_to_f32(u16::from_le_bytes(bits)) * x[c];
+            let bits = unsafe { ld_u16(rp.add(off)) };
+            sum += f16_to_f32(bits) * x[c];
             c += 1;
         }
         *o = sum;
@@ -816,7 +926,7 @@ const Q6K_BLOCK: usize = 210;
 /// # Safety
 /// `p` must be valid for 4 readable bytes.
 #[inline(always)]
-unsafe fn load_f32_le(p: *const u8) -> f32 {
+pub(crate) unsafe fn load_f32_le(p: *const u8) -> f32 {
     let bits: u32;
     // SAFETY: caller guarantees 4 readable bytes at `p`.
     unsafe {
@@ -834,9 +944,11 @@ unsafe fn load_f32_le(p: *const u8) -> f32 {
 unsafe fn decode_qk_scales(p: *const u8) -> ([i32; 8], [i32; 8]) {
     let mut sc = [0i32; 8];
     let mut mn = [0i32; 8];
+    // SAFETY: the caller's 12 bytes, three words.
+    let (w0, w4, w8) = unsafe { (ld_u32(p), ld_u32(p.add(4)), ld_u32(p.add(8))) };
+    let (b0s, b4s, b8s) = (w0.to_le_bytes(), w4.to_le_bytes(), w8.to_le_bytes());
     for j in 0..4 {
-        // SAFETY: j in 0..4 and j+4/j+8 in 0..12.
-        let (b0, b4, b8) = unsafe { (*p.add(j), *p.add(j + 4), *p.add(j + 8)) };
+        let (b0, b4, b8) = (b0s[j], b4s[j], b8s[j]);
         sc[j] = i32::from(b0 & 63);
         mn[j] = i32::from(b4 & 63);
         sc[j + 4] = i32::from((b8 & 15) | ((b0 >> 6) << 4));
@@ -854,10 +966,9 @@ unsafe fn q8k_bsum_pairs(xb: *const u8) -> [i32; 8] {
     let mut out = [0i32; 8];
     for (j, slot) in out.iter_mut().enumerate() {
         let o = 4 + compute::QK_K + 4 * j;
-        // SAFETY: o+3 < 4+256+32 == 292 and each pair is 2 i16 values.
-        let (a0, a1, b0, b1) =
-            unsafe { (*xb.add(o), *xb.add(o + 1), *xb.add(o + 2), *xb.add(o + 3)) };
-        *slot = i32::from(i16::from_le_bytes([a0, a1])) + i32::from(i16::from_le_bytes([b0, b1]));
+        // SAFETY: o+3 < 4+256+32 == 292; the word holds two i16 values.
+        let pair = unsafe { ld_u32(xb.add(o)) };
+        *slot = i32::from(pair as u16 as i16) + i32::from((pair >> 16) as u16 as i16);
     }
     out
 }
@@ -1027,7 +1138,7 @@ unsafe fn extract_q4_both(
 /// # Safety
 /// `p` must be valid for 4 readable bytes.
 #[inline(always)]
-unsafe fn ld_u32(p: *const u8) -> u32 {
+pub(crate) unsafe fn ld_u32(p: *const u8) -> u32 {
     let bits: u32;
     // SAFETY: caller guarantees 4 readable bytes at `p`.
     unsafe {
@@ -1042,7 +1153,7 @@ unsafe fn ld_u32(p: *const u8) -> u32 {
 /// # Safety
 /// Requires `neon`; `p` must be valid for 2 readable bytes.
 #[inline(always)]
-unsafe fn ld_f16_scale(p: *const u8) -> f32 {
+pub(crate) unsafe fn ld_f16_scale(p: *const u8) -> f32 {
     let r: f32;
     // SAFETY: caller guarantees 2 readable bytes at `p`.
     unsafe {
@@ -2942,7 +3053,8 @@ pub(crate) unsafe fn matmul_f32(
                 ));
                 let mut cc = c;
                 while cc < cols {
-                    sum += read_f32(row, cc) * x[(t0 + k) * cols + cc];
+                    // SAFETY: cc < cols and `row` holds `cols` f32 values.
+                    sum += unsafe { load_f32_le(rp.add(cc * 4)) } * x[(t0 + k) * cols + cc];
                     cc += 1;
                 }
                 out[(t0 + k) * row_count + idx] = sum;
@@ -2982,8 +3094,8 @@ pub(crate) unsafe fn matmul_f16_neon(
                 for (j, t) in tmp.iter_mut().enumerate() {
                     let off = (c + j) * 2;
                     // SAFETY: off + 2 <= cols * 2 == row.len().
-                    let bits = unsafe { [rp.add(off).read(), rp.add(off + 1).read()] };
-                    *t = f16_to_f32(u16::from_le_bytes(bits));
+                    let bits = unsafe { ld_u16(rp.add(off)) };
+                    *t = f16_to_f32(bits);
                 }
                 // SAFETY: tmp has 8 f32; c + 8 <= cols for all token rows.
                 unsafe {
@@ -3002,8 +3114,8 @@ pub(crate) unsafe fn matmul_f16_neon(
                 for (j, t) in tmp.iter_mut().enumerate() {
                     let off = (c + j) * 2;
                     // SAFETY: off + 2 <= cols * 2.
-                    let bits = unsafe { [rp.add(off).read(), rp.add(off + 1).read()] };
-                    *t = f16_to_f32(u16::from_le_bytes(bits));
+                    let bits = unsafe { ld_u16(rp.add(off)) };
+                    *t = f16_to_f32(bits);
                 }
                 // SAFETY: tmp has 4 f32; c + 4 <= cols.
                 unsafe {
@@ -3021,8 +3133,8 @@ pub(crate) unsafe fn matmul_f16_neon(
                 while cc < cols {
                     let off = cc * 2;
                     // SAFETY: off + 2 <= cols * 2 == row.len().
-                    let bits = unsafe { [rp.add(off).read(), rp.add(off + 1).read()] };
-                    sum += f16_to_f32(u16::from_le_bytes(bits)) * x[(t0 + k) * cols + cc];
+                    let bits = unsafe { ld_u16(rp.add(off)) };
+                    sum += f16_to_f32(bits) * x[(t0 + k) * cols + cc];
                     cc += 1;
                 }
                 out[(t0 + k) * row_count + idx] = sum;
@@ -3089,8 +3201,8 @@ pub(crate) unsafe fn matmul_f16_fp16(
                 while cc < cols {
                     let off = cc * 2;
                     // SAFETY: off + 2 <= cols * 2 == row.len().
-                    let bits = unsafe { [rp.add(off).read(), rp.add(off + 1).read()] };
-                    sum += f16_to_f32(u16::from_le_bytes(bits)) * x[(t0 + k) * cols + cc];
+                    let bits = unsafe { ld_u16(rp.add(off)) };
+                    sum += f16_to_f32(bits) * x[(t0 + k) * cols + cc];
                     cc += 1;
                 }
                 out[(t0 + k) * row_count + idx] = sum;
@@ -3774,7 +3886,10 @@ pub(crate) unsafe fn attention_head_q8(
         let mut acc3 = vdupq_n_f32(0.0);
         for b in 0..nb {
             let blk = &row[b * Q8_0_BLOCK_BYTES..][..Q8_0_BLOCK_BYTES];
-            let d = f16_to_f32(u16::from_le_bytes([blk[0], blk[1]]));
+            let d = {
+                // SAFETY: a block starts with its two scale bytes.
+                f16_to_f32(unsafe { ld_u16(blk[..2].as_ptr()) })
+            };
             let sc = vdupq_n_f32(d);
             let qs = blk.as_ptr();
             for half in 0..2 {
@@ -3815,7 +3930,10 @@ pub(crate) unsafe fn attention_head_q8(
             let pv = vdupq_n_f32(scores[t]);
             let row = &v[t * row_bytes..(t + 1) * row_bytes];
             let blk = &row[b * Q8_0_BLOCK_BYTES..][..Q8_0_BLOCK_BYTES];
-            let sc = vdupq_n_f32(f16_to_f32(u16::from_le_bytes([blk[0], blk[1]])));
+            let sc = vdupq_n_f32({
+                // SAFETY: a block starts with its two scale bytes.
+                f16_to_f32(unsafe { ld_u16(blk[..2].as_ptr()) })
+            });
             // SAFETY: b < nb and qs_off is 0 or 16, so 16 bytes at
             // blk[2 + qs_off..] stay inside the 32 quantized values.
             unsafe {

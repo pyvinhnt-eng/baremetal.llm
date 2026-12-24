@@ -1,0 +1,661 @@
+chip_id 0x06050002
+memwrite: read 0x600dcafe, expected 0x600dcafe
+probe_bias [3, 0, 67] vector: exact 201, nan_bits 0, denormal 0, wrong 0
+probe_bias [3, 65, 64] vector: exact 390, nan_bits 0, denormal 0, wrong 0
+probe_bias [3, 0, 9] vector: exact 27, nan_bits 0, denormal 0, wrong 0
+probe_regs_mov [] vector: exact 9600, nan_bits 0, denormal 0, wrong 13440 WRONG
+  {"buffer":2,"index":22975,"class":"wrong","got":"0x00000ab8","expected":"0x40000ab8"}
+  {"buffer":2,"index":22974,"class":"wrong","got":"0x000055be","expected":"0x400055be"}
+  {"buffer":2,"index":22973,"class":"wrong","got":"0xffffdbd9","expected":"0x3fffdbd9"}
+  {"buffer":2,"index":22972,"class":"wrong","got":"0xffffad60","expected":"0x3fffad60"}
+  {"buffer":2,"index":22971,"class":"wrong","got":"0x00006ab7","expected":"0x40006ab7"}
+  {"buffer":2,"index":22970,"class":"wrong","got":"0xffffe202","expected":"0x3fffe202"}
+  {"buffer":2,"index":22969,"class":"wrong","got":"0xffffab37","expected":"0x3fffab37"}
+  {"buffer":2,"index":22968,"class":"wrong","got":"0x00005282","expected":"0x40005282"}
+probe_regs_ld [] vector: exact 9600, nan_bits 0, denormal 0, wrong 13440 WRONG
+  {"buffer":2,"index":22975,"class":"wrong","got":"0x00000ab8","expected":"0x40000ab8"}
+  {"buffer":2,"index":22974,"class":"wrong","got":"0x000055be","expected":"0x400055be"}
+  {"buffer":2,"index":22973,"class":"wrong","got":"0xffffdbd9","expected":"0x3fffdbd9"}
+  {"buffer":2,"index":22972,"class":"wrong","got":"0xffffad60","expected":"0x3fffad60"}
+  {"buffer":2,"index":22971,"class":"wrong","got":"0x00006ab7","expected":"0x40006ab7"}
+  {"buffer":2,"index":22970,"class":"wrong","got":"0xffffe202","expected":"0x3fffe202"}
+  {"buffer":2,"index":22969,"class":"wrong","got":"0xffffab37","expected":"0x3fffab37"}
+  {"buffer":2,"index":22968,"class":"wrong","got":"0x00005282","expected":"0x40005282"}
+probe_regs_acc [] vector: exact 9600, nan_bits 0, denormal 0, wrong 13440 WRONG
+  {"buffer":2,"index":22975,"class":"wrong","got":"0x00000ab8","expected":"0x40000ab8"}
+  {"buffer":2,"index":22974,"class":"wrong","got":"0x000055be","expected":"0x400055be"}
+  {"buffer":2,"index":22973,"class":"wrong","got":"0xffffdbd9","expected":"0x3fffdbd9"}
+  {"buffer":2,"index":22972,"class":"wrong","got":"0xffffad60","expected":"0x3fffad60"}
+  {"buffer":2,"index":22971,"class":"wrong","got":"0x00006ab7","expected":"0x40006ab7"}
+  {"buffer":2,"index":22970,"class":"wrong","got":"0xffffe202","expected":"0x3fffe202"}
+  {"buffer":2,"index":22969,"class":"wrong","got":"0xffffab37","expected":"0x3fffab37"}
+  {"buffer":2,"index":22968,"class":"wrong","got":"0x00005282","expected":"0x40005282"}
+probe_regs_add [] vector: exact 192, nan_bits 0, denormal 0, wrong 3648 WRONG
+  {"buffer":2,"index":3647,"class":"wrong","got":"0xffffca0f","expected":"0xffffaa00"}
+  {"buffer":2,"index":3646,"class":"wrong","got":"0x0000700f","expected":"0x00005000"}
+  {"buffer":2,"index":3645,"class":"wrong","got":"0xffffd639","expected":"0xffffb62a"}
+  {"buffer":2,"index":3644,"class":"wrong","got":"0x00001c25","expected":"0xfffffc16"}
+  {"buffer":2,"index":3643,"class":"wrong","got":"0xffffea06","expected":"0xffffc9f7"}
+  {"buffer":2,"index":3642,"class":"wrong","got":"0x00000291","expected":"0xffffe282"}
+  {"buffer":2,"index":3641,"class":"wrong","got":"0x00004962","expected":"0x00002953"}
+  {"buffer":2,"index":3640,"class":"wrong","got":"0x00004b1b","expected":"0x00002b0c"}
+probe_chain1_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 201 WRONG
+  {"buffer":2,"index":200,"class":"wrong","got":"0x0000977c","expected":"0x00003907"}
+  {"buffer":2,"index":199,"class":"wrong","got":"0x00007624","expected":"0xffff8329"}
+  {"buffer":2,"index":198,"class":"wrong","got":"0x00008003","expected":"0x00004761"}
+  {"buffer":2,"index":197,"class":"wrong","got":"0x00006bdc","expected":"0xffffd56c"}
+  {"buffer":2,"index":196,"class":"wrong","got":"0x00006d40","expected":"0xffff7f15"}
+  {"buffer":2,"index":195,"class":"wrong","got":"0x00007fae","expected":"0x000049f4"}
+  {"buffer":2,"index":194,"class":"wrong","got":"0x00008176","expected":"0xffffdf71"}
+  {"buffer":2,"index":193,"class":"wrong","got":"0x00007e9e","expected":"0xffffcccb"}
+probe_chain1_dp2 [3, 65, 64] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":2,"index":386,"class":"wrong","got":"0x00003ef1","expected":"0xffffb93c"}
+  {"buffer":2,"index":385,"class":"wrong","got":"0x00007481","expected":"0xfffffd41"}
+  {"buffer":2,"index":384,"class":"wrong","got":"0x0000c209","expected":"0x00004548"}
+  {"buffer":2,"index":383,"class":"wrong","got":"0x00001e26","expected":"0xffff953d"}
+  {"buffer":2,"index":382,"class":"wrong","got":"0x0000680c","expected":"0xffffeccc"}
+  {"buffer":2,"index":381,"class":"wrong","got":"0x0000ac86","expected":"0x000019b8"}
+  {"buffer":2,"index":380,"class":"wrong","got":"0x000066c2","expected":"0x00000dcb"}
+  {"buffer":2,"index":379,"class":"wrong","got":"0x00007118","expected":"0xfffff45c"}
+probe_chain1_dp2 [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 27 WRONG
+  {"buffer":2,"index":26,"class":"wrong","got":"0x00007fe2","expected":"0xffffffc4"}
+  {"buffer":2,"index":25,"class":"wrong","got":"0x0000fe02","expected":"0x0000fc04"}
+  {"buffer":2,"index":24,"class":"wrong","got":"0x00000000","expected":"0xffff0000"}
+  {"buffer":2,"index":23,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":22,"class":"wrong","got":"0x00016e20","expected":"0x0001dc40"}
+  {"buffer":2,"index":21,"class":"wrong","got":"0x00007100","expected":"0xffffe200"}
+  {"buffer":2,"index":20,"class":"wrong","got":"0x00007f00","expected":"0xfffffe00"}
+  {"buffer":2,"index":19,"class":"wrong","got":"0x00017d02","expected":"0x0001fa04"}
+probe_chain2_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 201 WRONG
+  {"buffer":2,"index":200,"class":"wrong","got":"0x0000d30d","expected":"0x00007498"}
+  {"buffer":2,"index":199,"class":"wrong","got":"0x0000acf9","expected":"0xffffb9fe"}
+  {"buffer":2,"index":198,"class":"wrong","got":"0x000055cf","expected":"0x00001d2d"}
+  {"buffer":2,"index":197,"class":"wrong","got":"0x0000a815","expected":"0x000011a5"}
+  {"buffer":2,"index":196,"class":"wrong","got":"0x00007df1","expected":"0xffff8fc6"}
+  {"buffer":2,"index":195,"class":"wrong","got":"0x00006032","expected":"0x00002a78"}
+  {"buffer":2,"index":194,"class":"wrong","got":"0x0000b899","expected":"0x00001694"}
+  {"buffer":2,"index":193,"class":"wrong","got":"0x0000ae25","expected":"0xfffffc52"}
+probe_chain2_dp2 [3, 65, 64] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":2,"index":386,"class":"wrong","got":"0x00004d32","expected":"0xffffc77d"}
+  {"buffer":2,"index":385,"class":"wrong","got":"0x000078aa","expected":"0x0000016a"}
+  {"buffer":2,"index":384,"class":"wrong","got":"0x0000852e","expected":"0x0000086d"}
+  {"buffer":2,"index":383,"class":"wrong","got":"0x00001591","expected":"0xffff8ca8"}
+  {"buffer":2,"index":382,"class":"wrong","got":"0x00007452","expected":"0xfffff912"}
+  {"buffer":2,"index":381,"class":"wrong","got":"0x00009294","expected":"0xffffffc6"}
+  {"buffer":2,"index":380,"class":"wrong","got":"0x00007bf1","expected":"0x000022fa"}
+  {"buffer":2,"index":379,"class":"wrong","got":"0x000074bd","expected":"0xfffff801"}
+probe_chain2_dp2 [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 27 WRONG
+  {"buffer":2,"index":26,"class":"wrong","got":"0x00007fa6","expected":"0xffffff88"}
+  {"buffer":2,"index":25,"class":"wrong","got":"0x0001fa06","expected":"0x0001f808"}
+  {"buffer":2,"index":24,"class":"wrong","got":"0xffff0000","expected":"0xfffe0000"}
+  {"buffer":2,"index":23,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":22,"class":"wrong","got":"0x00034a60","expected":"0x0003b880"}
+  {"buffer":2,"index":21,"class":"wrong","got":"0x00005300","expected":"0xffffc400"}
+  {"buffer":2,"index":20,"class":"wrong","got":"0x00007d00","expected":"0xfffffc00"}
+  {"buffer":2,"index":19,"class":"wrong","got":"0x00037706","expected":"0x0003f408"}
+probe_chain4_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 201 WRONG
+  {"buffer":2,"index":200,"class":"wrong","got":"0x00003c53","expected":"0xffffddde"}
+  {"buffer":2,"index":199,"class":"wrong","got":"0x000063ec","expected":"0xffff70f1"}
+  {"buffer":2,"index":198,"class":"wrong","got":"0x000065cd","expected":"0x00002d2b"}
+  {"buffer":2,"index":197,"class":"wrong","got":"0x00006a25","expected":"0xffffd3b5"}
+  {"buffer":2,"index":196,"class":"wrong","got":"0x000036b8","expected":"0xffff488d"}
+  {"buffer":2,"index":195,"class":"wrong","got":"0x00007393","expected":"0x00003dd9"}
+  {"buffer":2,"index":194,"class":"wrong","got":"0xffffe79a","expected":"0xffff4595"}
+  {"buffer":2,"index":193,"class":"wrong","got":"0x0000520d","expected":"0xffffa03a"}
+probe_chain4_dp2 [3, 65, 64] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":2,"index":386,"class":"wrong","got":"0x00002293","expected":"0xffff9cde"}
+  {"buffer":2,"index":385,"class":"wrong","got":"0x00007e5e","expected":"0x0000071e"}
+  {"buffer":2,"index":384,"class":"wrong","got":"0x0000b676","expected":"0x000039b5"}
+  {"buffer":2,"index":383,"class":"wrong","got":"0x000022d6","expected":"0xffff99ed"}
+  {"buffer":2,"index":382,"class":"wrong","got":"0x00002b19","expected":"0xffffafd9"}
+  {"buffer":2,"index":381,"class":"wrong","got":"0x0000a8f5","expected":"0x00001627"}
+  {"buffer":2,"index":380,"class":"wrong","got":"0x00008297","expected":"0x000029a0"}
+  {"buffer":2,"index":379,"class":"wrong","got":"0x0000ba77","expected":"0x00003dbb"}
+probe_chain4_dp2 [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 27 WRONG
+  {"buffer":2,"index":26,"class":"wrong","got":"0x00007f2e","expected":"0xffffff10"}
+  {"buffer":2,"index":25,"class":"wrong","got":"0x0003f20e","expected":"0x0003f010"}
+  {"buffer":2,"index":24,"class":"wrong","got":"0xfffd0000","expected":"0xfffc0000"}
+  {"buffer":2,"index":23,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":22,"class":"wrong","got":"0x000702e0","expected":"0x00077100"}
+  {"buffer":2,"index":21,"class":"wrong","got":"0x00001700","expected":"0xffff8800"}
+  {"buffer":2,"index":20,"class":"wrong","got":"0x00007900","expected":"0xfffff800"}
+  {"buffer":2,"index":19,"class":"wrong","got":"0x00076b0e","expected":"0x0007e810"}
+probe_chain8_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 201 WRONG
+  {"buffer":2,"index":200,"class":"wrong","got":"0x0000f625","expected":"0x0000573e"}
+  {"buffer":2,"index":199,"class":"wrong","got":"0xffffe14c","expected":"0xfffecc75"}
+  {"buffer":2,"index":198,"class":"wrong","got":"0x00012347","expected":"0x000070e1"}
+  {"buffer":2,"index":197,"class":"wrong","got":"0x0000d919","expected":"0x00002e04"}
+  {"buffer":2,"index":196,"class":"wrong","got":"0x00005c24","expected":"0xffff243c"}
+  {"buffer":2,"index":195,"class":"wrong","got":"0x00011174","expected":"0x0000c581"}
+  {"buffer":2,"index":194,"class":"wrong","got":"0x0000f568","expected":"0xffffbdcb"}
+  {"buffer":2,"index":193,"class":"wrong","got":"0x00001285","expected":"0xffff3597"}
+probe_chain8_dp2 [3, 65, 64] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":2,"index":386,"class":"wrong","got":"0x0000886a","expected":"0xffffa7d0"}
+  {"buffer":2,"index":385,"class":"wrong","got":"0x0000aad1","expected":"0x0000672b"}
+  {"buffer":2,"index":384,"class":"wrong","got":"0x00002aea","expected":"0xffffc42e"}
+  {"buffer":2,"index":383,"class":"wrong","got":"0x000098ee","expected":"0xffffb783"}
+  {"buffer":2,"index":382,"class":"wrong","got":"0x00008998","expected":"0xffffd01d"}
+  {"buffer":2,"index":381,"class":"wrong","got":"0x000000c2","expected":"0xffff6cb9"}
+  {"buffer":2,"index":380,"class":"wrong","got":"0x00007f7e","expected":"0x00002776"}
+  {"buffer":2,"index":379,"class":"wrong","got":"0x00010c1b","expected":"0x0000d76a"}
+probe_chain8_dp2 [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 27 WRONG
+  {"buffer":2,"index":26,"class":"wrong","got":"0x00007f2e","expected":"0xfffffe20"}
+  {"buffer":2,"index":25,"class":"wrong","got":"0x0003f20e","expected":"0x0007e020"}
+  {"buffer":2,"index":24,"class":"wrong","got":"0xfffd0000","expected":"0xfff80000"}
+  {"buffer":2,"index":23,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":22,"class":"wrong","got":"0x000702e0","expected":"0x000ee200"}
+  {"buffer":2,"index":21,"class":"wrong","got":"0x00001700","expected":"0xffff1000"}
+  {"buffer":2,"index":20,"class":"wrong","got":"0x00007900","expected":"0xfffff000"}
+  {"buffer":2,"index":19,"class":"wrong","got":"0x00076b0e","expected":"0x000fd020"}
+probe_nib2_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 201 WRONG
+  {"buffer":2,"index":200,"class":"wrong","got":"0x00007ead","expected":"0x00000108"}
+  {"buffer":2,"index":199,"class":"wrong","got":"0x00008179","expected":"0xfffffa4e"}
+  {"buffer":2,"index":198,"class":"wrong","got":"0x00007f8f","expected":"0x000001ed"}
+  {"buffer":2,"index":197,"class":"wrong","got":"0x00008525","expected":"0x000005f5"}
+  {"buffer":2,"index":196,"class":"wrong","got":"0x00008441","expected":"0xfffffdd6"}
+  {"buffer":2,"index":195,"class":"wrong","got":"0x00007f92","expected":"0x000000b8"}
+  {"buffer":2,"index":194,"class":"wrong","got":"0x00008239","expected":"0x00000074"}
+  {"buffer":2,"index":193,"class":"wrong","got":"0x000083e5","expected":"0x00000052"}
+probe_nib2_dp2 [3, 65, 64] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":2,"index":386,"class":"wrong","got":"0x00008352","expected":"0x0000032d"}
+  {"buffer":2,"index":385,"class":"wrong","got":"0x00007eca","expected":"0xffffff4a"}
+  {"buffer":2,"index":384,"class":"wrong","got":"0x0000805e","expected":"0x0000022d"}
+  {"buffer":2,"index":383,"class":"wrong","got":"0x00007f41","expected":"0xffffff28"}
+  {"buffer":2,"index":382,"class":"wrong","got":"0x00007df2","expected":"0xfffffe32"}
+  {"buffer":2,"index":381,"class":"wrong","got":"0x00007b34","expected":"0xfffff8a6"}
+  {"buffer":2,"index":380,"class":"wrong","got":"0x00007b71","expected":"0xfffffd8a"}
+  {"buffer":2,"index":379,"class":"wrong","got":"0x00007fdd","expected":"0x00000021"}
+probe_nib2_dp2 [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 27 WRONG
+  {"buffer":2,"index":26,"class":"wrong","got":"0x00007fa6","expected":"0xffffff88"}
+  {"buffer":2,"index":25,"class":"wrong","got":"0x0000aca6","expected":"0x00003b88"}
+  {"buffer":2,"index":24,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":23,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":22,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":21,"class":"wrong","got":"0x00005300","expected":"0xffffc400"}
+  {"buffer":2,"index":20,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":19,"class":"wrong","got":"0x0000aca6","expected":"0x00003b88"}
+probe_nib4_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 201 WRONG
+  {"buffer":2,"index":200,"class":"wrong","got":"0x00007983","expected":"0xfffffbde"}
+  {"buffer":2,"index":199,"class":"wrong","got":"0x0000804c","expected":"0xfffff921"}
+  {"buffer":2,"index":198,"class":"wrong","got":"0x00007b7d","expected":"0xfffffddb"}
+  {"buffer":2,"index":197,"class":"wrong","got":"0x00007c45","expected":"0xfffffd15"}
+  {"buffer":2,"index":196,"class":"wrong","got":"0x00008198","expected":"0xfffffb2d"}
+  {"buffer":2,"index":195,"class":"wrong","got":"0x000081f3","expected":"0x00000319"}
+  {"buffer":2,"index":194,"class":"wrong","got":"0x0000773a","expected":"0xfffff575"}
+  {"buffer":2,"index":193,"class":"wrong","got":"0x0000839d","expected":"0x0000000a"}
+probe_nib4_dp2 [3, 65, 64] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":2,"index":386,"class":"wrong","got":"0x00008523","expected":"0x000004fe"}
+  {"buffer":2,"index":385,"class":"wrong","got":"0x00007f1e","expected":"0xffffff9e"}
+  {"buffer":2,"index":384,"class":"wrong","got":"0x00008326","expected":"0x000004f5"}
+  {"buffer":2,"index":383,"class":"wrong","got":"0x00008026","expected":"0x0000000d"}
+  {"buffer":2,"index":382,"class":"wrong","got":"0x00007979","expected":"0xfffff9b9"}
+  {"buffer":2,"index":381,"class":"wrong","got":"0x00007c45","expected":"0xfffff9b7"}
+  {"buffer":2,"index":380,"class":"wrong","got":"0x00007b87","expected":"0xfffffda0"}
+  {"buffer":2,"index":379,"class":"wrong","got":"0x00007d47","expected":"0xfffffd8b"}
+probe_nib4_dp2 [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 27 WRONG
+  {"buffer":2,"index":26,"class":"wrong","got":"0x00007f2e","expected":"0xffffff10"}
+  {"buffer":2,"index":25,"class":"wrong","got":"0x0000e82e","expected":"0x00007710"}
+  {"buffer":2,"index":24,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":23,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":22,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":21,"class":"wrong","got":"0x00001700","expected":"0xffff8800"}
+  {"buffer":2,"index":20,"class":"wrong","got":"0x00008000","expected":"0x00000000"}
+  {"buffer":2,"index":19,"class":"wrong","got":"0x0000e82e","expected":"0x00007710"}
+probe_nib8_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 201 WRONG
+  {"buffer":2,"index":200,"class":"wrong","got":"0x00000084","expected":"0x000002dc"}
+  {"buffer":2,"index":199,"class":"wrong","got":"0xfffff658","expected":"0xffffef2b"}
+  {"buffer":2,"index":198,"class":"wrong","got":"0xfffffeca","expected":"0x00000127"}
+  {"buffer":2,"index":197,"class":"wrong","got":"0x00000133","expected":"0x00000200"}
+  {"buffer":2,"index":196,"class":"wrong","got":"0xffffffa2","expected":"0xfffff935"}
+  {"buffer":2,"index":195,"class":"wrong","got":"0x000009f1","expected":"0x00000b16"}
+  {"buffer":2,"index":194,"class":"wrong","got":"0xfffffe1e","expected":"0xfffffc56"}
+  {"buffer":2,"index":193,"class":"wrong","got":"0xfffffd76","expected":"0xfffff9e1"}
+probe_nib8_dp2 [3, 65, 64] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":2,"index":386,"class":"wrong","got":"0x000005c0","expected":"0x00000598"}
+  {"buffer":2,"index":385,"class":"wrong","got":"0x000004b7","expected":"0x00000535"}
+  {"buffer":2,"index":384,"class":"wrong","got":"0xfffffcc1","expected":"0xfffffe8f"}
+  {"buffer":2,"index":383,"class":"wrong","got":"0x000001f7","expected":"0x000001db"}
+  {"buffer":2,"index":382,"class":"wrong","got":"0xfffffb13","expected":"0xfffffb51"}
+  {"buffer":2,"index":381,"class":"wrong","got":"0xfffff292","expected":"0xfffff003"}
+  {"buffer":2,"index":380,"class":"wrong","got":"0xfffffb2d","expected":"0xfffffd43"}
+  {"buffer":2,"index":379,"class":"wrong","got":"0x000006b3","expected":"0x000006f5"}
+probe_nib8_dp2 [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 27 WRONG
+  {"buffer":2,"index":26,"class":"wrong","got":"0xffffff31","expected":"0xffffff10"}
+  {"buffer":2,"index":25,"class":"wrong","got":"0x00009fc0","expected":"0x0000aea0"}
+  {"buffer":2,"index":24,"class":"wrong","got":"0xffffc001","expected":"0xffffc000"}
+  {"buffer":2,"index":23,"class":"wrong","got":"0x00000003","expected":"0x00000000"}
+  {"buffer":2,"index":22,"class":"wrong","got":"0x00007712","expected":"0x00007710"}
+  {"buffer":2,"index":21,"class":"wrong","got":"0xffff9701","expected":"0xffff8800"}
+  {"buffer":2,"index":20,"class":"wrong","got":"0xffffff83","expected":"0xffffff80"}
+  {"buffer":2,"index":19,"class":"wrong","got":"0x0000df40","expected":"0x0000ee20"}
+probe_blocks_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 201 WRONG
+  {"buffer":3,"index":200,"class":"wrong","got":"0xfffffede","expected":"0x00000134"}
+  {"buffer":3,"index":199,"class":"wrong","got":"0x000002bb","expected":"0xfffffb8b"}
+  {"buffer":3,"index":198,"class":"wrong","got":"0xfffff5a6","expected":"0xfffff7ff"}
+  {"buffer":3,"index":197,"class":"wrong","got":"0xffffff8d","expected":"0x00000058"}
+  {"buffer":3,"index":196,"class":"wrong","got":"0x00000c05","expected":"0x00000595"}
+  {"buffer":3,"index":195,"class":"wrong","got":"0x000000cd","expected":"0x000001ee"}
+  {"buffer":3,"index":194,"class":"wrong","got":"0xfffffc78","expected":"0xfffffaae"}
+  {"buffer":3,"index":193,"class":"wrong","got":"0x000009d9","expected":"0x00000641"}
+probe_blocks_dp2 [3, 65, 64] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":3,"index":386,"class":"wrong","got":"0x000006ba","expected":"0x00000690"}
+  {"buffer":3,"index":385,"class":"wrong","got":"0xfffffef2","expected":"0xffffff6d"}
+  {"buffer":3,"index":384,"class":"wrong","got":"0x00000d65","expected":"0x00000f2f"}
+  {"buffer":3,"index":383,"class":"wrong","got":"0x000002f1","expected":"0x000002d3"}
+  {"buffer":3,"index":382,"class":"wrong","got":"0xfffff54e","expected":"0xfffff589"}
+  {"buffer":3,"index":381,"class":"wrong","got":"0x00000336","expected":"0x000000a3"}
+  {"buffer":3,"index":380,"class":"wrong","got":"0xfffffc27","expected":"0xfffffe3b"}
+  {"buffer":3,"index":379,"class":"wrong","got":"0x000000ee","expected":"0x0000012d"}
+probe_blocks_dp2 [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 27 WRONG
+  {"buffer":3,"index":26,"class":"wrong","got":"0x00000033","expected":"0x00000010"}
+  {"buffer":3,"index":25,"class":"wrong","got":"0x000020c3","expected":"0x00002fa0"}
+  {"buffer":3,"index":24,"class":"wrong","got":"0x00004005","expected":"0x00004000"}
+  {"buffer":3,"index":23,"class":"wrong","got":"0x00000105","expected":"0x00000100"}
+  {"buffer":3,"index":22,"class":"wrong","got":"0xfffff815","expected":"0xfffff810"}
+  {"buffer":3,"index":21,"class":"wrong","got":"0x00001705","expected":"0x00000800"}
+  {"buffer":3,"index":20,"class":"wrong","got":"0x00000085","expected":"0x00000080"}
+  {"buffer":3,"index":19,"class":"wrong","got":"0x00006043","expected":"0x00006f20"}
+probe_steps_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 1608 WRONG
+  {"buffer":2,"index":1607,"class":"wrong","got":"0x00000563","expected":"0x000002dc"}
+  {"buffer":2,"index":1606,"class":"wrong","got":"0x000000ca","expected":"0xfffffe43"}
+  {"buffer":2,"index":1605,"class":"wrong","got":"0x000002df","expected":"0x00000058"}
+  {"buffer":2,"index":1604,"class":"wrong","got":"0x000001ef","expected":"0xffffff68"}
+  {"buffer":2,"index":1603,"class":"wrong","got":"0xfffffe65","expected":"0xfffffbde"}
+  {"buffer":2,"index":1602,"class":"wrong","got":"0x000000f0","expected":"0xfffffed4"}
+  {"buffer":2,"index":1601,"class":"wrong","got":"0x00000574","expected":"0x00000108"}
+  {"buffer":2,"index":1600,"class":"wrong","got":"0xfffffebc","expected":"0x00000117"}
+probe_steps_dp2 [3, 65, 64] vector: exact 1584, nan_bits 0, denormal 0, wrong 1536 WRONG
+  {"buffer":2,"index":3095,"class":"wrong","got":"0x000001d1","expected":"0x00000598"}
+  {"buffer":2,"index":3094,"class":"wrong","got":"0x0000026e","expected":"0x00000635"}
+  {"buffer":2,"index":3093,"class":"wrong","got":"0x000002f5","expected":"0x000006bc"}
+  {"buffer":2,"index":3092,"class":"wrong","got":"0x0000022b","expected":"0x000005f2"}
+  {"buffer":2,"index":3091,"class":"wrong","got":"0x00000137","expected":"0x000004fe"}
+  {"buffer":2,"index":3090,"class":"wrong","got":"0x0000025c","expected":"0x00000555"}
+  {"buffer":2,"index":3089,"class":"wrong","got":"0x00000c2a","expected":"0x0000032d"}
+  {"buffer":2,"index":3088,"class":"wrong","got":"0x00000161","expected":"0x0000013c"}
+probe_steps_dp2 [3, 0, 9] vector: exact 35, nan_bits 0, denormal 0, wrong 181 WRONG
+  {"buffer":2,"index":215,"class":"wrong","got":"0xfffffffc","expected":"0xffffff10"}
+  {"buffer":2,"index":214,"class":"wrong","got":"0xfffffffc","expected":"0xffffff10"}
+  {"buffer":2,"index":213,"class":"wrong","got":"0xfffffffc","expected":"0xffffff10"}
+  {"buffer":2,"index":212,"class":"wrong","got":"0xfffffffc","expected":"0xffffff10"}
+  {"buffer":2,"index":211,"class":"wrong","got":"0xfffffffc","expected":"0xffffff10"}
+  {"buffer":2,"index":210,"class":"wrong","got":"0xffffffe2","expected":"0xffffff4c"}
+  {"buffer":2,"index":209,"class":"wrong","got":"0x000000b6","expected":"0xffffff88"}
+  {"buffer":2,"index":208,"class":"wrong","got":"0xffffffe2","expected":"0xffffffc4"}
+dot_ss_dp2 [380] vector: exact 380, nan_bits 0, denormal 0, wrong 0
+dot_us_dp2 [380] vector: exact 380, nan_bits 0, denormal 0, wrong 0
+gemv_tq1_0_dp2ip [2, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 67 WRONG
+  {"buffer":3,"index":66,"class":"wrong","got":"0x414a5f6c","expected":"0xc15e4432"}
+  {"buffer":3,"index":65,"class":"wrong","got":"0x4298115f","expected":"0xc219694f"}
+  {"buffer":3,"index":64,"class":"wrong","got":"0x3e45f9c3","expected":"0xbe63ca62"}
+  {"buffer":3,"index":63,"class":"wrong","got":"0x40d12954","expected":"0xc096c570"}
+  {"buffer":3,"index":62,"class":"wrong","got":"0x3fc45a2d","expected":"0xbfa3ee94"}
+  {"buffer":3,"index":61,"class":"wrong","got":"0x404f4961","expected":"0x3f3cb314"}
+  {"buffer":3,"index":60,"class":"wrong","got":"0x420e4948","expected":"0x4164b8ef"}
+  {"buffer":3,"index":59,"class":"wrong","got":"0x40cee0bb","expected":"0xc15dfbc4"}
+gemv_tq1_0_dp2ip [2, 65, 64] vector: exact 66, nan_bits 0, denormal 0, wrong 64 WRONG
+  {"buffer":3,"index":128,"class":"wrong","got":"0xbeed6296","expected":"0x4032da91"}
+  {"buffer":3,"index":127,"class":"wrong","got":"0xc2021930","expected":"0xbf3084b0"}
+  {"buffer":3,"index":126,"class":"wrong","got":"0xc258bc9f","expected":"0x420c6eed"}
+  {"buffer":3,"index":125,"class":"wrong","got":"0xc1414009","expected":"0xc10765cf"}
+  {"buffer":3,"index":124,"class":"wrong","got":"0xc2c9ea38","expected":"0x421dc119"}
+  {"buffer":3,"index":123,"class":"wrong","got":"0xc17fd818","expected":"0x3e1ddb3d"}
+  {"buffer":3,"index":122,"class":"wrong","got":"0xc25cbf57","expected":"0xc0af9928"}
+  {"buffer":3,"index":121,"class":"wrong","got":"0xc0ef4769","expected":"0x3fa59f68"}
+gemv_tq1_0_dp2ip [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 9 WRONG
+  {"buffer":3,"index":8,"class":"wrong","got":"0xcbe38000","expected":"0xca600000"}
+  {"buffer":3,"index":7,"class":"wrong","got":"0x4ef85af1","expected":"0x4ddfe400"}
+  {"buffer":3,"index":6,"class":"wrong","got":"0x4be262dc","expected":"0x467e0000"}
+  {"buffer":3,"index":5,"class":"wrong","got":"0x3ff69861","expected":"0x393e8000"}
+  {"buffer":3,"index":4,"class":"wrong","got":"0x53e76310","expected":"0x537fe000"}
+  {"buffer":3,"index":3,"class":"wrong","got":"0x3b003d00","expected":"0x3b000000"}
+  {"buffer":3,"index":2,"class":"wrong","got":"0x4e72eba8","expected":"0x4d3e683e"}
+  {"buffer":3,"index":1,"class":"wrong","got":"0xcbe78000","expected":"0xcb800000"}
+gemv_tq1_0_dp2add [2, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 67 WRONG
+  {"buffer":3,"index":66,"class":"wrong","got":"0x43c580b7","expected":"0xc15e4432"}
+  {"buffer":3,"index":65,"class":"wrong","got":"0x451c71f1","expected":"0xc219694f"}
+  {"buffer":3,"index":64,"class":"wrong","got":"0x40a2f3b6","expected":"0xbe63ca62"}
+  {"buffer":3,"index":63,"class":"wrong","got":"0x4359af53","expected":"0xc096c570"}
+  {"buffer":3,"index":62,"class":"wrong","got":"0xc15ec1f4","expected":"0xbfa3ee94"}
+  {"buffer":3,"index":61,"class":"wrong","got":"0x42cecb47","expected":"0x3f3cb314"}
+  {"buffer":3,"index":60,"class":"wrong","got":"0x449c25bf","expected":"0x4164b8ef"}
+  {"buffer":3,"index":59,"class":"wrong","got":"0xc4900e04","expected":"0xc15dfbc4"}
+gemv_tq1_0_dp2add [2, 65, 64] vector: exact 66, nan_bits 0, denormal 0, wrong 64 WRONG
+  {"buffer":3,"index":128,"class":"wrong","got":"0x41f7b588","expected":"0x4032da91"}
+  {"buffer":3,"index":127,"class":"wrong","got":"0x43ee0dd6","expected":"0xbf3084b0"}
+  {"buffer":3,"index":126,"class":"wrong","got":"0x43af0486","expected":"0x420c6eed"}
+  {"buffer":3,"index":125,"class":"wrong","got":"0x4354c814","expected":"0xc10765cf"}
+  {"buffer":3,"index":124,"class":"wrong","got":"0x44e1862a","expected":"0x421dc119"}
+  {"buffer":3,"index":123,"class":"wrong","got":"0x43472d03","expected":"0x3e1ddb3d"}
+  {"buffer":3,"index":122,"class":"wrong","got":"0x441059e2","expected":"0xc0af9928"}
+  {"buffer":3,"index":121,"class":"wrong","got":"0x4349d447","expected":"0x3fa59f68"}
+gemv_tq1_0_dp2add [3, 0, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 9 WRONG
+  {"buffer":3,"index":8,"class":"wrong","got":"0xcf871f00","expected":"0xca600000"}
+  {"buffer":3,"index":7,"class":"wrong","got":"0x4f255054","expected":"0x4ddfe400"}
+  {"buffer":3,"index":6,"class":"wrong","got":"0x4f93c0d1","expected":"0x467e0000"}
+  {"buffer":3,"index":5,"class":"wrong","got":"0x4022ce94","expected":"0x393e8000"}
+  {"buffer":3,"index":4,"class":"wrong","got":"0x57842ef8","expected":"0x537fe000"}
+  {"buffer":3,"index":3,"class":"wrong","got":"0x3b816f00","expected":"0x3b000000"}
+  {"buffer":3,"index":2,"class":"wrong","got":"0xce8b47dc","expected":"0x4d3e683e"}
+  {"buffer":3,"index":1,"class":"wrong","got":"0xcf843f80","expected":"0xcb800000"}
+gemm_tq1_0_dp2ip [2, 0, 67, 6, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 402 WRONG
+  {"buffer":3,"index":401,"class":"wrong","got":"0xc41291a7","expected":"0xc115d485"}
+  {"buffer":3,"index":400,"class":"wrong","got":"0xc5105f88","expected":"0xc1f8a3fe"}
+  {"buffer":3,"index":399,"class":"wrong","got":"0xc5824184","expected":"0x42921870"}
+  {"buffer":3,"index":398,"class":"wrong","got":"0xc3937adf","expected":"0x40e7dde6"}
+  {"buffer":3,"index":397,"class":"wrong","got":"0xc4cc3aac","expected":"0xc0d8d12a"}
+  {"buffer":3,"index":396,"class":"wrong","got":"0xc3b9eac4","expected":"0xc0ca9d6e"}
+  {"buffer":3,"index":395,"class":"wrong","got":"0xc2783722","expected":"0x3ed28909"}
+  {"buffer":3,"index":394,"class":"wrong","got":"0xc51c5624","expected":"0xc24487fe"}
+gemm_tq1_0_dp2ip [2, 0, 5, 1, 5] vector: exact 0, nan_bits 0, denormal 0, wrong 5 WRONG
+  {"buffer":3,"index":4,"class":"wrong","got":"0xc30871a6","expected":"0x3d273eeb"}
+  {"buffer":3,"index":3,"class":"wrong","got":"0xc5e72cc4","expected":"0x41be50cb"}
+  {"buffer":3,"index":2,"class":"wrong","got":"0xc1b376e1","expected":"0xbf2b7e68"}
+  {"buffer":3,"index":1,"class":"wrong","got":"0xc1c8f516","expected":"0xc050a07e"}
+  {"buffer":3,"index":0,"class":"wrong","got":"0xc39d57cc","expected":"0xc1066b79"}
+gemm_tq1_0_dp2ip [2, 65, 64, 3, 130] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":3,"index":388,"class":"wrong","got":"0xc50171bf","expected":"0x413a351a"}
+  {"buffer":3,"index":387,"class":"wrong","got":"0xc5690836","expected":"0x421ae7e5"}
+  {"buffer":3,"index":386,"class":"wrong","got":"0xc38b1665","expected":"0x3f4038de"}
+  {"buffer":3,"index":385,"class":"wrong","got":"0xc5a55fda","expected":"0xc28873b2"}
+  {"buffer":3,"index":384,"class":"wrong","got":"0xc4abc5f4","expected":"0xc1971450"}
+  {"buffer":3,"index":383,"class":"wrong","got":"0xc4b0d7ac","expected":"0x41e1da4a"}
+  {"buffer":3,"index":382,"class":"wrong","got":"0xc584c0a0","expected":"0xc209a9fb"}
+  {"buffer":3,"index":381,"class":"wrong","got":"0xc57537d4","expected":"0xc1f3d56f"}
+gemm_tq1_0_dp2ip [3, 0, 9, 5, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 45 WRONG
+  {"buffer":3,"index":44,"class":"wrong","got":"0xc77c8000","expected":"0xc5e00000"}
+  {"buffer":3,"index":43,"class":"wrong","got":"0xcc0dcd35","expected":"0x4d5e241f"}
+  {"buffer":3,"index":42,"class":"wrong","got":"0xcf807103","expected":"0x4b800000"}
+  {"buffer":3,"index":41,"class":"wrong","got":"0x4380710f","expected":"0x3e400000"}
+  {"buffer":3,"index":40,"class":"wrong","got":"0x500053bc","expected":"0x4eff17e4"}
+  {"buffer":3,"index":39,"class":"wrong","got":"0xb67e0000","expected":"0x3a7e0000"}
+  {"buffer":3,"index":38,"class":"wrong","got":"0x57806871","expected":"0x523fe800"}
+  {"buffer":3,"index":37,"class":"wrong","got":"0xc7804000","expected":"0xc7000000"}
+gemm_tq1_0_dp2add [2, 0, 67, 6, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 402 WRONG
+  {"buffer":3,"index":401,"class":"wrong","got":"0xc5e0d70a","expected":"0xc115d485"}
+  {"buffer":3,"index":400,"class":"wrong","got":"0xc5e5de54","expected":"0xc1f8a3fe"}
+  {"buffer":3,"index":399,"class":"wrong","got":"0xc6d7e24c","expected":"0x42921870"}
+  {"buffer":3,"index":398,"class":"wrong","got":"0xc5010bc6","expected":"0x40e7dde6"}
+  {"buffer":3,"index":397,"class":"wrong","got":"0xc69ba2bb","expected":"0xc0d8d12a"}
+  {"buffer":3,"index":396,"class":"wrong","got":"0xc552a7d6","expected":"0xc0ca9d6e"}
+  {"buffer":3,"index":395,"class":"wrong","got":"0xc4079c40","expected":"0x3ed28909"}
+  {"buffer":3,"index":394,"class":"wrong","got":"0xc734204c","expected":"0xc24487fe"}
+gemm_tq1_0_dp2add [2, 0, 5, 1, 5] vector: exact 0, nan_bits 0, denormal 0, wrong 5 WRONG
+  {"buffer":3,"index":4,"class":"wrong","got":"0xc3a14f07","expected":"0x3d273eeb"}
+  {"buffer":3,"index":3,"class":"wrong","got":"0xc6f6355d","expected":"0x41be50cb"}
+  {"buffer":3,"index":2,"class":"wrong","got":"0xc31b6741","expected":"0xbf2b7e68"}
+  {"buffer":3,"index":1,"class":"wrong","got":"0xc40e2bc2","expected":"0xc050a07e"}
+  {"buffer":3,"index":0,"class":"wrong","got":"0xc6afaa87","expected":"0xc1066b79"}
+gemm_tq1_0_dp2add [2, 65, 64, 3, 130] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":3,"index":388,"class":"wrong","got":"0xc5eea8b6","expected":"0x413a351a"}
+  {"buffer":3,"index":387,"class":"wrong","got":"0xc64f1aaa","expected":"0x421ae7e5"}
+  {"buffer":3,"index":386,"class":"wrong","got":"0xc47ba903","expected":"0x3f4038de"}
+  {"buffer":3,"index":385,"class":"wrong","got":"0xc694e0c6","expected":"0xc28873b2"}
+  {"buffer":3,"index":384,"class":"wrong","got":"0xc59fae0c","expected":"0xc1971450"}
+  {"buffer":3,"index":383,"class":"wrong","got":"0xc59daab8","expected":"0x41e1da4a"}
+  {"buffer":3,"index":382,"class":"wrong","got":"0xc69f7ee2","expected":"0xc209a9fb"}
+  {"buffer":3,"index":381,"class":"wrong","got":"0xc691b89d","expected":"0xc1f3d56f"}
+gemm_tq1_0_dp2add [3, 0, 9, 5, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 45 WRONG
+  {"buffer":3,"index":44,"class":"wrong","got":"0xc8714e40","expected":"0xc5e00000"}
+  {"buffer":3,"index":43,"class":"wrong","got":"0xcfdd216b","expected":"0x4d5e241f"}
+  {"buffer":3,"index":42,"class":"wrong","got":"0xd0b5b15a","expected":"0x4b800000"}
+  {"buffer":3,"index":41,"class":"wrong","got":"0x449c2a84","expected":"0x3e400000"}
+  {"buffer":3,"index":40,"class":"wrong","got":"0xd6dc6638","expected":"0x4eff17e4"}
+  {"buffer":3,"index":39,"class":"wrong","got":"0xbba2b500","expected":"0x3a7e0000"}
+  {"buffer":3,"index":38,"class":"wrong","got":"0x58a2a8e8","expected":"0x523fe800"}
+  {"buffer":3,"index":37,"class":"wrong","got":"0xc86944c0","expected":"0xc7000000"}
+gemv_q4_0_dp2ip [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 67 WRONG
+  {"buffer":4,"index":66,"class":"wrong","got":"0xbfc482d9","expected":"0xc0663124"}
+  {"buffer":4,"index":65,"class":"wrong","got":"0x42271833","expected":"0x42600f1d"}
+  {"buffer":4,"index":64,"class":"wrong","got":"0x421a0857","expected":"0x41dea9f1"}
+  {"buffer":4,"index":63,"class":"wrong","got":"0xc13ee3fc","expected":"0x41cc06b4"}
+  {"buffer":4,"index":62,"class":"wrong","got":"0x42563767","expected":"0xc2b04fdc"}
+  {"buffer":4,"index":61,"class":"wrong","got":"0x4141e8be","expected":"0xbfa4a120"}
+  {"buffer":4,"index":60,"class":"wrong","got":"0xc15bb418","expected":"0xc230cb02"}
+  {"buffer":4,"index":59,"class":"wrong","got":"0x42b64497","expected":"0xc1066b53"}
+gemv_q4_0_dp2ip [3, 65, 64] vector: exact 66, nan_bits 0, denormal 0, wrong 64 WRONG
+  {"buffer":4,"index":128,"class":"wrong","got":"0x42a09fd6","expected":"0x42f0a59f"}
+  {"buffer":4,"index":127,"class":"wrong","got":"0xc104439a","expected":"0xc13348fe"}
+  {"buffer":4,"index":126,"class":"wrong","got":"0x406860c9","expected":"0xc0720c60"}
+  {"buffer":4,"index":125,"class":"wrong","got":"0x4298eb98","expected":"0x42189448"}
+  {"buffer":4,"index":124,"class":"wrong","got":"0x40e39144","expected":"0xc093d26f"}
+  {"buffer":4,"index":123,"class":"wrong","got":"0xc214c66f","expected":"0xc271110d"}
+  {"buffer":4,"index":122,"class":"wrong","got":"0xc2aca67b","expected":"0xc32961ce"}
+  {"buffer":4,"index":121,"class":"wrong","got":"0xc1b61005","expected":"0xc22adeea"}
+gemv_q4_0_dp2ip [3, 0, 9] vector: exact 2, nan_bits 0, denormal 0, wrong 7 WRONG
+  {"buffer":4,"index":7,"class":"wrong","got":"0x56a5de81","expected":"0x54ffc004"}
+  {"buffer":4,"index":6,"class":"wrong","got":"0xba12e800","expected":"0xbade4000"}
+  {"buffer":4,"index":5,"class":"wrong","got":"0x477feffe","expected":"0x477fe000"}
+  {"buffer":4,"index":4,"class":"wrong","got":"0xcea5f33f","expected":"0xccffe000"}
+  {"buffer":4,"index":3,"class":"wrong","got":"0x42ffe7ff","expected":"0x42ffe000"}
+  {"buffer":4,"index":2,"class":"wrong","got":"0x4e7feffe","expected":"0x4e7fe001"}
+  {"buffer":4,"index":0,"class":"wrong","got":"0x56ffc802","expected":"0x56ffc004"}
+gemv_q4_0_dp2add [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 67 WRONG
+  {"buffer":4,"index":66,"class":"wrong","got":"0x425a8cec","expected":"0xc0663124"}
+  {"buffer":4,"index":65,"class":"wrong","got":"0x452f2b7d","expected":"0x42600f1d"}
+  {"buffer":4,"index":64,"class":"wrong","got":"0x443bff4c","expected":"0x41dea9f1"}
+  {"buffer":4,"index":63,"class":"wrong","got":"0x4491b552","expected":"0x41cc06b4"}
+  {"buffer":4,"index":62,"class":"wrong","got":"0x45399472","expected":"0xc2b04fdc"}
+  {"buffer":4,"index":61,"class":"wrong","got":"0x438bdabb","expected":"0xbfa4a120"}
+  {"buffer":4,"index":60,"class":"wrong","got":"0x44063d72","expected":"0xc230cb02"}
+  {"buffer":4,"index":59,"class":"wrong","got":"0x453ac1ce","expected":"0xc1066b53"}
+gemv_q4_0_dp2add [3, 65, 64] vector: exact 66, nan_bits 0, denormal 0, wrong 64 WRONG
+  {"buffer":4,"index":128,"class":"wrong","got":"0x44dd8fe2","expected":"0x42f0a59f"}
+  {"buffer":4,"index":127,"class":"wrong","got":"0x42f3c296","expected":"0xc13348fe"}
+  {"buffer":4,"index":126,"class":"wrong","got":"0x43917c85","expected":"0xc0720c60"}
+  {"buffer":4,"index":125,"class":"wrong","got":"0x44b75f29","expected":"0x42189448"}
+  {"buffer":4,"index":124,"class":"wrong","got":"0x43b9d072","expected":"0xc093d26f"}
+  {"buffer":4,"index":123,"class":"wrong","got":"0x4478dd04","expected":"0xc271110d"}
+  {"buffer":4,"index":122,"class":"wrong","got":"0x452e98e6","expected":"0xc32961ce"}
+  {"buffer":4,"index":121,"class":"wrong","got":"0x44b5419d","expected":"0xc22adeea"}
+gemv_q4_0_dp2add [3, 0, 9] vector: exact 2, nan_bits 0, denormal 0, wrong 7 WRONG
+  {"buffer":4,"index":7,"class":"wrong","got":"0x56cfd401","expected":"0x54ffc004"}
+  {"buffer":4,"index":6,"class":"wrong","got":"0xbb4f2400","expected":"0xbade4000"}
+  {"buffer":4,"index":5,"class":"wrong","got":"0x481ff000","expected":"0x477fe000"}
+  {"buffer":4,"index":4,"class":"wrong","got":"0xcecfedff","expected":"0xccffe000"}
+  {"buffer":4,"index":3,"class":"wrong","got":"0x435fe800","expected":"0x42ffe000"}
+  {"buffer":4,"index":2,"class":"wrong","got":"0x4f1ff001","expected":"0x4e7fe001"}
+  {"buffer":4,"index":0,"class":"wrong","got":"0x575fcc03","expected":"0x56ffc004"}
+gemv_q4_0_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 67 WRONG
+  {"buffer":4,"index":66,"class":"wrong","got":"0xc0909256","expected":"0xc0663124"}
+  {"buffer":4,"index":65,"class":"wrong","got":"0x41ccf9bf","expected":"0x42600f1d"}
+  {"buffer":4,"index":64,"class":"wrong","got":"0x424ae2dd","expected":"0x41dea9f1"}
+  {"buffer":4,"index":63,"class":"wrong","got":"0xc1736e6e","expected":"0x41cc06b4"}
+  {"buffer":4,"index":62,"class":"wrong","got":"0xc2849df1","expected":"0xc2b04fdc"}
+  {"buffer":4,"index":61,"class":"wrong","got":"0x410c1352","expected":"0xbfa4a120"}
+  {"buffer":4,"index":60,"class":"wrong","got":"0xc22a3268","expected":"0xc230cb02"}
+  {"buffer":4,"index":59,"class":"wrong","got":"0x42e6034a","expected":"0xc1066b53"}
+gemv_q4_0_dp2 [3, 65, 64] vector: exact 66, nan_bits 0, denormal 0, wrong 64 WRONG
+  {"buffer":4,"index":128,"class":"wrong","got":"0x42d1c91e","expected":"0x42f0a59f"}
+  {"buffer":4,"index":127,"class":"wrong","got":"0xc12e8404","expected":"0xc13348fe"}
+  {"buffer":4,"index":126,"class":"wrong","got":"0xc10f84cc","expected":"0xc0720c60"}
+  {"buffer":4,"index":125,"class":"wrong","got":"0x412a7078","expected":"0x42189448"}
+  {"buffer":4,"index":124,"class":"wrong","got":"0xc17a4216","expected":"0xc093d26f"}
+  {"buffer":4,"index":123,"class":"wrong","got":"0xc276589b","expected":"0xc271110d"}
+  {"buffer":4,"index":122,"class":"wrong","got":"0xc3316ef9","expected":"0xc32961ce"}
+  {"buffer":4,"index":121,"class":"wrong","got":"0xc2273fa8","expected":"0xc22adeea"}
+gemv_q4_0_dp2 [3, 0, 9] vector: exact 2, nan_bits 0, denormal 0, wrong 7 WRONG
+  {"buffer":4,"index":7,"class":"wrong","got":"0x55b7f1fb","expected":"0x54ffc004"}
+  {"buffer":4,"index":6,"class":"wrong","got":"0xbac08400","expected":"0xbade4000"}
+  {"buffer":4,"index":5,"class":"wrong","got":"0x477feffe","expected":"0x477fe000"}
+  {"buffer":4,"index":4,"class":"wrong","got":"0xcdb808fc","expected":"0xccffe000"}
+  {"buffer":4,"index":3,"class":"wrong","got":"0x42ffe7ff","expected":"0x42ffe000"}
+  {"buffer":4,"index":2,"class":"wrong","got":"0x4e7fefff","expected":"0x4e7fe001"}
+  {"buffer":4,"index":0,"class":"wrong","got":"0x56ffc802","expected":"0x56ffc004"}
+gemm_q4_0_dp2 [3, 0, 67, 6, 67] vector: exact 268, nan_bits 0, denormal 0, wrong 134 WRONG
+  {"buffer":4,"index":401,"class":"wrong","got":"0xc7cc1ea9","expected":"0x3f65788c"}
+  {"buffer":4,"index":400,"class":"wrong","got":"0x47efe731","expected":"0x41451407"}
+  {"buffer":4,"index":399,"class":"wrong","got":"0xcba1287c","expected":"0x42940d03"}
+  {"buffer":4,"index":398,"class":"wrong","got":"0x4af707e0","expected":"0x41c39306"}
+  {"buffer":4,"index":397,"class":"wrong","got":"0xc98b9681","expected":"0xc03aa4d9"}
+  {"buffer":4,"index":396,"class":"wrong","got":"0xca38c746","expected":"0xc1ef8286"}
+  {"buffer":4,"index":395,"class":"wrong","got":"0xcc990083","expected":"0xc1f01025"}
+  {"buffer":4,"index":394,"class":"wrong","got":"0xcb02137a","expected":"0x42e0ab40"}
+gemm_q4_0_dp2 [3, 0, 5, 1, 5] vector: exact 5, nan_bits 0, denormal 0, wrong 0
+gemm_q4_0_dp2 [3, 65, 64, 3, 130] vector: exact 326, nan_bits 0, denormal 0, wrong 64 WRONG
+  {"buffer":4,"index":258,"class":"wrong","got":"0x49a12c71","expected":"0x41237943"}
+  {"buffer":4,"index":257,"class":"wrong","got":"0xc81076e8","expected":"0xbe4e3134"}
+  {"buffer":4,"index":256,"class":"wrong","got":"0xc94f51d9","expected":"0xbfbe62d9"}
+  {"buffer":4,"index":255,"class":"wrong","got":"0x47e7b5c6","expected":"0x401d7051"}
+  {"buffer":4,"index":254,"class":"wrong","got":"0xcc0d9d93","expected":"0xc2058d42"}
+  {"buffer":4,"index":253,"class":"wrong","got":"0x4bc80e1a","expected":"0xc262a477"}
+  {"buffer":4,"index":252,"class":"wrong","got":"0x4badee4f","expected":"0x425ac73a"}
+  {"buffer":4,"index":251,"class":"wrong","got":"0xcc40cad9","expected":"0x413911c2"}
+gemm_q4_0_dp2 [3, 0, 9, 5, 9] vector: exact 40, nan_bits 0, denormal 0, wrong 5 WRONG
+  {"buffer":4,"index":17,"class":"wrong","got":"0x47000000","expected":"0x45000000"}
+  {"buffer":4,"index":16,"class":"wrong","got":"0xc7fde040","expected":"0xc5fde044"}
+  {"buffer":4,"index":15,"class":"wrong","got":"0xc6900000","expected":"0xc6800000"}
+  {"buffer":4,"index":14,"class":"wrong","got":"0xb88ee000","expected":"0xb87e0000"}
+  {"buffer":4,"index":11,"class":"wrong","got":"0xc0477000","expected":"0xbf8f0000"}
+gemv_q8_0_dp2 [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 67 WRONG
+  {"buffer":4,"index":66,"class":"wrong","got":"0xc48a9eb9","expected":"0xc4402c05"}
+  {"buffer":4,"index":65,"class":"wrong","got":"0x43be4d6a","expected":"0x43ddeb66"}
+  {"buffer":4,"index":64,"class":"wrong","got":"0x428f7071","expected":"0x428e385c"}
+  {"buffer":4,"index":63,"class":"wrong","got":"0x44a148a2","expected":"0xc2d99c6e"}
+  {"buffer":4,"index":62,"class":"wrong","got":"0x450c1aa8","expected":"0x44d882fa"}
+  {"buffer":4,"index":61,"class":"wrong","got":"0x4485d3a1","expected":"0x444b11b6"}
+  {"buffer":4,"index":60,"class":"wrong","got":"0x450acd98","expected":"0x4488b001"}
+  {"buffer":4,"index":59,"class":"wrong","got":"0x4483553e","expected":"0x44136944"}
+gemv_q8_0_dp2 [3, 65, 64] vector: exact 66, nan_bits 0, denormal 0, wrong 64 WRONG
+  {"buffer":4,"index":128,"class":"wrong","got":"0xc535dc41","expected":"0xc3c92440"}
+  {"buffer":4,"index":127,"class":"wrong","got":"0xc487a63e","expected":"0x43880aa9"}
+  {"buffer":4,"index":126,"class":"wrong","got":"0xc5611608","expected":"0xc4cc7506"}
+  {"buffer":4,"index":125,"class":"wrong","got":"0xc53600fb","expected":"0xc4c16f5a"}
+  {"buffer":4,"index":124,"class":"wrong","got":"0x43338470","expected":"0x4311bd57"}
+  {"buffer":4,"index":123,"class":"wrong","got":"0xc264b520","expected":"0x43513ec8"}
+  {"buffer":4,"index":122,"class":"wrong","got":"0xc55cc5fb","expected":"0xc5499e72"}
+  {"buffer":4,"index":121,"class":"wrong","got":"0x432dde57","expected":"0x43ca2ac8"}
+gemv_q8_0_dp2 [3, 0, 9] vector: exact 4, nan_bits 0, denormal 0, wrong 5 WRONG
+  {"buffer":4,"index":7,"class":"wrong","got":"0xd6c1cf83","expected":"0xd76fc404"}
+  {"buffer":4,"index":6,"class":"wrong","got":"0x3b0de200","expected":"0x397e0000"}
+  {"buffer":4,"index":4,"class":"wrong","got":"0x4ec1e7c0","expected":"0x4f6fe200"}
+  {"buffer":4,"index":3,"class":"wrong","got":"0x42ffe000","expected":"0x00000000"}
+  {"buffer":4,"index":0,"class":"wrong","got":"0x56ffc004","expected":"0xb27e0000"}
+gemm_q8_0_dp2 [3, 0, 67, 6, 67] vector: exact 268, nan_bits 0, denormal 0, wrong 134 WRONG
+  {"buffer":4,"index":267,"class":"wrong","got":"0xca78644f","expected":"0x44834c56"}
+  {"buffer":4,"index":266,"class":"wrong","got":"0xc9dc80cd","expected":"0xc396133d"}
+  {"buffer":4,"index":265,"class":"wrong","got":"0xcba7cfe5","expected":"0x453d0f44"}
+  {"buffer":4,"index":264,"class":"wrong","got":"0xca23baaf","expected":"0xc46e493d"}
+  {"buffer":4,"index":263,"class":"wrong","got":"0xc95aa23c","expected":"0xc4dec04f"}
+  {"buffer":4,"index":262,"class":"wrong","got":"0xcc92ddd2","expected":"0xc4b03ad0"}
+  {"buffer":4,"index":261,"class":"wrong","got":"0x48254787","expected":"0x4441d1ae"}
+  {"buffer":4,"index":260,"class":"wrong","got":"0x4b4438c6","expected":"0x4529e8d9"}
+gemm_q8_0_dp2 [3, 0, 5, 1, 5] vector: exact 5, nan_bits 0, denormal 0, wrong 0
+gemm_q8_0_dp2 [3, 65, 64, 3, 130] vector: exact 326, nan_bits 0, denormal 0, wrong 64 WRONG
+  {"buffer":4,"index":388,"class":"wrong","got":"0xc395a658","expected":"0xc4afcf12"}
+  {"buffer":4,"index":387,"class":"wrong","got":"0x433a908f","expected":"0xc1f55844"}
+  {"buffer":4,"index":386,"class":"wrong","got":"0x452b3fa1","expected":"0xc2ba2c5c"}
+  {"buffer":4,"index":385,"class":"wrong","got":"0x4476ea1f","expected":"0xc42ca811"}
+  {"buffer":4,"index":384,"class":"wrong","got":"0x431c203e","expected":"0xc4f238a6"}
+  {"buffer":4,"index":383,"class":"wrong","got":"0x45c02caf","expected":"0x448e7f31"}
+  {"buffer":4,"index":382,"class":"wrong","got":"0x4334ae5c","expected":"0xc0b1c370"}
+  {"buffer":4,"index":381,"class":"wrong","got":"0x45304dd8","expected":"0x44a231d4"}
+gemm_q8_0_dp2 [3, 0, 9, 5, 9] vector: exact 30, nan_bits 0, denormal 0, wrong 15 WRONG
+  {"buffer":4,"index":35,"class":"wrong","got":"0x4b41e7c0","expected":"0x4befe200"}
+  {"buffer":4,"index":34,"class":"wrong","got":"0x40d68c00","expected":"0x407e0000"}
+  {"buffer":4,"index":33,"class":"wrong","got":"0x4d7fd722","expected":"0x4d7fdf02"}
+  {"buffer":4,"index":32,"class":"wrong","got":"0xbcdc63c0","expected":"0xbcfc0400"}
+  {"buffer":4,"index":31,"class":"wrong","got":"0x537fc005","expected":"0x477e0000"}
+  {"buffer":4,"index":29,"class":"wrong","got":"0xd0dc4834","expected":"0xd0fbe481"}
+  {"buffer":4,"index":28,"class":"wrong","got":"0xcb7fe000","expected":"0x00000000"}
+  {"buffer":4,"index":27,"class":"wrong","got":"0x4191ac40","expected":"0x4181ec00"}
+gemv_tq1_0_dp2 [2, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 67 WRONG
+  {"buffer":3,"index":66,"class":"wrong","got":"0x40a4c2a4","expected":"0xc15e4432"}
+  {"buffer":3,"index":65,"class":"wrong","got":"0x41054d3a","expected":"0xc219694f"}
+  {"buffer":3,"index":64,"class":"wrong","got":"0x3cc28534","expected":"0xbe63ca62"}
+  {"buffer":3,"index":63,"class":"wrong","got":"0x40ed8f73","expected":"0xc096c570"}
+  {"buffer":3,"index":62,"class":"wrong","got":"0x3fba7f6c","expected":"0xbfa3ee94"}
+  {"buffer":3,"index":61,"class":"wrong","got":"0x4077936d","expected":"0x3f3cb314"}
+  {"buffer":3,"index":60,"class":"wrong","got":"0x4245fa20","expected":"0x4164b8ef"}
+  {"buffer":3,"index":59,"class":"wrong","got":"0x4201ba1d","expected":"0xc15dfbc4"}
+gemv_tq1_0_dp2 [2, 65, 64] vector: exact 66, nan_bits 0, denormal 0, wrong 64 WRONG
+  {"buffer":3,"index":128,"class":"wrong","got":"0x400c354c","expected":"0x4032da91"}
+  {"buffer":3,"index":127,"class":"wrong","got":"0xc11c7fd8","expected":"0xbf3084b0"}
+  {"buffer":3,"index":126,"class":"wrong","got":"0xc1b31806","expected":"0x420c6eed"}
+  {"buffer":3,"index":125,"class":"wrong","got":"0xbffe5450","expected":"0xc10765cf"}
+  {"buffer":3,"index":124,"class":"wrong","got":"0xc246c0fa","expected":"0x421dc119"}
+  {"buffer":3,"index":123,"class":"wrong","got":"0xc15388be","expected":"0x3e1ddb3d"}
+  {"buffer":3,"index":122,"class":"wrong","got":"0xc26e7cd5","expected":"0xc0af9928"}
+  {"buffer":3,"index":121,"class":"wrong","got":"0x41125c17","expected":"0x3fa59f68"}
+gemv_tq1_0_dp2 [3, 0, 9] vector: exact 4, nan_bits 0, denormal 0, wrong 5 WRONG
+  {"buffer":3,"index":8,"class":"wrong","got":"0xcbf20000","expected":"0xca600000"}
+  {"buffer":3,"index":7,"class":"wrong","got":"0x4ebc3c76","expected":"0x4ddfe400"}
+  {"buffer":3,"index":6,"class":"wrong","got":"0x4be0f014","expected":"0x467e0000"}
+  {"buffer":3,"index":5,"class":"wrong","got":"0x3fc419d9","expected":"0x393e8000"}
+  {"buffer":3,"index":2,"class":"wrong","got":"0x4e4eafcd","expected":"0x4d3e683e"}
+gemm_tq1_0_dp2 [2, 0, 67, 6, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 402 WRONG
+  {"buffer":3,"index":401,"class":"wrong","got":"0xc19d3130","expected":"0xc115d485"}
+  {"buffer":3,"index":400,"class":"wrong","got":"0xc303aecb","expected":"0xc1f8a3fe"}
+  {"buffer":3,"index":399,"class":"wrong","got":"0xc3517e9c","expected":"0x42921870"}
+  {"buffer":3,"index":398,"class":"wrong","got":"0xc1498aa4","expected":"0x40e7dde6"}
+  {"buffer":3,"index":397,"class":"wrong","got":"0xc30d656b","expected":"0xc0d8d12a"}
+  {"buffer":3,"index":396,"class":"wrong","got":"0xc1912636","expected":"0xc0ca9d6e"}
+  {"buffer":3,"index":395,"class":"wrong","got":"0xc017a209","expected":"0x3ed28909"}
+  {"buffer":3,"index":394,"class":"wrong","got":"0xc3314b80","expected":"0xc24487fe"}
+gemm_tq1_0_dp2 [2, 0, 5, 1, 5] vector: exact 0, nan_bits 0, denormal 0, wrong 5 WRONG
+  {"buffer":3,"index":4,"class":"wrong","got":"0xc06b9421","expected":"0x3d273eeb"}
+  {"buffer":3,"index":3,"class":"wrong","got":"0xc340838d","expected":"0x41be50cb"}
+  {"buffer":3,"index":2,"class":"wrong","got":"0xbf7f8e44","expected":"0xbf2b7e68"}
+  {"buffer":3,"index":1,"class":"wrong","got":"0xc089f5da","expected":"0xc050a07e"}
+  {"buffer":3,"index":0,"class":"wrong","got":"0xc259843c","expected":"0xc1066b79"}
+gemm_tq1_0_dp2 [2, 65, 64, 3, 130] vector: exact 198, nan_bits 0, denormal 0, wrong 192 WRONG
+  {"buffer":3,"index":388,"class":"wrong","got":"0x42122bd2","expected":"0x413a351a"}
+  {"buffer":3,"index":387,"class":"wrong","got":"0x4289c146","expected":"0x421ae7e5"}
+  {"buffer":3,"index":386,"class":"wrong","got":"0x4079da01","expected":"0x3f4038de"}
+  {"buffer":3,"index":385,"class":"wrong","got":"0x410154d0","expected":"0xc28873b2"}
+  {"buffer":3,"index":384,"class":"wrong","got":"0x419bde03","expected":"0xc1971450"}
+  {"buffer":3,"index":383,"class":"wrong","got":"0x41c1b30e","expected":"0x41e1da4a"}
+  {"buffer":3,"index":382,"class":"wrong","got":"0xc1eaf36d","expected":"0xc209a9fb"}
+  {"buffer":3,"index":381,"class":"wrong","got":"0xc18d9d17","expected":"0xc1f3d56f"}
+gemm_tq1_0_dp2 [3, 0, 9, 5, 9] vector: exact 0, nan_bits 0, denormal 0, wrong 45 WRONG
+  {"buffer":3,"index":44,"class":"wrong","got":"0xc6ba0600","expected":"0xc5e00000"}
+  {"buffer":3,"index":43,"class":"wrong","got":"0x4e386efb","expected":"0x4d5e241f"}
+  {"buffer":3,"index":42,"class":"wrong","got":"0xcb069efd","expected":"0x4b800000"}
+  {"buffer":3,"index":41,"class":"wrong","got":"0x3fcabb00","expected":"0x3e400000"}
+  {"buffer":3,"index":40,"class":"wrong","got":"0x4f00b3d1","expected":"0x4eff17e4"}
+  {"buffer":3,"index":39,"class":"wrong","got":"0x3a7dfa00","expected":"0x3a7e0000"}
+  {"buffer":3,"index":38,"class":"wrong","got":"0x5354e560","expected":"0x523fe800"}
+  {"buffer":3,"index":37,"class":"wrong","got":"0xc7000300","expected":"0xc7000000"}
+dot_ss_dp2 [380] vector: exact 380, nan_bits 0, denormal 0, wrong 0
+dot_us_dp2 [380] vector: exact 380, nan_bits 0, denormal 0, wrong 0
+tool_commit: "7b40e356186b2ccf6957f97212a7f7c08e49ae23"
+chip_id: "0x06050002"
+packages: [
+{"kernel":"probe_bias","sha256":"992a04d7d8e54f70c01c01b9d57551681d183618c395e454af3406badb58bf77","vectors_sha256":"4885b4fd66aab1b7d8b1f4d7a026247093b96db4cf9c195e18bbe15da39aee7a"},
+{"kernel":"probe_regs_mov","sha256":"906949a341040e03d8f9b07b6c06fea94cae8f360555319adb9509378fe85153","vectors_sha256":"0bc13b62b669b451f93ba9c1ce0c6b743aba887e86340b2e85934ec60596618e"},
+{"kernel":"probe_regs_ld","sha256":"7e25bf177f3652347cb5765c02a3245c8ae9fe482c04cf2f97a45519ce7e2f4a","vectors_sha256":"0bc13b62b669b451f93ba9c1ce0c6b743aba887e86340b2e85934ec60596618e"},
+{"kernel":"probe_regs_acc","sha256":"8b130f5dc3f1304bde6414b97cd15f949496a0b231cfd3f4fd6b5a0914e465ec","vectors_sha256":"0bc13b62b669b451f93ba9c1ce0c6b743aba887e86340b2e85934ec60596618e"},
+{"kernel":"probe_regs_add","sha256":"08629ec9cef1d050cfe99d284def905e789992f7ee2cfbc51980d618bcfa20e8","vectors_sha256":"b9402e96f21e8cc952b76ccfb17ce216ba19ee65a3bb950a55bccd8a4426f6f3"},
+{"kernel":"probe_chain1_dp2","sha256":"896413709969fae91615de182ce701895515065ddd5640f65d3bd470ac6dd120","vectors_sha256":"5950c7ee64b027785d137bea3e17005bfa1163e26aa644be9a1de9aeb9e21524"},
+{"kernel":"probe_chain2_dp2","sha256":"8972d7fc3029a2f2ba5941d4b8ba65ae49a2908c03c9fbc858106b529a19ac32","vectors_sha256":"73f537bdd2af6974adcb7e256809780162b7dbfb8838519e1102a1a343500ca9"},
+{"kernel":"probe_chain4_dp2","sha256":"da2c92f7db2c78ce94903c8e39b1af32810202adb0a79c4b5615b9d2657a4c4e","vectors_sha256":"6bba50ebc80a766aec1cfb574604aced7b228c112298a7fbf067d3a08ef4409a"},
+{"kernel":"probe_chain8_dp2","sha256":"f4af0aa02bc2425e0a1809e9a6decfaa06c8eea1a597b283f9a807b6de64e168","vectors_sha256":"a4ab1142b58aab9a6bbe789b6d7aca076b840ab82c0eb77eda3834a77384c377"},
+{"kernel":"probe_nib2_dp2","sha256":"8a9eba89ff4b16bd3514a582718d3d0cb4ce338e7b47305a34f48be97f4c7d26","vectors_sha256":"af46c1e1e56746e2211de0fe237eda72607e495b6097f72912666995efcc094f"},
+{"kernel":"probe_nib4_dp2","sha256":"4629ff7b046d47a74d3a14d60ffaa657f12c509816c3e750b87ec327c94bc91b","vectors_sha256":"39f4970c96f0489ba706e3ff022d8c4d51ad85e1105606d8e87091915a2b7fe9"},
+{"kernel":"probe_nib8_dp2","sha256":"dcbd9510a6efa576a2e3440524bae51ca81c624136d97fa1ddc7a136d2cabac8","vectors_sha256":"8907c521e76a9c653078650076f07cc3c24e8c53ab02a9dc3b4b5cc6b0465579"},
+{"kernel":"probe_blocks_dp2","sha256":"fc4f101945dc8f7e2d729a63ef2d5e5a500e59d1f5c4424cadc11d79850bca59","vectors_sha256":"f35c7a1fa70199b7b4131be5a8ede2ff28f0f6f25f703f680acae35c0b25fa49"},
+{"kernel":"probe_steps_dp2","sha256":"778d6b1e45297fc08a81ebb25d1e93ffa1a4729880ac5c02950adf6bfc305302","vectors_sha256":"ac27846c4287e8f2df1a90034739dee4e16692268a753c03146edbdb5f330332"},
+{"kernel":"dot_ss_dp2","sha256":"46da5dae99c29495da3af5ca29172d6514863d9c505b170320e8553f9cc53028","vectors_sha256":"52292acff87aa1ba600c6dc6c312a44e39198883b7991b5f072c695874373162"},
+{"kernel":"dot_us_dp2","sha256":"edb73c75180c10dc29e786ecf352dcda2db0ceef33c6b5685502d9b5e886c6e7","vectors_sha256":"fc9621beddae4327d79a10d2a4e7fda8728deb2eb67f2bacd57f4307074311ab"},
+{"kernel":"gemv_tq1_0_dp2ip","sha256":"abfce66d7ef2f772bc93b79e104cd3833afe06468742b533cde26dc65f1b7233","vectors_sha256":"2d9e09c0f1f56b7fe12d37ad3b8b63bcd437ac4b67a3cb4850354eab36d28c54"},
+{"kernel":"gemv_tq1_0_dp2add","sha256":"df7199a7c4f937e75685d1889e85aff9bb6214af5d561f8f55a86f12ecdc23b5","vectors_sha256":"2d9e09c0f1f56b7fe12d37ad3b8b63bcd437ac4b67a3cb4850354eab36d28c54"},
+{"kernel":"gemm_tq1_0_dp2ip","sha256":"34afd1c085e9b5bb32f188b4a51b44fc90159ba98097007a36283c4f37fb2221","vectors_sha256":"a6252e415e8a2d92f8c96f38d669c516b658b32e82c8c6a70dc1d6eb38742466"},
+{"kernel":"gemm_tq1_0_dp2add","sha256":"db3f43c02c899887c0bd5709c98921c299f24778a3c30d493a14591dcaea1654","vectors_sha256":"a6252e415e8a2d92f8c96f38d669c516b658b32e82c8c6a70dc1d6eb38742466"},
+{"kernel":"gemv_q4_0_dp2ip","sha256":"0d6f6205df55d066dd2cbf258480c622a4823d1baf1843d7e9f194c2df9c5136","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemv_q4_0_dp2add","sha256":"d7b3b8eca5ea6c6f41ddbeabbb81d5c9fe51eb9e2020db8fa2c1cf185675e44b","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemv_q4_0_dp2","sha256":"a61239abffaf45a9150ad00e417d03dc22c27c0a157c84784bab51b21f80465e","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemm_q4_0_dp2","sha256":"f96b4659226a585063e5c68d065f9dc8b31346b1dc8162c03758dd2fd8143f4a","vectors_sha256":"2ce91c96d3cfe4dbfff2d62fecbd9ed9d41bba9ad181bf7df37beb76bad81204"},
+{"kernel":"gemv_q8_0_dp2","sha256":"f2fb9d424f5354760e5ef7ee50c0e56d816ce4ce030ebe1d9ae47ea51afac4cb","vectors_sha256":"baa0b6c020b2935041e2293eb5d2cc45d54415fd8c33cdbb69469443ad9e4481"},
+{"kernel":"gemm_q8_0_dp2","sha256":"2a626adbd90dec3b7a981a915e1c7755581913c9e0ad6900b357006de6909a20","vectors_sha256":"83303e7700fe0c49e6ad69fa462cdf4da931bdef82e98b8b61977bf3c4a836ec"},
+{"kernel":"gemv_tq1_0_dp2","sha256":"bad91018ae279526d77cad1287d708c534bd7db8610e3e2d12795a97344717de","vectors_sha256":"2d9e09c0f1f56b7fe12d37ad3b8b63bcd437ac4b67a3cb4850354eab36d28c54"},
+{"kernel":"gemm_tq1_0_dp2","sha256":"eeb5bda8bb8f1150d5f2cc0cf773aa196a871a39a8bd0379514e2e3fffe63cc3","vectors_sha256":"a6252e415e8a2d92f8c96f38d669c516b658b32e82c8c6a70dc1d6eb38742466"},
+{"kernel":"dot_ss_dp2","sha256":"46da5dae99c29495da3af5ca29172d6514863d9c505b170320e8553f9cc53028","vectors_sha256":"97d80cd24f740571c49c5e97d40fa52d299230169551fe5ca16488bd84b30603"},
+{"kernel":"dot_us_dp2","sha256":"edb73c75180c10dc29e786ecf352dcda2db0ceef33c6b5685502d9b5e886c6e7","vectors_sha256":"43415e716836bd9e7d1cdd1d7bea476d3d33dd47e22ec1f9831bc3d25e75b153"}]
+gpu_hz_before: null
+gpu_hz_after: null
+gpu_mc_start: 30600
+gpu_mc_max: 31000
+gpu_mc_end: 30600
+submissions: 80
+probe: every row ran; rows with wrong words: probe_regs_mov probe_regs_ld probe_regs_acc probe_regs_add probe_chain1_dp2 probe_chain2_dp2 probe_chain4_dp2 probe_chain8_dp2 probe_nib2_dp2 probe_nib4_dp2 probe_nib8_dp2 probe_blocks_dp2 probe_steps_dp2 gemv_tq1_0_dp2ip gemv_tq1_0_dp2add gemm_tq1_0_dp2ip gemm_tq1_0_dp2add gemv_q4_0_dp2ip gemv_q4_0_dp2add gemv_q4_0_dp2 gemm_q4_0_dp2 gemv_q8_0_dp2 gemm_q8_0_dp2 gemv_tq1_0_dp2 gemm_tq1_0_dp2
+rc=1

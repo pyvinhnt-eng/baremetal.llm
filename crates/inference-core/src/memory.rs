@@ -482,7 +482,7 @@ pub fn fill_model_weights<'a>(model: &mut Model<'a>, out: &mut [u64; LEDGER_LEN]
     let mut seen_matrix_bytes = 0u64;
     let mut prev: Option<(*const u8, usize)> = None;
     let mut visit = |w: &mut WeightMatrix<'a>| -> Result<(), InferenceError> {
-        let data = w.data();
+        let data = w.held_data();
         let key = (data.as_ptr(), data.len());
         // Tied embeddings visit the same buffer twice (adjacent views).
         if prev == Some(key) {
@@ -543,6 +543,12 @@ pub fn fill_session_memory(session: &Session<'_, '_>, out: &mut [u64; LEDGER_LEN
             out[CONV_HISTORY] = conv;
             out[SCRATCH] = scratch;
         }
+        SessionState::Lfm3(s) => {
+            let (kv, conv) = s.state_bytes();
+            out[KV_CACHE] = kv;
+            out[CONV_HISTORY] = conv;
+            out[SCRATCH] = s.memory().scratch_bytes;
+        }
     }
     out[BACKEND_BUFFERS] = out[BACKEND_BUFFERS].saturating_add(session.accelerator_memory());
 }
@@ -568,6 +574,23 @@ pub fn fill_conversation_memory(
     fill_session_memory(conversation.session(), out);
     let (recurrent_bytes, conv_bytes) = conversation.checkpoint_memory_bytes();
     fill_checkpoint_memory(recurrent_bytes, conv_bytes, out);
+}
+
+/// Adds what a Qwen3.5 model owns on the heap beyond its weight matrices to
+/// the `Metadata` entry: the f32 copies of the small tensors (resident only; a
+/// paged provider reports its own), the layer descriptors and the rotation
+/// tables. Call after [`fill_model_weights`] or
+/// [`fill_paged_model_weights`], which set rather than add. Other
+/// architectures add nothing.
+pub fn fill_model_metadata(model: &Model<'_>, out: &mut [u64; LEDGER_LEN]) {
+    if let crate::Arch::Qwen35(w) = &model.arch {
+        let (copies, tables) = w.heap_bytes();
+        let copies = if w.is_paged() { 0 } else { copies };
+        out[METADATA] = out[METADATA].saturating_add(copies.saturating_add(tables));
+    }
+    if let crate::Arch::Lfm3(w) = &model.arch {
+        out[METADATA] = out[METADATA].saturating_add(w.heap_bytes());
+    }
 }
 
 /// Fills the `Tokenizer` entry of `out` from `Tokenizer::heap_bytes()`, which
@@ -664,6 +687,44 @@ pub fn admit_session_plan(
         }
         live = live.saturating_add(buffer.bytes);
         largest = largest.map(|limit| limit.saturating_sub(buffer.bytes));
+    }
+    Ok(())
+}
+
+/// Writes the sizes of the heap's free blocks, in the order it searches them,
+/// and returns how many it wrote. Blocks that do not fit in the slice or are
+/// too small to matter are left out, which only makes an admission stricter.
+pub type FreeBlocksFn = fn(&mut [u64]) -> usize;
+
+/// [`admit_session_plan`] over every free block, each buffer in the first that
+/// holds it as the heap does it, instead of
+/// the largest one alone: a session's buffers need not lie in one block.
+/// `free` is used up as the buffers are placed.
+pub fn admit_session_plan_in(
+    plan: &SessionPlan,
+    budget: Option<u64>,
+    free: &mut [u64],
+) -> Result<(), SessionAdmissionRefusal> {
+    let largest_free_block = Some(free.iter().copied().max().unwrap_or(0));
+    let mut live = 0u64;
+    for (index, buffer) in plan.buffers().iter().enumerate() {
+        let headroom = budget.map(|limit| limit.saturating_sub(live));
+        let block = free.iter_mut().find(|size| **size >= buffer.bytes);
+        match block {
+            Some(size) if headroom.is_none_or(|h| buffer.bytes <= h) => *size -= buffer.bytes,
+            _ => {
+                return Err(SessionAdmissionRefusal {
+                    index,
+                    buffer_name: buffer.name,
+                    bytes: buffer.bytes,
+                    plan_total_bytes: plan.total_bytes(),
+                    budget,
+                    budget_headroom: headroom,
+                    largest_free_block,
+                });
+            }
+        }
+        live = live.saturating_add(buffer.bytes);
     }
     Ok(())
 }
@@ -807,6 +868,25 @@ mod tests {
                 .saturating_add(out[TOKENIZER]),
             "{filename}: ledger total must match memory line plus tokenizer"
         );
+    }
+
+    #[test]
+    fn a_session_may_lie_in_several_free_blocks() {
+        let mut plan = SessionPlan::new();
+        for bytes in [70, 40, 30, 20] {
+            plan.push("b", crate::SessionBufferClass::Scratch, bytes)
+                .unwrap();
+        }
+        // 160 bytes: no block holds them all, two do.
+        assert!(admit_session_plan(&plan, None, Some(100)).is_err());
+        assert!(admit_session_plan_in(&plan, None, &mut [60, 100]).is_ok());
+        // First fit puts the 40 and the 20 in the first block, 70 and 30 in the second.
+        assert!(admit_session_plan_in(&plan, None, &mut [60, 99]).is_err());
+        assert!(admit_session_plan_in(&plan, Some(160), &mut [60, 100]).is_ok());
+        let refusal = admit_session_plan_in(&plan, Some(159), &mut [60, 100]).unwrap_err();
+        assert_eq!((refusal.index, refusal.budget_headroom), (3, Some(19)));
+        assert_eq!(refusal.largest_free_block, Some(100));
+        assert!(admit_session_plan_in(&plan, None, &mut []).is_err());
     }
 
     #[test]

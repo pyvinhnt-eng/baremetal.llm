@@ -1,0 +1,12 @@
+start_mC cpu 40300 gpu 37200
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) (OpenCL 2.0 Adreno(TM) 650)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) (OpenCL 2.0 Adreno(TM) 650)'
+| model                          |       size |     params | backend    | ngl | threads | cpu_mask   | dev          |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | --: | ------: | ---------- | ------------ | --------------: | -------------------: |
+| qwen35 0.8B Q4_0               | 416.24 MiB |   772.85 M | OpenCL     |   0 |       4 | 0xf0       | none         |            pp32 |        208.85 ± 2.92 |
+| qwen35 0.8B Q4_0               | 416.24 MiB |   772.85 M | OpenCL     |   0 |       4 | 0xf0       | none         |           pp128 |        219.43 ± 0.35 |
+STOPPED at cpu 80600 gpu 49600 mC
+Killed 
+exit 137 max_mC cpu 80600 gpu 49600

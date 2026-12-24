@@ -1,0 +1,22 @@
+BMLLM: bmprof run system=metal backend=membench workers=4
+BMLLM: bmprof mem who=cpu what=read workers=4 bytes=67108864 mb_s=10732
+BMLLM: bmprof mem who=cpu what=write workers=4 bytes=67108864 mb_s=12440
+BMLLM: bmprof mem who=cpu what=copy workers=4 bytes=33554432 mb_s=7790
+BMLLM: bmprof sync what=pool_round state=warm n=200 median_ns=2136 min_ns=1562 max_ns=3593
+BMLLM: bmprof sync what=pool_round state=idle n=200 median_ns=1875 min_ns=1458 max_ns=2812
+BMLLM: bmprof mem who=gpu what=read bytes=536870912 busy_ns=14734479 mb_s=36436
+BMLLM: bmprof mem who=both what=read gpu_what=read cpu_mb_s=14020 gpu_mb_s=29078
+BMLLM: bmprof mem who=both what=write gpu_what=read cpu_mb_s=13788 gpu_mb_s=24467
+BMLLM: bmprof mem who=both what=copy gpu_what=read cpu_mb_s=8998 gpu_mb_s=23897
+BMLLM: bmprof mem who=gpu what=add bytes=536870912 busy_ns=45742968 mb_s=11736
+BMLLM: bmprof mem who=both what=read gpu_what=add cpu_mb_s=10652 gpu_mb_s=9458
+BMLLM: bmprof mem who=both what=write gpu_what=add cpu_mb_s=9594 gpu_mb_s=9082
+BMLLM: bmprof mem who=both what=copy gpu_what=add cpu_mb_s=7657 gpu_mb_s=8346
+BMLLM: bmprof sync what=submit state=poll n=200 median_ns=1823 min_ns=1146 max_ns=12604
+BMLLM: bmprof sync what=wait state=poll n=200 median_ns=18698 min_ns=18386 max_ns=234688
+BMLLM: bmprof sync what=gpu_busy state=poll n=200 median_ns=4739 min_ns=4635 max_ns=4947
+BMLLM: bmprof sync what=submit state=sleep n=200 median_ns=1303 min_ns=1146 max_ns=1823
+BMLLM: bmprof sync what=wait state=sleep n=200 median_ns=18542 min_ns=18333 max_ns=240000
+BMLLM: bmprof sync what=gpu_busy state=sleep n=200 median_ns=4739 min_ns=4687 max_ns=4947
+BMLLM: THERMAL summary mode=membench last=46100 min=46100 max=46100 samples=1 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: MEMBENCH PASS

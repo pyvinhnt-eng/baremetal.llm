@@ -9,14 +9,15 @@
 
 use crate::descriptors::{
     Descriptors, Speed, DT_CONFIGURATION, DT_DEVICE, DT_DEVICE_QUALIFIER,
-    DT_OTHER_SPEED_CONFIGURATION, DT_STRING, LANGID_EN_US,
+    DT_OTHER_SPEED_CONFIGURATION, DT_STRING, LANGID_EN_US, NET_COMM_INTERFACE, NET_DATA_INTERFACE,
+    NET_IN, NET_NOTIFY, NET_OUT,
 };
 use crate::event::DeviceEventKind;
 use crate::setup::{Recipient, RequestType, SetupPacket};
 
 /// Maximum reply/rep data size for a control IN transfer (the largest
-/// descriptor we return is the 75-byte configuration descriptor; strings are
-/// smaller).
+/// descriptor we return is the 154-byte configuration descriptor with the
+/// network function; strings are smaller).
 pub const MAX_REPLY: usize = 256;
 
 /// CDC line-coding structure (7 bytes on the wire).
@@ -99,6 +100,9 @@ pub enum SetupOutcome {
     /// Issue `DEPCLRSTALL` for the endpoint address in `u8`, then 2-stage
     /// status IN.
     ClearEndpointHalt(u8),
+    /// The host started (`true`) or stopped the network, then 2-stage status
+    /// IN.
+    SetNetwork(bool),
 }
 
 /// What the hardware layer should do after a data/status-stage completion.
@@ -135,6 +139,8 @@ pub struct ControlPipe {
     control_line: ControlLineState,
     configured: u8,
     address: u8,
+    /// Setting 1 of the network's data interface is chosen.
+    network_on: bool,
     phase: Phase,
     out_request: OutRequest,
     reply: [u8; MAX_REPLY],
@@ -155,6 +161,7 @@ impl ControlPipe {
             control_line: ControlLineState::default(),
             configured: 0,
             address: 0,
+            network_on: false,
             phase: Phase::Setup,
             out_request: OutRequest::None,
             reply: [0u8; MAX_REPLY],
@@ -266,7 +273,7 @@ impl ControlPipe {
         if setup.bm_request_type != 0x81
             || setup.b_request != 0
             || setup.w_value != 0
-            || setup.w_index >= 2
+            || setup.w_index >= u16::from(self.descriptors.interfaces())
             || setup.w_length != 2
         {
             return self.stall();
@@ -281,7 +288,7 @@ impl ControlPipe {
             || setup.b_request != 0
             || setup.w_value != 0
             || setup.w_length != 2
-            || !valid_endpoint_address(setup.w_index)
+            || !self.has_endpoint(setup.w_index)
         {
             return self.stall();
         }
@@ -295,7 +302,8 @@ impl ControlPipe {
             || setup.b_request != 1
             || setup.w_value != 0
             || setup.w_length != 0
-            || !valid_data_endpoint_address(setup.w_index)
+            || setup.w_index & 0x7f == 0
+            || !self.has_endpoint(setup.w_index)
         {
             return self.stall();
         }
@@ -386,6 +394,7 @@ impl ControlPipe {
         }
         let value = setup.w_value as u8;
         self.configured = value;
+        self.network_on = false;
         if value == 0 {
             self.control_line = ControlLineState::default();
         }
@@ -398,30 +407,52 @@ impl ControlPipe {
         if setup.bm_request_type != 0x81
             || setup.b_request != 10
             || setup.w_value != 0
-            || setup.w_index >= 2
+            || setup.w_index >= u16::from(self.descriptors.interfaces())
             || setup.w_length != 1
         {
             return self.stall();
         }
-        self.reply[0] = 0;
+        self.reply[0] = u8::from(self.network_on && setup.w_index == u16::from(NET_DATA_INTERFACE));
         self.finish_in(1, 1)
     }
 
     fn set_interface(&mut self, setup: SetupPacket) -> SetupOutcome {
+        let network = setup.w_index == u16::from(NET_DATA_INTERFACE);
         if setup.bm_request_type != 0x01
             || setup.b_request != 11
-            || setup.w_value != 0
-            || setup.w_index >= 2
+            || setup.w_value > u16::from(network)
+            || setup.w_index >= u16::from(self.descriptors.interfaces())
             || setup.w_length != 0
         {
             return self.stall();
         }
         self.clear_transfer();
         self.phase = Phase::StatusIn;
+        if network {
+            self.network_on = setup.w_value == 1;
+            return SetupOutcome::SetNetwork(self.network_on);
+        }
         SetupOutcome::StatusIn
     }
 
+    /// Whether this configuration has the endpoint of a request's `wIndex`.
+    fn has_endpoint(&self, index: u16) -> bool {
+        let net = [NET_OUT, NET_IN, NET_NOTIFY].map(u16::from);
+        matches!(index, 0x00 | 0x80 | 0x02 | 0x82 | 0x81)
+            || (self.descriptors.network.is_some() && net.contains(&index))
+    }
+
     fn handle_class(&mut self, setup: SetupPacket) -> SetupOutcome {
+        // SET_ETHERNET_PACKET_FILTER: all frames go to the stack, which
+        // drops what is not for it.
+        if self.descriptors.network.is_some()
+            && (setup.bm_request_type, setup.b_request) == (0x21, 0x43)
+            && setup.w_index == u16::from(NET_COMM_INTERFACE)
+            && setup.w_length == 0
+        {
+            self.phase = Phase::StatusIn;
+            return SetupOutcome::StatusIn;
+        }
         // All CDC-ACM class requests target the communication interface (0).
         if setup.recipient() != Recipient::Interface || setup.w_index != 0 {
             return self.stall();
@@ -535,6 +566,7 @@ impl ControlPipe {
         self.clear_transfer();
         self.address = 0;
         self.configured = 0;
+        self.network_on = false;
         self.control_line = ControlLineState::default();
     }
 
@@ -542,14 +574,6 @@ impl ControlPipe {
     pub fn in_setup_phase(&self) -> bool {
         self.phase == Phase::Setup
     }
-}
-
-fn valid_endpoint_address(index: u16) -> bool {
-    matches!(index, 0x00 | 0x80 | 0x02 | 0x82 | 0x81)
-}
-
-fn valid_data_endpoint_address(index: u16) -> bool {
-    matches!(index, 0x02 | 0x82 | 0x81)
 }
 
 #[cfg(test)]
@@ -850,5 +874,50 @@ mod tests {
             SetupOutcome::DataIn { len: 1 }
         );
         assert_eq!(pipe.reply(), &[0]);
+    }
+
+    #[test]
+    fn network_requests_need_the_network_function() {
+        let start = setup(0x01, 11, 1, 3, 0);
+        let filter = setup(0x21, 0x43, 0x0f, 2, 0);
+        let mut plain = ControlPipe::default();
+        for bytes in [&start, &filter, &setup(0x82, 0, 0, 0x83, 2)] {
+            assert_eq!(plain.on_setup(bytes), SetupOutcome::Stall);
+        }
+        let mut net = ControlPipe::new(Descriptors::test_device().with_network("02424D4C4C01"));
+        assert_eq!(
+            net.on_setup(&setup(0x80, 6, 0x0200, 0, 255)),
+            SetupOutcome::DataIn { len: 154 }
+        );
+        assert_eq!(
+            net.on_setup(&setup(0x00, 9, 1, 0, 0)),
+            SetupOutcome::SetConfiguration(1)
+        );
+        assert_eq!(net.on_setup(&start), SetupOutcome::SetNetwork(true));
+        assert_eq!(
+            net.on_setup(&setup(0x81, 10, 0, 3, 1)),
+            SetupOutcome::DataIn { len: 1 }
+        );
+        assert_eq!(net.reply(), &[1]);
+        assert_eq!(net.on_setup(&filter), SetupOutcome::StatusIn);
+        assert_eq!(
+            net.on_setup(&setup(0x02, 1, 0, 0x83, 0)),
+            SetupOutcome::ClearEndpointHalt(0x83)
+        );
+        // No such setting, interface or endpoint; multicast lists have data.
+        for bytes in [
+            setup(0x01, 11, 2, 3, 0),
+            setup(0x01, 11, 1, 2, 0),
+            setup(0x01, 11, 0, 4, 0),
+            setup(0x02, 1, 0, 0x04, 0),
+            setup(0x02, 1, 0, 0x80, 0),
+            setup(0x21, 0x40, 1, 2, 6),
+        ] {
+            assert_eq!(net.on_setup(&bytes), SetupOutcome::Stall);
+        }
+        // A reset stops the network.
+        net.bus_reset();
+        net.on_setup(&setup(0x81, 10, 0, 3, 1));
+        assert_eq!(net.reply(), &[0]);
     }
 }

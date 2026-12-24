@@ -1,0 +1,21 @@
+[package]
+name = "split-load"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+adreno-repack = { path = "../adreno-repack" }
+benchmark.workspace = true
+compute = { path = "../compute" }
+model-format.workspace = true
+model-store = { path = "../model-store" }
+platform-api = { path = "../platform-api" }
+spin-mutex = { path = "../spin-mutex" }
+
+[dev-dependencies]
+model-format.workspace = true
+
+[lints]
+workspace = true

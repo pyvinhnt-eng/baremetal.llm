@@ -132,6 +132,26 @@ impl InsetBackend {
     }
 }
 
+/// Maps a panel-coordinate touch event into the inset application area.
+pub fn inset_event(event: InputEvent, insets: Insets, width: u32, height: u32) -> InputEvent {
+    match event {
+        InputEvent::Touch {
+            slot,
+            phase,
+            x,
+            y,
+            t_ns,
+        } => InputEvent::Touch {
+            slot,
+            phase,
+            x: x.saturating_sub(insets.left).min(width.saturating_sub(1)),
+            y: y.saturating_sub(insets.top).min(height.saturating_sub(1)),
+            t_ns,
+        },
+        other => other,
+    }
+}
+
 impl InputBackend for InsetBackend {
     fn name(&self) -> &'static str {
         self.inner.name()
@@ -145,19 +165,7 @@ impl InputBackend for InsetBackend {
         let (insets, w, h) = (self.insets, self.width, self.height);
         self.inner.poll(now_ns, &mut |item| {
             let item = match item {
-                InputItem::Event(InputEvent::Touch {
-                    slot,
-                    phase,
-                    x,
-                    y,
-                    t_ns,
-                }) => InputItem::Event(InputEvent::Touch {
-                    slot,
-                    phase,
-                    x: x.saturating_sub(insets.left).min(w.saturating_sub(1)),
-                    y: y.saturating_sub(insets.top).min(h.saturating_sub(1)),
-                    t_ns,
-                }),
+                InputItem::Event(event) => InputItem::Event(inset_event(event, insets, w, h)),
                 other => other,
             };
             sink(item);

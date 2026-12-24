@@ -1,0 +1,57 @@
+Explain how a heat pipe works.
+
+BMLLM: THERMAL TRACE ms=0 temp=38400 state=Ok tok=0 row=10/10/10 MHz=1248/1766/1977
+BMLLM: THERMAL ok mode=chat state=Ok reason=StartOk no_sensor_policy=refuse temp=38400
+bot> A **heat pipe** is a specialized heat transfer device that moves heat from a hot source to a cold sink using a closed loop of
+BMLLM: THERMAL BRAKE event=engaged temp=53500 row_cap=0 row=10/10/10 MHz=1248/1766/1977
+(slowing down to cool)
+
+BMLLM: THERMAL TRACE ms=1003 temp=53500 state=Braking tok=27 row=10/10/10 MHz=1248/1766/1977
+ liquid. It is essentially a miniature **thermosyphon** (
+BMLLM: THERMAL BRAKE event=confirmed temp=44600 row_cap=0 row=0/0/0 MHz=288/710/844
+
+BMLLM: THERMAL BRAKE event=recovering temp=44600 row_cap=5 row=0/0/0 MHz=288/710/844
+a type of heat exchanger) that uses a liquid
+BMLLM: THERMAL TRACE ms=2524 temp=44600 state=Braking tok=52 row=2/2/2 MHz=518/940/1075
+ to carry heat between two different temperatures.
+
+Here is a step-by-step explanation of how it
+BMLLM: THERMAL TRACE ms=3531 temp=46500 state=Braking tok=71 row=4/4/4 MHz=691/1171/1305
+ works:
+
+### 1. The Core Components
+A standard heat pipe consists of three main parts:
+*  
+BMLLM: THERMAL TRACE ms=4536 temp=49200 state=Braking tok=95 row=6/6/6 MHz=883/1382/1516
+ **The Wicking Liquid:** A thin tube filled with a liquid (usually mercury or a synthetic fluid like glycol). This liquid is
+BMLLM: THERMAL TRACE ms=5536 temp=50000 state=Braking tok=122 row=6/6/6 MHz=883/1382/1516
+ the "wicker" that pulls heat from the hot side to the cold side.
+*   **The Wicking Tube:**
+BMLLM: THERMAL TRACE ms=6536 temp=51200 state=Braking tok=148 row=6/6/6 MHz=883/1382/1516
+ The thin tube that connects the liquid to the heat source.
+*   **The Condenser:** A heat exchanger (usually
+BMLLM: THERMAL TRACE ms=7537 temp=51200 state=Braking tok=174 row=6/6/6 MHz=883/1382/1516
+ a heat sink or a heat pipe itself) that absorbs the heat from the liquid and transfers it to the cold source.
+
+###
+BMLLM: THERMAL TRACE ms=8537 temp=51900 state=Braking tok=200 row=6/6/6 MHz=883/1382/1516
+ 2. The Working Mechanism (The "Wicking" Phase)
+The process begins when the heat source (like
+BMLLM: THERMAL BRAKE event=engaged temp=52700 row_cap=0 row=6/6/6 MHz=883/1382/1516
+(slowing down to cool)
+
+BMLLM: THERMAL TRACE ms=9542 temp=52700 state=Braking tok=225 row=6/6/6 MHz=883/1382/1516
+ a hot plate or a heat exchanger) is connected
+BMLLM: THERMAL BRAKE event=confirmed temp=46900 row_cap=0 row=0/0/0 MHz=288/710/844
+
+BMLLM: THERMAL BRAKE event=recovering temp=46900 row_cap=5 row=0/0/0 MHz=288/710/844
+ to the **hot end** of the heat pipe.
+
+
+BMLLM: THERMAL TRACE ms=11045 temp=46900 state=Braking tok=248 row=2/2/2 MHz=518/940/1075
+1.  **Heat Absorption:**
+BMLLM: THERMAL summary mode=chat last=46900 min=38400 max=53500 samples=15 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: THERMAL brakes mode=chat count=2
+BMLLM: CHAT turn prompt=20 reply=256 stop=limit prefill_tok_s=102.09 decode_tok_s=22.54 ttft_ms=197.590 ctx=278/2048 think=0 replay=0
+BMLLM: PROFILE mode=chat label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":104708337187,"fs_mount_ns":130254895,"model_discovery_ns":null,"model_load_ns":7572516979,"model_load_bytes":547308096,"storage_bytes_per_s":76598576.56752472,"tokenization_ns":145573,"tokenization_tokens":20,"prefill_ns":195905364,"prefill_tokens":20,"prompt_tok_s":102.09010918149235,"ttft_ns":197589531,"ttft_ms":197.589531,"decode_ns":11314304166,"decode_tokens":255,"decode_tok_s":22.53784203241474,"layer_ns":[350860623,364833336,356134936,244431257,303456618,356808533,307274328,243331982,356705776,302720317,300389632,262743810,303856815,301161357,370566148,259695887,304742963,358395629,304706729,243365514,356425677,358778755,359281502,4187893128],"layer_calls":[257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257],"peak_heap_bytes":662797560,"kv_cache_bytes":70533120,"kv_cache_used_tokens":278,"kv_cache_capacity_tokens":2048,"kv_cache_used_permille":135,"alloc_failures":0}
+you> 

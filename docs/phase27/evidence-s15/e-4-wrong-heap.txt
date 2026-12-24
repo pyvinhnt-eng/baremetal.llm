@@ -1,0 +1,24 @@
+BMLLM: ufs: reads of 256 KiB
+BMLLM: TUI MODEL bootarg=models/loyal-6gb.gguf
+BMLLM: GPU_SPLIT share=80 head_share=100 heap_free=2192025696
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf ms=22707 load_ms=22323 read_ms=21245 loader=pipeline sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 verified=true gpu_matrices=401 gpu_bytes=5724898304 heap_free=668053904
+BMLLM: TUI MODEL admission refused buffer=kv_cache size=268435456 largest_free_block=240653376 budget_headroom=411625024 refusals=1
+BMLLM: TUI MODEL bootarg=models/loyal-6gb.gguf unavailable: over memory budget: session buffer kv_cache needs 268435456 bytes but largest free block is 240653376 bytes (budget headroom 411625024 bytes, budget usable 562619968 bytes; total free 629728832 bytes is not proof of contiguous space); trying fallback
+BMLLM: TUI MODEL boot id=embedded-model.gguf name=embedded-model.gguf source=embedded quant=F32,Q4_0,Q8_0 sha256=a4209a9ccf610ba3ab1b4978fe5338545af280f49659e86c42ff18921ae89bc2 via=fallback
+BMLLM: TUI LATENCY reason=status backend=aarch64-neon-dotprod-fp16 {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI LATENCY reason=status backend=aarch64-neon-dotprod-fp16 {"midstep":true,"read_to_draw_us":{"n":1,"p50":21016,"p95":21016,"max":21016},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI CONFIG change rejected: context_len (previous config kept) pending=false error=true
+BMLLM: TUI LATENCY reason=status backend=aarch64-neon-dotprod-fp16 {"midstep":true,"read_to_draw_us":{"n":3,"p50":21000,"p95":21016,"max":21016},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI LATENCY reason=status backend=aarch64-neon-dotprod-fp16 {"midstep":true,"read_to_draw_us":{"n":4,"p50":21000,"p95":23710,"max":23710},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI LATENCY reason=status backend=aarch64-neon-dotprod-fp16 {"midstep":true,"read_to_draw_us":{"n":8,"p50":23000,"p95":23710,"max":23710},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI BENCH finished
+BMLLM: TUI LATENCY reason=benchmark_end {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":128,"p50":300,"p95":27000,"max":35167},"polls":64,"poll_us_total":307,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=aarch64-neon-dotprod-fp16 {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":128,"p50":300,"p95":27000,"max":35167},"polls":64,"poll_us_total":307,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=aarch64-neon-dotprod-fp16 {"midstep":true,"read_to_draw_us":{"n":1,"p50":21447,"p95":21447,"max":21447},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":128,"p50":300,"p95":27000,"max":35167},"polls":64,"poll_us_total":307,"poll_us_max":7}
+BMLLM: TUI CHAT state=generating ctx=2 tokens=1
+BMLLM: TUI CHAT state=idle ctx=0 tokens=127
+BMLLM: TUI LATENCY reason=generation_end {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":176,"p50":4500,"p95":4900,"max":6390},"polls":49,"poll_us_total":197,"poll_us_max":7}
+BMLLM: TUI CONFIG change rejected: context_len (previous config kept) pending=false error=true
+BMLLM: TUI CONFIG change rejected: context_len (previous config kept) pending=false error=true
+BMLLM: TUI LATENCY reason=status backend=aarch64-neon-dotprod-fp16 {"midstep":true,"read_to_draw_us":{"n":6,"p50":1200,"p95":21189,"max":21189},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":176,"p50":4500,"p95":4900,"max":6390},"polls":49,"poll_us_total":197,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=aarch64-neon-dotprod-fp16 {"midstep":true,"read_to_draw_us":{"n":6,"p50":1200,"p95":21189,"max":21189},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":176,"p50":4500,"p95":4900,"max":6390},"polls":49,"poll_us_total":197,"poll_us_max":7}

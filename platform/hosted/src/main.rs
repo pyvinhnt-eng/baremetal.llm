@@ -8,6 +8,7 @@
 mod bench;
 mod data;
 mod models;
+mod profile_mem;
 
 use backend_aarch64::Aarch64;
 use backend_scalar::Scalar;
@@ -19,8 +20,7 @@ use inference_core::{Model, NoHook, Sampler, SamplerConfig, Session, SessionOpti
 use model_format::{Gguf, Limits, MetaValue};
 use platform_api::{Clock, Console, ModelStore, WorkerPool};
 use platform_hosted::{
-    default_workers, detect_cpu_features, platform_info, FileModelStore, HostClock, StdoutConsole,
-    ThreadPool,
+    detect_cpu_features, platform_info, FileModelStore, HostClock, StdoutConsole, ThreadPool,
 };
 use std::process::ExitCode;
 use tokenizer::{Tokenizer, Utf8Stream};
@@ -40,15 +40,43 @@ usage:
   bmllm info [--model M]
   bmllm models list|inspect|verify <dir>
   bmllm paged-bench --model M [--budget-mib N] [--frame-kib N] [--verify none|sha256]
-  bmllm paged-bench run --model M [--budget-mib N] [--frame-kib N]
+  bmllm paged-bench run --model M [--budget-mib N | --ram-budget-mib N] [--frame-kib N]
           [--prompt-ids CSV] [--gen N] [--context N] [--workers N]
           [--backend scalar|aarch64]
   bmllm tokenize --model M --text T [--ids] [--no-bos]
   bmllm run --model M --prompt P [-n N] [--temp F] [--top-k N] [--top-p F]
           [--seed N] [--workers N] [--backend scalar|aarch64] [--context N]
           [--kv f32|f16|q8_0] [--max-bytes N] [--print-token-ids] [--stop-at-eos]
-          [--no-repack] [--mtp N]
+          [--no-repack] [--mtp N] [--ram-budget-mib N]
+          [--gpu] [--gpu-all] [--gpu-check] [--gpu-max-clock]
+          [--gpu-share PERCENT] [--gpu-head-share PERCENT] [--gpu-spin MS]
+          [--prefill-backend cpu|gpu|share|auto] [--decode-backend ...]
+          [--prefill-gpu-share PERCENT] [--decode-gpu-share PERCENT]
+          [--gpu-stats FILE] (JSON: time and GPU counters by phase)
+          [--profile FILE] (bmprof lines: time by layer and operation)
+          [--gpu-balance] (move each matrix's share so neither side waits)
+          [--gpu-ternary tq1|t2|auto] (TQ1_0's layout on the GPU: t2 is
+          faster and 21 % larger; auto, the default, takes it when it fits)
+          [--gpu-loads texel|global|texel-batches] (how t2 kernels read)
+          [--affinity auto|fast|none] (fast: the fastest cores, one worker
+          each; auto, the default on Android: the same where there are slower
+          cores too and these may be used)
+          [--soak SECONDS] (after the run, repeat it until SECONDS have
+          passed, comparing the tokens; decode tok/s every 30 s; stops if the
+          GPU turns off; greedy only)
+          [--worker-spin US] (idle workers spin this long; default 500)
+          (--gpu runs the TQ1_0 matmuls on an Adreno 650 through KGSL, Android
+          only, with the same tokens; --gpu-all also Q4_0 and Q8_0, which is
+          slower than the CPU; --gpu-check also computes them on the CPU and
+          stops at the first difference; --gpu-max-clock holds the GPU clock; --gpu-share gives the
+          GPU that percent of each matrix, the workers the rest; --gpu-head-share
+          the same for a Q3_K output head, 0 by default.)
+          (--ram-budget-mib refuses a resident run that does not fit, before
+          the file is read; it never switches to paging. --max-bytes bounds
+          the session only)
   bmllm bench --model M [options]       (bmllm bench --help for options)
+  bmllm profile-mem [--workers N] [--affinity auto|fast|none] [--gpu-max-clock]
+          (memory bandwidth of CPU, GPU and both, and synchronisation costs)
   bmllm data <dir> list|show [TARGET]|gc";
 
 #[derive(Debug, Default)]
@@ -66,6 +94,7 @@ struct Opts {
     context: Option<usize>,
     kv: Option<String>,
     max_bytes: Option<u64>,
+    ram_budget_mib: Option<u64>,
     ids: bool,
     no_bos: bool,
     print_token_ids: bool,
@@ -73,6 +102,11 @@ struct Opts {
     no_repack: bool,
     mtp: Option<usize>,
     op_profile: bool,
+    gpu: platform_hosted::gpu::GpuOptions,
+    gpu_stats: Option<String>,
+    profile: Option<String>,
+    /// `--soak`: seconds to repeat the run for.
+    soak: Option<usize>,
     help: bool,
     positional: Option<String>,
 }
@@ -129,11 +163,19 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
                 let v = take_value(a)?;
                 o.max_bytes = Some(v.parse::<u64>().map_err(|_| format!("invalid {a}: {v}"))?);
             }
+            "--ram-budget-mib" => {
+                let v = take_value(a)?;
+                o.ram_budget_mib = Some(v.parse::<u64>().map_err(|_| format!("invalid {a}: {v}"))?);
+            }
             "--ids" => o.ids = true,
             "--no-bos" => o.no_bos = true,
             "--print-token-ids" => o.print_token_ids = true,
             "--stop-at-eos" => o.stop_at_eos = true,
             "--no-repack" => o.no_repack = true,
+            "--gpu-stats" => o.gpu_stats = Some(take_value(a)?),
+            "--profile" => o.profile = Some(take_value(a)?),
+            "--soak" => o.soak = Some(parse_usize(a, &take_value(a)?)?),
+            flag if o.gpu.flag(flag, &mut || take_value(flag))? => {}
             "--mtp" => {
                 o.mtp = Some(parse_usize(a, &take_value(a)?)?);
             }
@@ -185,7 +227,17 @@ fn cmd_info(o: &Opts) -> Result<(), String> {
         println!("gguf_alignment: {}", gguf.alignment);
         println!("metadata_entries: {}", gguf.metadata().len());
         println!("tensors: {}", gguf.tensors().len());
-        println!("architecture: llama");
+        println!(
+            "architecture: {}",
+            gguf.metadata()
+                .iter()
+                .find(|(k, _)| *k == "general.architecture")
+                .and_then(|(_, v)| match v {
+                    MetaValue::Str(s) => Some(*s),
+                    _ => None,
+                })
+                .unwrap_or("unknown")
+        );
         println!(
             "config: vocab={} dim={} hidden={} layers={} heads={} kv_heads={} head_dim={} ctx={} rope_theta={} rms_eps={} tied={}",
             cfg.vocab_size,
@@ -268,7 +320,6 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
         .as_deref()
         .ok_or_else(|| "missing --prompt P".to_string())?;
     let n = o.n.unwrap_or(32);
-    let workers = o.workers.unwrap_or_else(default_workers).max(1);
     let backend_name = o
         .backend
         .as_deref()
@@ -281,12 +332,40 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
     let top_k = o.top_k.unwrap_or(0);
     let top_p = o.top_p.unwrap_or(1.0);
     let seed = o.seed.unwrap_or(0);
+    let kv_type = match o.kv.as_deref().unwrap_or("f32") {
+        "f32" => inference_core::KvType::F32,
+        "f16" => inference_core::KvType::F16,
+        "q8_0" => inference_core::KvType::Q8_0,
+        other => return Err(format!("unknown kv type: {other} (use f32|f16|q8_0)")),
+    };
+    // Whole-process gate from the header, before the file is read.
+    if let Some(mib) = o.ram_budget_mib {
+        platform_hosted::admission::resident(
+            std::path::Path::new(path),
+            o.context,
+            DEFAULT_MAX_CONTEXT,
+            kv_type,
+            platform_hosted::HOSTED_PREFILL_BATCH,
+            mib.saturating_mul(1024 * 1024),
+        )
+        .map_err(|e| {
+            format!(
+                "resident run {e}. Paged inference is separate and never automatic: \
+                 `bmllm paged-bench run --model {path} --ram-budget-mib {mib}`"
+            )
+        })?;
+    }
 
-    let mut bytes = std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    let mut bytes =
+        platform_hosted::gpu::FileBytes::open(std::path::Path::new(path), o.gpu.enabled())
+            .map_err(|e| format!("cannot read {path}: {e}"))?;
     // Phase 20 B1 / G4: interleave Q4_0 and Q8_0 weights in place when the
     // DotProd kernels will run (bit-identical results; see
     // inference_core::repack). `--no-repack` keeps both plain GGUF layouts.
-    let repack = backend_name == "aarch64" && detect_cpu_features().dotprod && !o.no_repack;
+    // `--gpu-all` needs the file's Q4_0 and Q8_0 layout for the GPU, so then
+    // only the rows the CPU computes are interleaved, in a copy of their own.
+    let interleave = backend_name == "aarch64" && detect_cpu_features().dotprod && !o.no_repack;
+    let repack = interleave && !o.gpu.all;
     let proofs = if repack {
         let mut shards = [&mut bytes[..]];
         let t0 = std::time::Instant::now();
@@ -325,6 +404,7 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
     // mutably borrowable (before `Session` borrows it).
     let mut ledger_bytes = [0u64; inference_core::memory::LEDGER_LEN];
     inference_core::memory::fill_model_weights(&mut model, &mut ledger_bytes);
+    inference_core::memory::fill_model_metadata(&model, &mut ledger_bytes);
     inference_core::memory::fill_tokenizer_bytes(&tok, &mut ledger_bytes);
     // Default context: the model's limit, capped (Qwen3.5 declares 262144
     // tokens, which would reserve ~6.5 GB of KV cache); --context overrides.
@@ -332,12 +412,6 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
         .context
         .unwrap_or(model.config.max_seq_len.min(DEFAULT_MAX_CONTEXT));
     let max_bytes = o.max_bytes.unwrap_or(u64::MAX);
-    let kv_type = match o.kv.as_deref().unwrap_or("f32") {
-        "f32" => inference_core::KvType::F32,
-        "f16" => inference_core::KvType::F16,
-        "q8_0" => inference_core::KvType::Q8_0,
-        other => return Err(format!("unknown kv type: {other} (use f32|f16|q8_0)")),
-    };
     let session_opts = SessionOptions {
         kv_type,
         context_len,
@@ -396,11 +470,40 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
         "aarch64" => &aarch64,
         other => return Err(format!("unknown backend: {other} (use scalar|aarch64)")),
     };
+    let mut gpu_options = o.gpu.for_model(&model);
+    gpu_options.record = o.gpu_stats.is_some();
+    gpu_options.interleave = interleave && o.gpu.all;
+    if let Some(note) = gpu_options.auto_note() {
+        eprintln!("{note}");
+    }
+    let gpu = o
+        .gpu
+        .enabled()
+        .then(|| platform_hosted::gpu::Gpu::start(inner, &model, gpu_options, Some(&bytes)))
+        .flatten();
+    let inner: &dyn Backend = gpu.as_ref().map_or(inner, |g| g.backend());
     let op_clock = HostClock::new();
     let op_now = || op_clock.now_ns();
+    let gpu_now = gpu.as_ref().map(|g| move || g.stats());
+    let profile = o.profile.as_ref().map(|_| {
+        gpu_offload::Profile::new(
+            inner,
+            &op_now,
+            gpu_now.as_ref().map(|f| f as &(dyn Fn() -> _ + Sync)),
+            gguf.tensors().iter().map(|t| (t.name, t.data)),
+        )
+    });
+    let inner: &dyn Backend = profile.as_ref().map_or(inner, |p| p);
     let timing = compute::timing::TimingBackend::new(inner, &op_now);
-    let backend: &dyn Backend = if o.op_profile { &timing } else { inner };
+    let timed = o.op_profile || o.gpu_stats.is_some();
+    let backend: &dyn Backend = if timed { &timing } else { inner };
+    let workers = gpu_options.place(gpu.is_some(), o.workers);
     let pool = ThreadPool::new(workers);
+    if let Some(us) = gpu_options.worker_spin_us {
+        pool.set_worker_spin(std::time::Duration::from_micros(u64::from(us)));
+    }
+    let rounds = profile.as_ref().map(|p| p.pool(&pool));
+    let run_pool: &dyn WorkerPool = rounds.as_ref().map_or(&pool, |r| r);
     let mut sampler = Sampler::new(
         SamplerConfig {
             temperature: temp,
@@ -410,6 +513,12 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
         },
         model.config.vocab_size,
     );
+    if o.profile.is_some() && o.mtp.is_some() {
+        return Err("--profile does not run with --mtp".to_string());
+    }
+    if o.soak.is_some() && o.mtp.is_some() {
+        return Err("--soak does not run with --mtp".to_string());
+    }
     if let Some(n_max) = o.mtp {
         let mut conv = Conversation::new(session, backend, &pool, sampler, tok.eos);
         if let Err(refusal) = conv.enable_mtp_with_bounds(n_max, Some(max_bytes), None) {
@@ -424,14 +533,16 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
                 .map_err(|e| format!("prefill error: {e:?}"))?;
         }
         let prefill_ns = clock.now_ns().saturating_sub(t0);
+        let prefill_ops = timing.totals();
+        let prefill_memory = platform_hosted::gpu_stats::Resident::now();
+        timing.reset();
         if o.op_profile {
-            print_op_profile("prefill", &timing, prefill_ns);
+            print_op_profile("prefill", prefill_ops, prefill_ns);
             print_scheduler_profile(
                 "prefill",
                 conv.session().schedule_stats(),
                 &conv.session().fallback_counts(),
             );
-            timing.reset();
         }
 
         let mut generated: Vec<u32> = Vec::with_capacity(n);
@@ -475,7 +586,7 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
         }
 
         if o.op_profile {
-            print_op_profile("decode", &timing, decode_ns);
+            print_op_profile("decode", timing.totals(), decode_ns);
             print_scheduler_profile(
                 "decode",
                 conv.session().schedule_stats(),
@@ -553,23 +664,47 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
         inference_core::memory::fill_session_memory(conv.session(), &mut ledger_bytes);
         print_memory_ledger(&ledger_bytes);
         eprintln!("generated_tokens: {}", generated.len());
-        return Ok(());
+        if let Some(gpu) = &gpu {
+            gpu.report();
+        }
+        if let Some(path) = &o.gpu_stats {
+            let phases = [
+                (
+                    compute::Phase::Prefill,
+                    prefill_ns,
+                    prompt_tokens.len(),
+                    prefill_ops,
+                    prefill_memory,
+                ),
+                (
+                    compute::Phase::Decode,
+                    decode_ns,
+                    decode_steps,
+                    timing.totals(),
+                    platform_hosted::gpu_stats::Resident::now(),
+                ),
+            ];
+            write_gpu_stats(path, &gpu_options, gpu.as_ref(), phases)?;
+        }
+        return platform_hosted::gpu::check_outcome(&gpu_options, gpu.as_ref());
     }
 
     let clock = HostClock::new();
     let t0 = clock.now_ns();
     session
-        .prefill(&prompt_tokens, backend, &pool, &mut NoHook)
+        .prefill(&prompt_tokens, backend, run_pool, &mut NoHook)
         .map_err(|e| format!("prefill error: {e:?}"))?;
     let prefill_ns = clock.now_ns().saturating_sub(t0);
+    let prefill_ops = timing.totals();
+    let prefill_memory = platform_hosted::gpu_stats::Resident::now();
+    timing.reset();
     if o.op_profile {
-        print_op_profile("prefill", &timing, prefill_ns);
+        print_op_profile("prefill", prefill_ops, prefill_ns);
         print_scheduler_profile(
             "prefill",
             session.schedule_stats(),
             &session.fallback_counts(),
         );
-        timing.reset();
         session.reset_scheduler_counters();
     }
 
@@ -598,7 +733,7 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
             if k + 1 < n {
                 let d0 = clock.now_ns();
                 session
-                    .decode(next, backend, &pool, &mut NoHook)
+                    .decode(next, backend, run_pool, &mut NoHook)
                     .map_err(|e| format!("decode error: {e:?}"))?;
                 decode_ns = decode_ns.saturating_add(clock.now_ns().saturating_sub(d0));
                 decode_steps += 1;
@@ -613,7 +748,7 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
     }
 
     if o.op_profile {
-        print_op_profile("decode", &timing, decode_ns);
+        print_op_profile("decode", timing.totals(), decode_ns);
         print_scheduler_profile(
             "decode",
             session.schedule_stats(),
@@ -657,7 +792,95 @@ fn cmd_run(o: &Opts) -> Result<(), String> {
     inference_core::memory::fill_session_memory(&session, &mut ledger_bytes);
     print_memory_ledger(&ledger_bytes);
     eprintln!("generated_tokens: {}", generated.len());
-    Ok(())
+    if let Some(gpu) = &gpu {
+        gpu.report();
+    }
+    if let Some(path) = &o.gpu_stats {
+        let phases = [
+            (
+                compute::Phase::Prefill,
+                prefill_ns,
+                prompt_tokens.len(),
+                prefill_ops,
+                prefill_memory,
+            ),
+            (
+                compute::Phase::Decode,
+                decode_ns,
+                decode_steps,
+                timing.totals(),
+                platform_hosted::gpu_stats::Resident::now(),
+            ),
+        ];
+        write_gpu_stats(path, &gpu_options, gpu.as_ref(), phases)?;
+    }
+    // Before a soak, whose repeats would be counted too.
+    if let (Some(path), Some(profile)) = (&o.profile, &profile) {
+        let phases = [
+            (compute::Phase::Prefill, prompt_tokens.len(), prefill_ns),
+            (compute::Phase::Decode, decode_steps, decode_ns),
+        ];
+        let mut text = format!(
+            "bmprof run system={} backend={} workers={}\n",
+            std::env::consts::OS,
+            backend.name(),
+            pool.workers()
+        );
+        profile.report(&phases, &mut |line| {
+            text.push_str(&line.to_string());
+            text.push('\n');
+        });
+        std::fs::write(path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
+    }
+    if let Some(seconds) = o.soak {
+        if temp > 0.0 || n < 2 {
+            return Err("--soak needs greedy sampling (--temp 0) and -n 2 or more".to_string());
+        }
+        let clock = HostClock::new();
+        let start = clock.now_ns();
+        let (mut window, mut tokens, mut decode_ns) = (start, 0usize, 0u64);
+        loop {
+            session.reset();
+            session
+                .prefill(&prompt_tokens, backend, run_pool, &mut NoHook)
+                .map_err(|e| format!("prefill error: {e:?}"))?;
+            let mut next = sampler.sample(session.logits());
+            for (k, &want) in generated.iter().enumerate() {
+                if next != want {
+                    return Err(format!("soak: tokens differ at {k}"));
+                }
+                if k + 1 < generated.len() {
+                    let d0 = clock.now_ns();
+                    session
+                        .decode(next, backend, run_pool, &mut NoHook)
+                        .map_err(|e| format!("decode error: {e:?}"))?;
+                    decode_ns += clock.now_ns().saturating_sub(d0);
+                    tokens += 1;
+                    next = sampler.sample(session.logits());
+                }
+            }
+            let now = clock.now_ns();
+            let done = now.saturating_sub(start) >= seconds as u64 * 1_000_000_000;
+            let off = gpu.as_ref().is_some_and(platform_hosted::gpu::Gpu::off);
+            if done || off || now.saturating_sub(window) >= 30_000_000_000 {
+                eprintln!(
+                    "soak: t={} s decode={} tok/s ({tokens} tokens) gpu={}",
+                    now.saturating_sub(start) / 1_000_000_000,
+                    rate_text(rate_tps(tokens, decode_ns)),
+                    match (&gpu, off) {
+                        (None, _) => "none",
+                        (Some(_), false) => "on",
+                        (Some(_), true) => "off",
+                    }
+                );
+                (window, tokens, decode_ns) = (now, 0, 0);
+            }
+            if done || off {
+                break;
+            }
+        }
+    }
+    platform_hosted::gpu::check_outcome(&gpu_options, gpu.as_ref())
 }
 
 /// Prints one `memory_ledger:` line with every non-zero category plus the
@@ -732,6 +955,7 @@ fn run_cli() -> Result<(), String> {
         "tokenize" => cmd_tokenize(&opts),
         "run" => cmd_run(&opts),
         "kbench" => cmd_kbench(&opts),
+        "profile-mem" => profile_mem::run(&opts.gpu, opts.workers),
         #[cfg(target_arch = "aarch64")]
         "membench" => cmd_membench(&opts),
         other => {
@@ -759,9 +983,37 @@ fn main() -> ExitCode {
 /// `op-profile <phase> <op> ms=<total> calls=<n>` per backend operation, plus
 /// the phase wall time and the remainder outside the backend (single worker:
 /// remainder = wall - sum; with several workers the op sums are core-time).
-fn print_op_profile(phase: &str, t: &compute::timing::TimingBackend<'_>, wall_ns: u64) {
+/// `--gpu-stats`: wall time, tokens and time per operation of each phase, and
+/// what the GPU did.
+fn write_gpu_stats(
+    path: &str,
+    options: &platform_hosted::gpu::GpuOptions,
+    gpu: Option<&platform_hosted::gpu::Gpu<'_>>,
+    phases: [(
+        compute::Phase,
+        u64,
+        usize,
+        compute::timing::OpTotals,
+        Option<platform_hosted::gpu_stats::Resident>,
+    ); 2],
+) -> Result<(), String> {
+    let phases =
+        phases.map(
+            |(phase, wall_ns, tokens, ops, memory)| platform_hosted::gpu_stats::PhaseRun {
+                phase,
+                wall_ns,
+                tokens,
+                ops,
+                memory,
+            },
+        );
+    let json = platform_hosted::gpu_stats::json(options, gpu, &phases);
+    std::fs::write(path, json).map_err(|e| format!("cannot write {path}: {e}"))
+}
+
+fn print_op_profile(phase: &str, totals: compute::timing::OpTotals, wall_ns: u64) {
     let mut sum = 0u64;
-    for (name, ns, calls) in t.totals() {
+    for (name, ns, calls) in totals {
         if calls > 0 {
             eprintln!(
                 "op-profile {phase} {name} ms={:.3} calls={calls}",

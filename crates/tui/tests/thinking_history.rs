@@ -105,6 +105,30 @@ fn template_compatible_replays_answer_only_history() {
     assert_eq!(engine.history_tokens(), &rendered[..]);
     engine.cancel();
 
+    // Continued elsewhere from its saved tokens, under both policies: the
+    // same tokens as without the pause.
+    for policy in [
+        ThinkingHistory::TemplateCompatible,
+        ThinkingHistory::RetainGenerated,
+    ] {
+        let mut straight = new_engine();
+        straight.set_thinking_history(policy);
+        run(&mut straight, "Hi");
+        let saved = straight.chat_tokens().unwrap();
+        assert_eq!(saved.template, rendered);
+        run(&mut straight, "Name a colour.");
+        let mut other = new_engine();
+        other.set_thinking_history(policy);
+        run(&mut other, "Something else");
+        other.restore_chat(&saved).unwrap();
+        other.start("Name a colour.", 0).unwrap();
+        other.step(1);
+        other.cancel();
+        run(&mut other, "Name a colour.");
+        assert_eq!(other.history_tokens(), straight.history_tokens());
+        assert_eq!(other.chat_tokens(), straight.chat_tokens());
+    }
+
     // RetainGenerated: no replay; history keeps the generated empty think block.
     let mut engine = new_engine();
     let a1b = run(&mut engine, "Hi");

@@ -5,3 +5,4 @@
 # Keep this list small; every entry should be reviewed when a crate is updated.
 cesu8 1.1.0 - published crate tarball ships no licence file; Cargo.toml declares Apache-2.0/MIT
 jni-sys-macros 0.4.1 - published crate tarball ships no licence file; Cargo.toml declares MIT OR Apache-2.0
+valuable 0.1.1 - published crate tarball ships no licence file; Cargo.toml declares MIT; listed only through the test tool loom, never compiled

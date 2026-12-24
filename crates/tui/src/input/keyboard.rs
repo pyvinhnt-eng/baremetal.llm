@@ -827,14 +827,25 @@ impl VirtualKeyboard {
         true
     }
 
-    /// Moves the held finger to `(x, y)`. Leaving the captured key cancels
-    /// the press; moving back does not reactivate it. Returns whether the
+    /// True if `(x, y)` is on key `idx` or has only slid slightly off it.
+    fn stays_on(&self, idx: usize, x: u32, y: u32) -> bool {
+        let r = self.caps[idx].rect;
+        let tol = self.tolerance();
+        let (px, py) = (x as i128, y as i128);
+        px >= r.x as i128 - tol
+            && px < r.x as i128 + r.w as i128 + tol
+            && py >= r.y as i128 - tol
+            && py < r.y as i128 + r.h as i128 + tol
+    }
+
+    /// Moves the held finger to `(x, y)`. Sliding further than the key
+    /// tolerance cancels the press; moving back does not reactivate it. Returns whether the
     /// press is still active.
     pub fn press_move(&mut self, x: u32, y: u32) -> bool {
         let Some(idx) = self.pressed else {
             return false;
         };
-        if self.hit(x, y) != Some(idx) {
+        if !self.stays_on(idx, x, y) {
             self.cancel_press();
             return false;
         }
@@ -865,9 +876,22 @@ impl VirtualKeyboard {
         self.pressed = None;
         self.repeat_next_ns = None;
         self.repeat_fired = false;
-        if repeat_fired || self.hit(x, y) != Some(idx) {
+        if repeat_fired || !self.stays_on(idx, x, y) {
             // Auto-repeat already emitted the action while held, or the
             // release is outside the key: no extra action on release.
+            self.rebuild();
+            return None;
+        }
+        self.apply_key(idx, now_ns)
+    }
+
+    /// Releases the held key where it is: a second finger went down
+    /// (rollover). Emits its action unless auto-repeat already did.
+    pub fn press_commit(&mut self, now_ns: u64) -> Option<UiAction> {
+        let idx = self.pressed.take()?;
+        let repeat_fired = core::mem::take(&mut self.repeat_fired);
+        self.repeat_next_ns = None;
+        if repeat_fired {
             self.rebuild();
             return None;
         }

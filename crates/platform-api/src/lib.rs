@@ -112,6 +112,15 @@ pub trait WorkerPool: Sync {
     fn workers(&self) -> usize;
     fn run(&self, n_tasks: usize, f: &(dyn Fn(usize) + Sync));
 
+    /// [`WorkerPool::run`], with `here` called exactly once on the calling
+    /// thread while other workers may already be taking tasks: for work that
+    /// cannot move to another core, such as a storage read. Returns after both.
+    /// Neither may use the pool. The default runs `here` first.
+    fn run_beside(&self, n_tasks: usize, f: &(dyn Fn(usize) + Sync), here: &mut dyn FnMut()) {
+        here();
+        self.run(n_tasks, f);
+    }
+
     /// Copies measured per-worker activity counters into `out` (one entry
     /// per worker, index 0 = the calling thread) and returns how many were
     /// written. The default reports nothing (callers display N/A). These are

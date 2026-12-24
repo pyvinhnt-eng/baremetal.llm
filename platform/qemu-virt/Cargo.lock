@@ -18,6 +18,7 @@ dependencies = [
  "platform-api",
  "storage-api",
  "telemetry",
+ "worker-sync",
 ]
 
 [[package]]
@@ -30,3 +31,7 @@ version = "0.1.0"
 dependencies = [
  "platform-api",
 ]
+
+[[package]]
+name = "worker-sync"
+version = "0.1.0"

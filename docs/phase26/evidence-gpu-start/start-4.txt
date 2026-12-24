@@ -1,0 +1,288 @@
+BMLLM: gpu gfx.lvl levels [0, 48, 64, 128, 144, 192, 224, 256, 320, 384, 416]
+BMLLM: gpu cx.lvl levels [0, 16, 64, 128, 192, 256, 320, 384, 416]
+BMLLM: gpu mx.lvl levels [0, 16, 128, 192, 224, 256, 320, 384, 416]
+BMLLM: gpu speed 0: vote=0x00000000 khz=0
+BMLLM: gpu speed 1: vote=0x00400202 khz=305000
+BMLLM: gpu speed 2: vote=0x00800203 khz=400000
+BMLLM: gpu speed 3: vote=0x00900304 khz=441600
+BMLLM: gpu speed 4: vote=0x00c00305 khz=490000
+BMLLM: gpu speed 5: vote=0x00e00406 khz=525000
+BMLLM: gpu speed 6: vote=0x01000507 khz=587000
+BMLLM: gpu speed 7: vote=0x01400608 khz=670000
+BMLLM: gpu bus addresses [
+BMLLM: gpu gcc cfg_ahb 0x71004 = 0x00000001
+BMLLM: gpu gcc memnoc 0x7100c = 0x80004221
+BMLLM: gpu gcc snoc_dvm 0x71018 = 0x80000001
+BMLLM: gpu gcc ddrss_axi 0x71154 = 0x00100000
+BMLLM: gpu gcc gpll0 gates 0x52000 = 0x01206d7f
+BMLLM: gpu gpucc ahb 0x1078 = 0x80000001
+BMLLM: gpu gpucc cxo 0x109c = 0x80000001
+BMLLM: gpu gpucc cx_gmu 0x1098 = 0x80004220
+BMLLM: gpu gpucc gmu cfg 0x1124 = 0x00000001
+BMLLM: gpu gpucc cx gdscr 0x106c = 0x00222001
+BMLLM: gpu gpucc cx status 0x1540 = 0x00005ff4
+BMLLM: gpu GPU power is off: SMMU and GMU not read
+BMLLM: gpu temperature_mc=Some(32500) tables_ok=true zap_region_reserved=true
+BMLLM: gpu start: 32 C, pool 0x85e00000
+R Gcc 71004
+W Gcc 71004 1
+R Gcc 71004
+R Gpucc 106c
+W Gpucc 106c 222000
+R Gpucc 1540
+R Gpucc 1078
+W Gpucc 1078 1
+R Gpucc 109c
+W Gpucc 109c 1
+R Gpucc 109c
+R Gpucc 1098
+W Gpucc 1098 80004221
+R Gpucc 1098
+R Gcc 7100c
+W Gcc 7100c 4221
+R Gcc 7100c
+R Gcc 71018
+W Gcc 71018 1
+R Gcc 71018
+R Gcc 71154
+W Gcc 71154 80100001
+R Gcc 71154
+R Gpucc 1098
+W Gpucc 1098 4ff1
+R Gcc 52000
+W Gcc 52000 1216d7f
+R Gcc 52000
+R Gpucc 1124
+W Gpucc 1124 100602
+R Gpucc 1124
+R Gpucc 1120
+W Gpucc 1120 11
+R Gpucc 1120
+R Smmu 24
+R Smmu 20
+R Smmu 800
+R Smmu 804
+R Smmu 808
+R Smmu 80c
+R Smmu 810
+R Smmu 814
+R Smmu 0
+W Smmu 1800 1
+W Smmu 1000 1f300
+W Smmu 8010 38071
+W Smmu 8020 85e00000
+W Smmu 8024 10000
+W Smmu 8030 803519
+W Smmu 8038 f404ff44
+W Smmu 803c 0
+W Smmu 8610 1
+W Smmu 87f0 0
+R Smmu 87f4
+W Smmu 8000 c000e7
+W Smmu c00 300
+W Smmu 800 84000005
+R Smmu 1800
+R Smmu 1000
+R Smmu 8010
+R Smmu 8020
+R Smmu 8024
+R Smmu 8030
+R Smmu 8038
+R Smmu 803c
+R Smmu 8000
+R Smmu c00
+R Smmu 800
+R Smmu 8058
+W Smmu 1804 1
+W Smmu 1004 1f300
+W Smmu 9010 38071
+W Smmu 9020 85e08000
+W Smmu 9024 20000
+W Smmu 9030 803519
+W Smmu 9038 f404ff44
+W Smmu 903c 0
+W Smmu 9610 2
+W Smmu 97f0 0
+R Smmu 97f4
+W Smmu 9000 c000e7
+W Smmu c04 301
+W Smmu 804 84010000
+R Smmu 1804
+R Smmu 1004
+R Smmu 9010
+R Smmu 9020
+R Smmu 9024
+R Smmu 9030
+R Smmu 9038
+R Smmu 903c
+R Smmu 9000
+R Smmu c04
+R Smmu 804
+R Smmu 9058
+W Rscc 4 1000000
+W Rscc b 1
+W Rscc e 0
+W Rscc d 0
+W Rscc 10 0
+W Rscc f 0
+W Rscc 12 80000000
+W Rscc 11 0
+W Rscc 100 0
+W Rscc 8 4520
+W Rscc 9 4510
+W Rscc a 4514
+W Rscc 180 eaaae5a0
+W Rscc 181 e1a1ebab
+W Rscc 182 a2e0a581
+W Rscc 183 ecac82e2
+W Rscc 184 20edad
+W Pdc 1148 0
+W Pdc 1140 80000001
+W Gmu 1f8f0 1
+W Gmu 1f9cc 1
+W Gmu 1f81c 0
+W Gmu 1f801 2
+W Gmu 1f985 60001000
+W Gmu 1f984 1
+W Gmu 23b11 80a008a0
+W Gmu 1f82d 4052
+W Gmu 1f982 6050200
+W Gmu 1f900 60006000
+W Gmu 1f40f 1
+W Gmu 1f400 1
+W Gmu 1f401 1
+W Gmu 1f8c0 9c40400
+W Gmu 1f8e8 f11
+W Gpu 3c45 0
+R Gmu 1d3f8
+W Gmu 1f800 1
+W Gmu 1f901 0
+W Gmu 1f800 0
+R Gmu 1f81c
+W Gmu 1f986 1
+R Gmu 1f980
+W Gmu 1f994 1
+R Gmu 1f992
+W Gmu 1f991 1
+W Gmu 1f994 1
+R Gmu 1f992
+W Gmu 1f991 1
+W Gmu 1f994 1
+R Gmu 1f992
+W Gmu 1f991 1
+W Gmu 1f994 1
+R Gmu 1f992
+W Gmu 1f991 1
+W Gmu 1f994 1
+R Gmu 1f992
+W Gmu 1f991 1
+W Gmu 1f994 40000000
+R Gmu 1f992
+W Gmu 1f991 80000000
+R Gmu 1f8d0
+W Gpu 3c45 0
+W Gpu 16 0
+W Gpu f803 0
+W Gpu f800 0
+W Gpu f801 0
+W Gpu f802 0
+W Gpu 842 1
+W Gpu c01 1
+W Gpu 8601 1
+W Gpu 8e05 1
+W Gpu 9e01 1
+W Gpu be05 1
+W Gpu a601 1
+W Gpu 9601 1
+W Gpu e00 1
+W Gpu ae01 1
+W Gpu b601 1
+W Gpu f810 1
+W Gpu 3c03 71620
+W Gpu 3c04 71620
+W Gpu 3c05 71620
+W Gpu 3c06 71620
+W Gpu 11 3
+W Gpu 50b ffffffff
+W Gpu e05 ffffffc0
+W Gpu e06 1ffff
+W Gpu e09 fffff000
+W Gpu e0a 1ffff
+W Gpu e07 fffff000
+W Gpu e08 1ffff
+W Gpu e18 804
+W Gpu e17 4
+W Gpu 8c2 2000140
+W Gpu 8c1 8040362c
+W Gpu 8c3 80
+W Gpu 9e00 300000
+W Gpu 98d 1
+W Gpu 8e08 816
+W Gpu b604 6
+W Gpu ae02 26
+W Gpu e01 600000
+W Gpu 1f 4003ffff
+W Gpu 84f b
+W Gpu 850 13fc0000
+W Gpu 851 140501
+W Gpu 852 bd0050b
+W Gpu 853 8000050e
+W Gpu 854 80000510
+W Gpu 855 80000534
+W Gpu 856 82080800
+W Gpu 857 802008a0
+W Gpu 858 809008ab
+W Gpu 859 2f008d0
+W Gpu 85a 81340900
+W Gpu 85b 89c8098d
+W Gpu 85c 80040e00
+W Gpu 85d 80300e03
+W Gpu 85e 830c3c00
+W Gpu 85f 7ffc3cc4
+W Gpu 860 873c8630
+W Gpu 861 80008e00
+W Gpu 862 80008e08
+W Gpu 863 807c8e50
+W Gpu 864 89fc8e80
+W Gpu 865 876c9624
+W Gpu 866 80449e60
+W Gpu 867 861c9e78
+W Gpu 868 873ca630
+W Gpu 869 8000ae02
+W Gpu 86a 8cbcae50
+W Gpu 86b 8000b604
+W Gpu 86c 801cb608
+W Gpu 86d 8004be02
+W Gpu 86e df7cbe20
+W Gpu 86f affcf000
+W Gpu 870 7ffcfc00
+W Gpu 87f 80011c00
+W Gpu 844 6e
+W Gpu 38 0
+W Gpu 830 0
+W Gpu 831 1
+W Gpu 800 10000
+W Gpu 801 1
+W Gpu 802 20c
+W Gpu 804 20000
+W Gpu 805 1
+W Gpu 808 1
+R Gpu 806
+W Gpu 807 9
+R Gmu 23b13
+R Gpu 806
+R Gmu 23b0c
+R Gpu 210
+SMC 42000201 [d, 85e0c000]
+SMC 42000202 [d, 8681a000, 1000]
+SMC 42000205 [d]
+W Gpu 807 b
+R Gmu 23b13
+R Gpu 806
+R Gmu 23b0c
+R Gpu 210
+W Gpu 807 16
+R Gmu 23b13
+W Gmu 1f994 80000000
+BMLLM: gpu READY fences=1
+BMLLM: gpu refused_accesses=0; reset the phone after this boot

@@ -37,7 +37,12 @@ fn matvec_f64(w: &WeightMatrix<'_>, x: &[f64], quant_act: bool) -> Vec<f64> {
         GgmlType::Q4_0x4 | GgmlType::Q8_0x4 => {
             unreachable!("the f64 reference reads GGUF layouts only")
         }
-        GgmlType::Q4_K | GgmlType::Q5_K | GgmlType::Q6_K => {
+        GgmlType::Q4_K
+        | GgmlType::Q5_K
+        | GgmlType::Q6_K
+        | GgmlType::Q2_K
+        | GgmlType::Q3_K
+        | GgmlType::TQ1_0 => {
             panic!("f64 reference does not support K-quant types in step Q2a")
         }
         GgmlType::F32 => {
@@ -145,7 +150,12 @@ fn vec_from_row(ty: GgmlType, cols: usize, row: &[u8]) -> Vec<f64> {
         GgmlType::Q4_0x4 | GgmlType::Q8_0x4 => {
             unreachable!("the f64 reference reads GGUF layouts only")
         }
-        GgmlType::Q4_K | GgmlType::Q5_K | GgmlType::Q6_K => {
+        GgmlType::Q4_K
+        | GgmlType::Q5_K
+        | GgmlType::Q6_K
+        | GgmlType::Q2_K
+        | GgmlType::Q3_K
+        | GgmlType::TQ1_0 => {
             panic!("f64 reference does not support K-quant types in step Q2a")
         }
         GgmlType::F32 => {

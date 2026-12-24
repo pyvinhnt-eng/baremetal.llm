@@ -1,0 +1,12 @@
+--- a/src/freedreno/meson.build
++++ b/src/freedreno/meson.build
+@@ -28,6 +28,9 @@
+ subdir('ir2')
+ subdir('ir3')
+ subdir('fdl')
++if fs.is_dir('offline')
++  subdir('offline')
++endif
+ 
+ if system_has_kms_drm
+   subdir('drm')

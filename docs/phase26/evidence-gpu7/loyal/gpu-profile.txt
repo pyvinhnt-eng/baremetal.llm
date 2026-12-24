@@ -1,0 +1,34 @@
+repack: q4_0x4 0 tensors, 0 bytes, 19 ms; q8_0x4 0 tensors, 0 bytes, 13 ms
+gpu: 75 matrices, 997785600 bytes of GPU weights; activations and outputs cached, I/O coherent
+op-profile prefill matmul ms=5252.285 calls=4164
+op-profile prefill quantize ms=22.218 calls=3121
+op-profile prefill rmsnorm ms=27.597 calls=35101
+op-profile prefill axpy ms=11.278 calls=1560
+op-profile prefill silu_mul ms=144.552 calls=780
+op-profile prefill attention ms=59.943 calls=4680
+op-profile prefill conv_silu ms=131.005 calls=18441
+op-profile prefill delta_net_step ms=1001.412 calls=28080
+op-profile prefill wall ms=4713.491 ops_sum ms=6650.290 other ms=0.000
+op-profile prefill scheduler executed=497 placed=497 fallback=0 waits=497 timeouts=0 poison=0
+[220, 220, 318, 220, 220, 11, 378, 220]
+op-profile decode matmul ms=4370.615 calls=27867
+op-profile decode quantize ms=2.331 calls=343
+op-profile decode rmsnorm ms=1.172 calls=3787
+op-profile decode axpy ms=0.230 calls=168
+op-profile decode silu_mul ms=4.157 calls=84
+op-profile decode attention ms=13.940 calls=504
+op-profile decode conv_silu ms=3.766 calls=63
+op-profile decode delta_net_step ms=30.652 calls=3024
+op-profile decode wall ms=1534.472 ops_sum ms=4426.863 other ms=0.000
+op-profile decode scheduler executed=1750 placed=1750 fallback=0 waits=1750 timeouts=0 poison=0
+backend: a650-kgsl+cpu
+workers: 6
+kv_type: f32
+prefill: 13.79 tok/s (65 tokens in 4713.491 ms)
+decode: 4.56 tok/s (7 tokens in 1534.472 ms)
+ttft: 4714.470 ms
+memory: kv_cache=32563200 B scratch=25928620 B session_total=58491820 B weights=1936480128 B
+memory_ledger: weights=1936480128 B tokenizer=17145630 B metadata=2042227 B kv-cache=3145728 B recurrent-state=28311552 B conv-history=1105920 B scratch=25928620 B live=2014159805 B peak=2014159805 B
+generated_tokens: 8
+gpu: calls=675 cpu_calls=0 submissions=981 gpu_ms=4717.9 checked_words=0 off=false
+gpu-time: repack_ms=3.8 write_ms=3.7 submit_ms=4717.9 read_ms=45.2 sibling_ms=20.0 heat_ms=5.9 other_ms=44.1 between_calls_ms=1282.1 gpu_busy_ms=4656.6

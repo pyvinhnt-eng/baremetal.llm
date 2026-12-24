@@ -1,0 +1,5 @@
+chip_id 0x06050002
+case rows cols tokens dispatches per_ib buffers weights io | busy_Gws wall_Gws dispatch_us(min median max) reps wrong
+memory cached=false align_log2=0: 40 buffers of 19 MB, flags 0xc0000, gpu address 0x500c84000
+bench 4096 2048 16 1 1 1 wc wc | 74.4 59.1 1785 1803 1828 40 4
+kgsl-run: bench: 4 of 4 samples are wrong

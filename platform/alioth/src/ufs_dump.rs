@@ -50,8 +50,16 @@ fn base64(src: &[u8], dst: &mut [u8]) -> usize {
         let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
         dst[o] = T[(n >> 18) as usize & 63];
         dst[o + 1] = T[(n >> 12) as usize & 63];
-        dst[o + 2] = if c.len() > 1 { T[(n >> 6) as usize & 63] } else { b'=' };
-        dst[o + 3] = if c.len() > 2 { T[n as usize & 63] } else { b'=' };
+        dst[o + 2] = if c.len() > 1 {
+            T[(n >> 6) as usize & 63]
+        } else {
+            b'='
+        };
+        dst[o + 3] = if c.len() > 2 {
+            T[n as usize & 63]
+        } else {
+            b'='
+        };
         o += 4;
     }
     o
@@ -156,7 +164,11 @@ pub fn run(name: &str) {
     let entry = match gpt.find_by_name(&mut dev, name) {
         Ok(Some((_, e))) => e,
         other => {
-            msg(format_args!("BMLLM: dump: {} not found ({:?})\n", name, other.err()));
+            msg(format_args!(
+                "BMLLM: dump: {} not found ({:?})\n",
+                name,
+                other.err()
+            ));
             return;
         }
     };
@@ -171,7 +183,9 @@ pub fn run(name: &str) {
     };
     const HEADER_PAGE: usize = 4096;
     if part_bytes < HEADER_PAGE as u64 || !HEADER_PAGE.is_multiple_of(bs as usize) {
-        msg(format_args!("BMLLM: dump: partition too small for header page\n"));
+        msg(format_args!(
+            "BMLLM: dump: partition too small for header page\n"
+        ));
         return;
     }
     if dev
@@ -184,7 +198,10 @@ pub fn run(name: &str) {
     let len = match image_len(&data[..HEADER_PAGE]) {
         Ok(n) if n <= part_bytes => n,
         Ok(n) => {
-            msg(format_args!("BMLLM: dump: image {} > partition {}\n", n, part_bytes));
+            msg(format_args!(
+                "BMLLM: dump: image {} > partition {}\n",
+                n, part_bytes
+            ));
             return;
         }
         Err(why) => {
@@ -192,7 +209,10 @@ pub fn run(name: &str) {
             return;
         }
     };
-    msg(format_args!("BMLLM: dump ready name={} len={}\n", name, len));
+    msg(format_args!(
+        "BMLLM: dump ready name={} len={}\n",
+        name, len
+    ));
     let mut line = [0u8; 64];
     let mut text = [0u8; 96];
     loop {
@@ -298,9 +318,6 @@ mod tests {
         let v4 = header(4, 0, 0, 4096);
         assert_eq!(image_len(&v4), Ok(8192));
         assert_eq!(image_len(&v4[..1583]), Err("v4 boot header truncated"));
-        assert_eq!(
-            image_len(&v4[..512]).map_err(|_| "short"),
-            Err("short")
-        );
+        assert_eq!(image_len(&v4[..512]).map_err(|_| "short"), Err("short"));
     }
 }

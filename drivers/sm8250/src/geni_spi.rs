@@ -85,6 +85,8 @@ const DMA_GENERAL_CFG_ON: u32 = 0xf;
 const RX_FIFO_WC_MSK: u32 = 0x1ff_ffff;
 const TX_FIFO_WC_MSK: u32 = 0xfff_ffff;
 const POLL_LIMIT: u32 = 2_000_000;
+/// Most RX FIFO words drained per pass (the FIFO is at most 255 deep).
+const RX_DRAIN_MAX: u32 = 256;
 
 /// Configuration for one SPI serial engine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,7 +136,23 @@ pub struct GeniSpi {
     bytes_per_word: u32,
     major: u32,
     minor: u32,
+    /// Absolute time limit for transfers (see [`GeniSpi::set_deadline`]).
+    deadline: Option<Deadline>,
     pub config: GeniSpiConfig,
+}
+
+/// A time limit on a free-running counter: transfers fail with
+/// [`GeniError::Timeout`] once `now()` reaches `at`.
+#[derive(Clone, Copy, Debug)]
+pub struct Deadline {
+    pub now: fn() -> u64,
+    pub at: u64,
+}
+
+impl Deadline {
+    fn passed(self) -> bool {
+        (self.now)() >= self.at
+    }
 }
 
 impl core::fmt::Debug for GeniSpi {
@@ -173,6 +191,7 @@ impl GeniSpi {
             bytes_per_word: 4,
             major: 0,
             minor: 0,
+            deadline: None,
             config,
         };
         // SAFETY: caller guarantees both MMIO windows for the driver lifetime.
@@ -219,6 +238,18 @@ impl GeniSpi {
         };
         dev.init_registers()?;
         Ok(dev)
+    }
+
+    /// Bounds every following transfer in time, in addition to the pass
+    /// limit. Required for transfers made from an interrupt: the pass limit
+    /// alone can take far longer than a timer period on a stuck bus. `None`
+    /// restores the pass limit only (boot-time init).
+    pub fn set_deadline(&mut self, deadline: Option<Deadline>) {
+        self.deadline = deadline;
+    }
+
+    fn expired(&self) -> bool {
+        self.deadline.is_some_and(Deadline::passed)
     }
 
     fn init_registers(&self) -> Result<(), GeniError> {
@@ -319,6 +350,9 @@ impl GeniSpi {
                 }
                 return Ok(());
             }
+            if self.expired() {
+                break;
+            }
             core::hint::spin_loop();
         }
         Err(GeniError::Timeout)
@@ -384,8 +418,11 @@ impl GeniSpi {
                 progress = true;
             }
             // SAFETY: same window.
-            let mut rx_wc =
-                unsafe { self.read32(self.se, SE_GENI_RX_FIFO_STATUS) } & RX_FIFO_WC_MSK;
+            // Clamped so that a garbage count cannot keep the drain loop
+            // from returning to the time check below.
+            let mut rx_wc = (unsafe { self.read32(self.se, SE_GENI_RX_FIFO_STATUS) }
+                & RX_FIFO_WC_MSK)
+                .min(RX_DRAIN_MAX);
             while rx_wc > 0 {
                 // SAFETY: a word is available (RX word count > 0).
                 let word = unsafe { self.read32(self.se, SE_GENI_RX_FIFO) };
@@ -413,6 +450,9 @@ impl GeniSpi {
                     done = true;
                     progress = true;
                 }
+            }
+            if !(done && got_words >= words) && self.expired() {
+                return Err(GeniError::Timeout);
             }
             if progress {
                 idle = 0;
@@ -545,6 +585,45 @@ pub fn packing_cfg(pack_words: u8) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A counter that advances one unit per look, so a time limit is reached
+    /// after a known number of checks.
+    fn fake_now() -> u64 {
+        use core::sync::atomic::{AtomicU64, Ordering};
+        static NOW: AtomicU64 = AtomicU64::new(0);
+        NOW.fetch_add(1, Ordering::Relaxed)
+    }
+
+    #[test]
+    fn a_stuck_bus_returns_at_the_time_limit() {
+        // Plain memory standing in for the two register windows: the command
+        // never completes, as on a hung serial engine.
+        let mut se = [0u32; 0x1000];
+        let mut wrapper = [0u32; 2];
+        wrapper[QUP_HW_VER_REG / 4] = 0x2005_0000;
+        se[GENI_FW_REVISION_RO / 4] = GENI_SE_SPI_PROTOCOL << 8;
+        se[GENI_SER_M_CLK_CFG / 4] = SER_CLK_EN;
+        se[SE_HW_PARAM_0 / 4] = (32 << 24) | (16 << 16);
+        let config = GeniSpiConfig::alioth_fts(19_200_000);
+        // SAFETY: both "windows" are live arrays of the required size.
+        let mut spi = unsafe {
+            GeniSpi::new(
+                se.as_mut_ptr() as usize,
+                wrapper.as_mut_ptr() as usize,
+                config,
+            )
+        }
+        .expect("mock engine");
+        let start = fake_now();
+        spi.set_deadline(Some(Deadline {
+            now: fake_now,
+            at: start + 100,
+        }));
+        let mut rx = [0u8; 72];
+        assert_eq!(spi.transfer(&[0u8; 72], &mut rx), Err(GeniError::Timeout));
+        // Far fewer checks than the 2,000,000-pass limit.
+        assert!(fake_now() - start < 200);
+    }
 
     #[test]
     fn se_clock_enable_bit_is_checked_read_only() {

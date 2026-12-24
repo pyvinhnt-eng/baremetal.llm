@@ -1,0 +1,25 @@
+[package]
+name = "gpu-runner"
+description = "Running Adreno packages over any device: no operating system, no allocator."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[features]
+# For a hosted device (`crates/kgsl`): errors, zone readings and buffers are
+# the std types, and the clock has a default. Without it nothing is allocated:
+# every list has a fixed size.
+std = ["alloc"]
+# Growable lists and `String` messages from the `alloc` crate, without std.
+alloc = []
+# The test vector files of `tools/kgsl-run/vectors`; needs an allocator.
+vectors = ["alloc"]
+
+[dependencies]
+adreno = { path = "../../drivers/adreno" }
+adreno-package = { path = "../adreno-package" }
+
+[lints]
+workspace = true

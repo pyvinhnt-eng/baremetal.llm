@@ -217,7 +217,7 @@ pub fn align_up(n: usize, a: usize) -> usize {
 pub fn tensor_bytes(name: &str, elems: usize, seed: usize) -> Vec<u8> {
     let mut data = Vec::with_capacity(elems * 4);
     for i in 0..elems {
-        let v = if name.ends_with("norm.weight") {
+        let v = if name.ends_with("norm.weight") || name == "rope_freqs.weight" {
             1.0f32
         } else {
             let raw = ((i * 17 + seed * 31) % 29) as f32;
@@ -632,6 +632,125 @@ pub fn synthetic_granite() -> Vec<u8> {
             format!("{p}ffn_down_exps.weight"),
             vec![N_FF, DIM, N_EXPERT],
         ));
+    }
+    finish_f32_gguf(&meta, kv_count, &shapes)
+}
+
+/// What [`synthetic_lfm3_with`] writes, for tests that damage one value.
+#[derive(Clone)]
+pub struct Lfm3Shape {
+    pub kv_heads: Vec<i32>,
+    pub sliding: Vec<bool>,
+    pub conv_width: u32,
+    pub window: u32,
+    pub heads: u32,
+    pub rope_dims: u32,
+    /// Tensor to leave out.
+    pub without: &'static str,
+    /// Tensor whose first dimension is one too many.
+    pub misshapen: &'static str,
+}
+
+impl Default for Lfm3Shape {
+    fn default() -> Self {
+        Self {
+            kv_heads: vec![0, 1, 0, 1],
+            sliding: vec![false, false, false, true],
+            conv_width: 3,
+            window: 5,
+            heads: 2,
+            rope_dims: 8,
+            without: "",
+            misshapen: "",
+        }
+    }
+}
+
+/// Tiny valid lfm3 GGUF: convolution, full attention, convolution and
+/// attention over 5 positions.
+pub fn synthetic_lfm3() -> Vec<u8> {
+    synthetic_lfm3_with(&Lfm3Shape::default())
+}
+
+pub fn synthetic_lfm3_with(shape: &Lfm3Shape) -> Vec<u8> {
+    const VOCAB: u64 = 8;
+    const DIM: u64 = 16;
+    const HIDDEN: u64 = 24;
+    const HEAD_DIM: u64 = 8;
+    const KV_DIM: u64 = HEAD_DIM;
+    let heads = u64::from(shape.heads);
+    let mut meta = Vec::new();
+    let mut kv_count = 0u64;
+    let mut add = |f: &mut dyn FnMut(&mut Vec<u8>)| {
+        f(&mut meta);
+        kv_count += 1;
+    };
+    add(&mut |b| push_str_kv(b, "general.architecture", "lfm3"));
+    for (key, value) in [
+        ("lfm3.block_count", shape.kv_heads.len() as u32),
+        ("lfm3.context_length", 32),
+        ("lfm3.embedding_length", DIM as u32),
+        ("lfm3.feed_forward_length", HIDDEN as u32),
+        ("lfm3.attention.head_count", shape.heads),
+        ("lfm3.attention.key_length", HEAD_DIM as u32),
+        ("lfm3.attention.value_length", HEAD_DIM as u32),
+        ("lfm3.attention.sliding_window", shape.window),
+        ("lfm3.rope.dimension_count", shape.rope_dims),
+        ("lfm3.shortconv.l_cache", shape.conv_width),
+    ] {
+        add(&mut |b| push_u32_kv(b, key, value));
+    }
+    add(&mut |b| push_f32_kv(b, "lfm3.attention.layer_norm_rms_epsilon", 1e-5));
+    add(&mut |b| push_f32_kv(b, "lfm3.rope.freq_base", 1_000_000.0));
+    add(&mut |b| push_f32_kv(b, "lfm3.rope.freq_base_swa", 10_000.0));
+    add(&mut |b| push_i32_array(b, "lfm3.attention.head_count_kv", &shape.kv_heads));
+    add(&mut |b| push_bool_array(b, "lfm3.attention.sliding_window_pattern", &shape.sliding));
+    add(&mut |b| {
+        push_str_array_kv(
+            b,
+            "tokenizer.ggml.tokens",
+            &["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"],
+        )
+    });
+    let mut shapes: Vec<(String, Vec<u64>)> = vec![
+        ("token_embd.weight".into(), vec![DIM, VOCAB]),
+        ("output_norm.weight".into(), vec![DIM]),
+        ("rope_freqs.weight".into(), vec![HEAD_DIM / 2]),
+    ];
+    for (layer, &kv) in shape.kv_heads.iter().enumerate() {
+        let mut push = |name: &str, dims: &[u64]| {
+            shapes.push((format!("blk.{layer}.{name}.weight"), dims.to_vec()));
+        };
+        for norm in [
+            "attn_norm",
+            "post_attention_norm",
+            "ffn_norm",
+            "post_ffw_norm",
+        ] {
+            push(norm, &[DIM]);
+        }
+        push("ffn_gate", &[DIM, HIDDEN]);
+        push("ffn_up", &[DIM, HIDDEN]);
+        push("ffn_down", &[HIDDEN, DIM]);
+        if kv == 0 {
+            push("shortconv.conv", &[u64::from(shape.conv_width), DIM]);
+            push("shortconv.in_proj", &[DIM, 3 * DIM]);
+            push("shortconv.out_proj", &[DIM, DIM]);
+        } else {
+            push("attn_q", &[DIM, heads * HEAD_DIM]);
+            push("attn_k", &[DIM, KV_DIM]);
+            push("attn_v", &[DIM, KV_DIM]);
+            push("attn_output", &[heads * HEAD_DIM, DIM]);
+            push("attn_gate", &[DIM, heads]);
+            push("attn_q_norm", &[HEAD_DIM]);
+            push("attn_k_norm", &[HEAD_DIM]);
+        }
+    }
+    shapes.retain(|(name, _)| name != shape.without);
+    for (name, dims) in &mut shapes {
+        if name == shape.misshapen {
+            dims[0] += 1;
+        }
     }
     finish_f32_gguf(&meta, kv_count, &shapes)
 }

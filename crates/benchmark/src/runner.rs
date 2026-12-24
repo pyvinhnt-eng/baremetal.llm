@@ -34,11 +34,11 @@ pub struct RunEnv<'a> {
     /// CountingAlloc hooks (benchmark::alloc_counter): peak bytes / reset peak.
     pub alloc_peak: Option<&'a dyn Fn() -> u64>,
     pub alloc_reset_peak: Option<&'a dyn Fn()>,
-    /// Live provider for the measured largest contiguous free block used by
+    /// Live provider of the heap's free blocks used by
     /// the contract-8 admission gate before each session allocation. Called at
     /// every session admission so a long-lived platform engine never acts on
     /// a stale snapshot; `None` falls back to the stepper's static value.
-    pub largest_free_block: Option<fn() -> u64>,
+    pub free_blocks: Option<inference_core::memory::FreeBlocksFn>,
 }
 
 impl core::fmt::Debug for RunEnv<'_> {
@@ -440,15 +440,23 @@ impl<'m, 'a> BenchStepper<'m, 'a> {
                     return Err(e);
                 }
             };
-            let largest_free_block = match env.largest_free_block {
-                Some(provider) => Some(provider()),
-                None => self.largest_free_block,
+            let admitted = match env.free_blocks {
+                Some(provider) => {
+                    let mut blocks = [0u64; 64];
+                    let n = provider(&mut blocks).min(blocks.len());
+                    inference_core::memory::admit_session_plan_in(
+                        &plan,
+                        Some(opts.max_bytes),
+                        &mut blocks[..n],
+                    )
+                }
+                None => inference_core::memory::admit_session_plan(
+                    &plan,
+                    Some(opts.max_bytes),
+                    self.largest_free_block,
+                ),
             };
-            if let Err(refusal) = inference_core::memory::admit_session_plan(
-                &plan,
-                Some(opts.max_bytes),
-                largest_free_block,
-            ) {
+            if let Err(refusal) = admitted {
                 self.last_admission_refusal = Some(refusal);
                 let e = InferenceError::OutOfMemoryBudget {
                     requested: refusal.plan_total_bytes,
@@ -907,7 +915,7 @@ mod admission_tests {
             freq: None,
             alloc_peak: None,
             alloc_reset_peak: None,
-            largest_free_block: None,
+            free_blocks: None,
         };
         let mut hook = inference_core::NoHook;
         let mut stepper = BenchStepper::new(&model, &cfg, None).with_largest_free_block(0);
@@ -925,12 +933,12 @@ mod admission_tests {
         assert!(message.contains("largest free block is 0 bytes"));
     }
 
-    fn zero_largest_free_block() -> u64 {
+    fn no_free_blocks(_: &mut [u64]) -> usize {
         0
     }
 
     #[test]
-    fn live_largest_free_block_provider_is_consulted_at_session_admission() {
+    fn live_free_blocks_provider_is_consulted_at_session_admission() {
         let bytes = tiny_gguf();
         let gguf = Gguf::parse(&bytes, &Limits::default()).unwrap();
         let model = Model::load(&gguf).unwrap();
@@ -954,7 +962,7 @@ mod admission_tests {
             freq: None,
             alloc_peak: None,
             alloc_reset_peak: None,
-            largest_free_block: Some(zero_largest_free_block),
+            free_blocks: Some(no_free_blocks),
         };
         let mut hook = inference_core::NoHook;
         // The static value is generous, so only the live provider can refuse.

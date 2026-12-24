@@ -1,0 +1,89 @@
+{
+  "gpu_id": 650,
+  "gpu_gen": 6,
+  "code_bytes": 8064,
+  "instr_bytes": 8064,
+  "instr_count": 1008,
+  "instr_count_expanded": 1117,
+  "preamble_instr_count": 6,
+  "instrlen": 63,
+  "full_regs": 21,
+  "half_regs": 0,
+  "branchstack": 2,
+  "constlen_vec4": 8,
+  "local_size_x": 64,
+  "local_size_y": 1,
+  "local_size_z": 1,
+  "shared_bytes": 0,
+  "pvt_bytes_per_fiber": 0,
+  "pvt_per_wave": 1,
+  "double_threadsize": 0,
+  "merged_regs": 1,
+  "early_preamble": 1,
+  "has_barrier": 0,
+  "local_id_regid": 0,
+  "workgroup_id_regid": 192,
+  "instr_align_bytes": 128,
+  "max_shared_bytes": 32768,
+  "fibers_per_sp": 4096,
+  "num_sp_cores": 3,
+  "push_bytes": 60,
+  "push_const_dword": 0,
+  "imm_const_dword": 0,
+  "immediates": [],
+  "push_members": [
+    {
+      "name": "ws",
+      "offset": 0,
+      "size": 8
+    },
+    {
+      "name": "wd",
+      "offset": 8,
+      "size": 8
+    },
+    {
+      "name": "xm",
+      "offset": 16,
+      "size": 8
+    },
+    {
+      "name": "x",
+      "offset": 24,
+      "size": 8
+    },
+    {
+      "name": "y",
+      "offset": 32,
+      "size": 8
+    },
+    {
+      "name": "blocks",
+      "offset": 40,
+      "size": 4
+    },
+    {
+      "name": "first_row",
+      "offset": 44,
+      "size": 4
+    },
+    {
+      "name": "row_count",
+      "offset": 48,
+      "size": 4
+    },
+    {
+      "name": "tokens",
+      "offset": 52,
+      "size": 4
+    },
+    {
+      "name": "rows",
+      "offset": 56,
+      "size": 4
+    }
+  ],
+  "source_sha256": "e2a12519a42c288781783cd15bbe10d309fc703b6451b389f805f56107a70827",
+  "compiler_revision": "9b0ea7002b265d3c22d0a48272d9436fa499cc32e9eae573d5148d7af0563b5e",
+  "package_bytes": 8312
+}

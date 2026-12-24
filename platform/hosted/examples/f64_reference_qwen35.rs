@@ -389,6 +389,9 @@ fn dot_row_f64(ty: GgmlType, row: &[u8], cols: usize, x: &[f64]) -> f64 {
             }
             s
         }
+        GgmlType::Q2_K | GgmlType::Q3_K | GgmlType::TQ1_0 => {
+            panic!("f64 reference does not support {ty:?}")
+        }
         GgmlType::Q4_0x4 | GgmlType::Q8_0x4 => {
             panic!("{ty:?} is an internal repack layout, not GGUF data")
         }
@@ -507,6 +510,9 @@ fn dequant_row_f64(ty: GgmlType, row: &[u8], cols: usize) -> Vec<f64> {
                     }
                 }
             }
+        }
+        GgmlType::Q2_K | GgmlType::Q3_K | GgmlType::TQ1_0 => {
+            panic!("f64 reference does not support {ty:?}")
         }
         GgmlType::Q4_0x4 | GgmlType::Q8_0x4 => {
             panic!("{ty:?} is an internal repack layout, not GGUF data")

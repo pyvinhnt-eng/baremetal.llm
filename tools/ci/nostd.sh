@@ -11,7 +11,8 @@ run_stage() {
   case "$1" in
     no-std-core)
       cargo build --release --target aarch64-unknown-none \
-        -p inference-core -p tui -p benchmark -p backend-aarch64 -p usb-acm -p paged-weights -p exec-graph
+        -p inference-core -p tui -p benchmark -p backend-aarch64 -p usb-acm -p web-chat -p paged-weights -p exec-graph \
+        && cargo build --release --target aarch64-unknown-none --no-default-features -p gpu-offload
       ;;
     qcom-ipc)
       # Research workspace kept out of the public snapshot (F23-LIC-1).
@@ -30,13 +31,23 @@ run_stage() {
       (cd "$ROOT/platform/qemu-virt" && cargo clippy --target aarch64-unknown-none -- -D warnings)
       ;;
     alioth-clippy-build)
-      (cd "$ROOT/platform/alioth" && cargo clippy --target aarch64-unknown-none -- -D warnings && cargo build --release --target aarch64-unknown-none)
+      (cd "$ROOT/platform/alioth" && cargo clippy --target aarch64-unknown-none -- -D warnings \
+        && cargo clippy --target aarch64-unknown-none --features gpu-start -- -D warnings \
+        && cargo clippy --target aarch64-unknown-none --features gpu-infer -- -D warnings \
+        && cargo clippy --target aarch64-unknown-none --features gpu-suite -- -D warnings \
+        && cargo build --release --target aarch64-unknown-none)
       ;;
     alioth-kernel-clippy)
       (cd "$ROOT/kernel" && BMLLM_MODEL_PATH="$ROOT/models/smollm2-135m-instruct-q4_0.gguf" cargo clippy --release --features alioth -- -D warnings)
       ;;
     kernel-build)
       (cd "$ROOT/kernel" && cargo build --release)
+      ;;
+    kernel-byte-loads)
+      # Under +strict-align a load not provably aligned becomes byte loads;
+      # no host build shows it, so look at the image.
+      (cd "$ROOT/kernel" && cargo build --release) \
+        && python3 -I tools/ci/byte-load-check.py kernel/target/aarch64-unknown-none/release/bmllm-kernel
       ;;
     *)
       echo "tools/ci/nostd.sh: unknown stage: $1" >&2
@@ -47,7 +58,7 @@ run_stage() {
 
 if [ "${1:-}" = "all" ]; then
   fail=0
-  for stage_name in no-std-core qcom-ipc kernel-clippy qemu-virt-clippy alioth-clippy-build alioth-kernel-clippy kernel-build; do
+  for stage_name in no-std-core qcom-ipc kernel-clippy qemu-virt-clippy alioth-clippy-build alioth-kernel-clippy kernel-build kernel-byte-loads; do
     if run_stage "$stage_name"; then
       echo "PASS  nostd/$stage_name"
     else

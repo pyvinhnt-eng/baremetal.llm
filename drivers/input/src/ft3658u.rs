@@ -39,6 +39,15 @@ const MAX_FRAME: usize = FDATA_OFFSET + 63 + 2;
 const REPORT_LEN: usize = 63;
 const RETRIES: usize = 3;
 const MAX_POINTS: usize = 10;
+/// Contacts reported to the UI (two thumbs), by tracking id.
+const CONTACTS: usize = 2;
+
+#[derive(Clone, Copy, Debug)]
+struct Contact {
+    down: bool,
+    x: u32,
+    y: u32,
+}
 
 /// SPI/I2C transport used by the controller driver.
 pub trait SpiBus {
@@ -134,9 +143,7 @@ pub struct ChipInfo {
 pub struct Ft3658u {
     tx: [u8; MAX_FRAME],
     rx: [u8; MAX_FRAME],
-    primary_down: bool,
-    last_x: u32,
-    last_y: u32,
+    contacts: [Contact; CONTACTS],
     id_trace: IdTrace,
 }
 
@@ -155,9 +162,11 @@ impl Ft3658u {
         Self {
             tx: [0; MAX_FRAME],
             rx: [0; MAX_FRAME],
-            primary_down: false,
-            last_x: 0,
-            last_y: 0,
+            contacts: [Contact {
+                down: false,
+                x: 0,
+                y: 0,
+            }; CONTACTS],
             id_trace: [None; 5],
         }
     }
@@ -204,9 +213,14 @@ impl Ft3658u {
             self.tx[1] = SPI_READ;
             self.tx[2] = (len >> 8) as u8;
             self.tx[3] = len as u8;
-            if self.transfer_frame(bus, frame).is_err() {
-                last = BusError::Protocol;
-                continue;
+            match self.transfer_frame(bus, frame) {
+                Ok(()) => {}
+                // A time limit covers the whole read: retrying cannot help.
+                Err(BusError::Timeout) => return Err(BusError::Timeout),
+                Err(_) => {
+                    last = BusError::Protocol;
+                    continue;
+                }
             }
             let payload = &self.rx[FDATA_OFFSET..FDATA_OFFSET + len];
             let crc_calc = crc_kermit(payload);
@@ -272,12 +286,12 @@ impl Ft3658u {
         parse_report(&raw)
     }
 
-    /// Reads one report and emits primary-slot `InputEvent`s.
+    /// Reads one report and emits `InputEvent`s for up to two contacts.
     ///
-    /// Slot 0 only: the point with tracking id 0 drives Down/Move/Up. If the
-    /// id-0 point disappears while pressed, an Up is synthesised, matching the
-    /// vendor protocol-B slot release. Other contact ids are decoded but not
-    /// reported to the UI.
+    /// Tracking ids 0 and 1 drive slots `slot` and `slot + 1`, each with its
+    /// own Down/Move/Up. If a pressed id disappears, an Up is synthesised,
+    /// matching the vendor protocol-B slot release. Lifts are emitted before
+    /// presses. Other ids are decoded but not reported to the UI.
     pub fn poll<B: SpiBus>(
         &mut self,
         bus: &mut B,
@@ -287,70 +301,49 @@ impl Ft3658u {
         sink: &mut dyn FnMut(InputEvent),
     ) -> Result<usize, BusError> {
         let report = self.read_report(bus)?;
-        match report.primary() {
-            Some(p) if p.event == 1 => {
-                if self.primary_down {
-                    self.primary_down = false;
-                    sink(InputEvent::Touch {
-                        slot,
-                        phase: TouchPhase::Up,
-                        x: self.last_x,
-                        y: self.last_y,
-                        t_ns,
-                    });
-                    return Ok(1);
-                }
-                Ok(0)
-            }
-            Some(p) => {
-                let (x, y) = transform.map_u32(p.x as u32, p.y as u32);
-                if !self.primary_down {
-                    self.primary_down = true;
-                    self.last_x = x;
-                    self.last_y = y;
-                    sink(InputEvent::Touch {
-                        slot,
-                        phase: TouchPhase::Down,
-                        x,
-                        y,
-                        t_ns,
-                    });
-                    Ok(1)
-                } else if x != self.last_x || y != self.last_y {
-                    self.last_x = x;
-                    self.last_y = y;
-                    sink(InputEvent::Touch {
-                        slot,
-                        phase: TouchPhase::Move,
-                        x,
-                        y,
-                        t_ns,
-                    });
-                    Ok(1)
-                } else {
-                    Ok(0)
-                }
-            }
-            None => {
-                if self.primary_down {
-                    self.primary_down = false;
-                    sink(InputEvent::Touch {
-                        slot,
-                        phase: TouchPhase::Up,
-                        x: self.last_x,
-                        y: self.last_y,
-                        t_ns,
-                    });
-                    return Ok(1);
-                }
-                Ok(0)
+        let point = |id: usize| {
+            report.points[..report.len]
+                .iter()
+                .find(|p| usize::from(p.id) == id && p.event != 1)
+        };
+        let mut emitted = 0;
+        let mut emit = |id: usize, phase, x, y| {
+            emitted += 1;
+            sink(InputEvent::Touch {
+                slot: slot.saturating_add(id as u8),
+                phase,
+                x,
+                y,
+                t_ns,
+            });
+        };
+        for (id, contact) in self.contacts.iter_mut().enumerate() {
+            if contact.down && point(id).is_none() {
+                contact.down = false;
+                emit(id, TouchPhase::Up, contact.x, contact.y);
             }
         }
+        for (id, contact) in self.contacts.iter_mut().enumerate() {
+            let Some(p) = point(id) else {
+                continue;
+            };
+            let (x, y) = transform.map_u32(p.x as u32, p.y as u32);
+            let phase = if !contact.down {
+                TouchPhase::Down
+            } else if x != contact.x || y != contact.y {
+                TouchPhase::Move
+            } else {
+                continue;
+            };
+            *contact = Contact { down: true, x, y };
+            emit(id, phase, x, y);
+        }
+        Ok(emitted)
     }
 
     /// True while the primary contact is pressed.
     pub fn primary_down(&self) -> bool {
-        self.primary_down
+        self.contacts[0].down
     }
 }
 
@@ -419,18 +412,18 @@ pub fn parse_report(data: &[u8]) -> Result<Report, BusError> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     extern crate std;
     use std::vec::Vec;
 
     use super::*;
     use crate::virtio_input::alioth_transform;
 
-    struct MockBus {
+    pub(crate) struct MockBus {
         chip_high: u8,
         chip_low: u8,
         fw: u8,
-        report: [u8; REPORT_LEN],
+        pub(crate) report: [u8; REPORT_LEN],
         written: Vec<(u8, u8)>,
         fail_crc_once: bool,
     }
@@ -505,7 +498,7 @@ mod tests {
         }
     }
 
-    fn report(count: u8, points: &[(u8, u8, u16, u16)]) -> [u8; REPORT_LEN] {
+    pub(crate) fn report(count: u8, points: &[(u8, u8, u16, u16)]) -> [u8; REPORT_LEN] {
         let mut d = [0u8; REPORT_LEN];
         d[1] = count & 0x0F;
         for (i, &(id, event, x, y)) in points.iter().enumerate() {
@@ -520,7 +513,7 @@ mod tests {
         d
     }
 
-    fn good_bus() -> MockBus {
+    pub(crate) fn good_bus() -> MockBus {
         MockBus {
             chip_high: 0x56,
             chip_low: 0x52,
@@ -584,51 +577,42 @@ mod tests {
     }
 
     #[test]
-    fn poll_emits_down_move_up_for_primary_only() {
+    fn poll_emits_down_move_up_for_two_contacts() {
         let mut bus = good_bus();
         let transform = alioth_transform(1080, 2400);
         let mut ft = Ft3658u::new();
-        let mut out: Vec<InputEvent> = Vec::new();
-        let mut sink = |ev| out.push(ev);
+        let mut out: Vec<(u8, TouchPhase, u32, u32)> = Vec::new();
+        let mut sink = |ev| {
+            if let InputEvent::Touch {
+                slot, phase, x, y, ..
+            } = ev
+            {
+                out.push((slot, phase, x, y));
+            }
+        };
 
-        bus.report = report(2, &[(0, 0, 4320, 9600), (1, 0, 100, 200)]);
-        assert_eq!(ft.poll(&mut bus, &transform, 0, 10, &mut sink), Ok(1));
-        bus.report = report(2, &[(0, 2, 4400, 9700), (1, 2, 100, 200)]);
+        // A third contact (id 2) is never reported.
+        bus.report = report(3, &[(0, 0, 4320, 9600), (1, 0, 800, 1600), (2, 0, 1, 1)]);
+        assert_eq!(ft.poll(&mut bus, &transform, 0, 10, &mut sink), Ok(2));
+        bus.report = report(2, &[(0, 2, 4400, 9700), (1, 2, 800, 1600)]);
         assert_eq!(ft.poll(&mut bus, &transform, 0, 20, &mut sink), Ok(1));
-        bus.report = report(1, &[(1, 2, 100, 200)]);
+        // The first thumb disappears from the report: its own Up.
+        bus.report = report(1, &[(1, 2, 800, 1600)]);
         assert_eq!(ft.poll(&mut bus, &transform, 0, 30, &mut sink), Ok(1));
         bus.report = report(1, &[(0, 1, 4400, 9700)]);
-        assert_eq!(ft.poll(&mut bus, &transform, 0, 40, &mut sink), Ok(0));
+        assert_eq!(ft.poll(&mut bus, &transform, 0, 40, &mut sink), Ok(1));
         assert!(!ft.primary_down());
 
-        assert_eq!(out.len(), 3);
-        assert!(matches!(
-            out[0],
-            InputEvent::Touch {
-                phase: TouchPhase::Down,
-                x: 540,
-                y: 1200,
-                ..
-            }
-        ));
-        assert!(matches!(
-            out[1],
-            InputEvent::Touch {
-                phase: TouchPhase::Move,
-                x: 550,
-                y: 1212,
-                ..
-            }
-        ));
-        assert!(matches!(
-            out[2],
-            InputEvent::Touch {
-                phase: TouchPhase::Up,
-                x: 550,
-                y: 1212,
-                ..
-            }
-        ));
+        assert_eq!(
+            out,
+            std::vec![
+                (0, TouchPhase::Down, 540, 1200),
+                (1, TouchPhase::Down, 100, 200),
+                (0, TouchPhase::Move, 550, 1212),
+                (0, TouchPhase::Up, 550, 1212),
+                (1, TouchPhase::Up, 100, 200),
+            ]
+        );
     }
 
     #[test]

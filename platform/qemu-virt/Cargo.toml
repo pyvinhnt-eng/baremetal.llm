@@ -16,6 +16,7 @@ platform-api = { path = "../../crates/platform-api" }
 storage-api = { path = "../../crates/storage-api" }
 telemetry = { path = "../../crates/telemetry" }
 block-device = { path = "../../crates/block-device" }
+worker-sync = { path = "../../crates/worker-sync" }
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

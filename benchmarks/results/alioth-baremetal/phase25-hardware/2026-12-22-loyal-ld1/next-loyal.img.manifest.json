@@ -1,0 +1,16 @@
+{
+  "build_time_utc": "2026-12-22T09:58:13Z",
+  "cargo_features": [
+    "alioth"
+  ],
+  "cmdline": "bmllm.stage=2 bmllm.smp=on bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.failsafe=reset bmllm.wdt=on bmllm.cpufreq=10 bmllm.memclk=2092 bmllm.mode=infer bmllm.governor=on bmllm.models=dsu bmllm.model=models/loyal-6gb.gguf bmllm.deadline=900 bmllm.prompt=fox bmllm.tokens=16",
+  "dtb_sha256": "cf36e2c6257ec45c636fc8e5ddc53f4073fc85f8204d2bebc72e291399b3e163",
+  "git_commit": "d9d059e95d50b84467abe410bded86114d25073a",
+  "git_dirty": false,
+  "image_sha256": "d13e1272126ca37fe705cb62416ae8ad82996000c933562121be1acbf22c2459",
+  "image_size_bytes": 11288576,
+  "kernel_image_sha256": "21ad47a44a2f3bde4988971ee52448c8e02e2278ee62f97901169c735d24c237",
+  "kernel_manifest_sha256": "9bb887497d169cc049ddefe41fb256f737ecbcecd8eac7d4266aeb42edf0f71b",
+  "platform": "alioth",
+  "schema": "bmllm-alioth-boot-image-manifest-v1"
+}

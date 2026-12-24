@@ -31,6 +31,10 @@ trap 'rm -f "$TMP"' EXIT
     echo
     cat "$ROOT/NOTICE"
     echo
+    echo "--- drivers/adreno/MESA-NOTICE.md ---"
+    echo
+    cat "$ROOT/drivers/adreno/MESA-NOTICE.md"
+    echo
     echo "======================================================================"
     echo "Additional licences (docs/licenses/)"
     echo "======================================================================"

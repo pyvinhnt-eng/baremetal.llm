@@ -1492,7 +1492,12 @@ fn test_matrix_bytes(backend: &dyn Backend, ty: GgmlType, rows: usize, cols: usi
             ));
             out
         }
-        GgmlType::Q4_K | GgmlType::Q5_K | GgmlType::Q6_K => {
+        GgmlType::Q4_K
+        | GgmlType::Q5_K
+        | GgmlType::Q6_K
+        | GgmlType::Q2_K
+        | GgmlType::Q3_K
+        | GgmlType::TQ1_0 => {
             panic!("K-quant test matrix bytes are not wired in step Q2a")
         }
     }

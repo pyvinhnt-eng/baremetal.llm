@@ -7,6 +7,10 @@
 # files, security hooks not yet provided) are reported as BLOCKED, never PASS.
 #
 # Stage output: PASS|FAIL|BLOCKED <stage> (<reason>)
+# BMLLM_GATE_ONLY=REGEX runs only the stages whose name matches (extended
+# regex), so that independent groups can run side by side. The groups together
+# must cover every stage; without it all stages run.
+#
 # Exit status: 0 all stages PASS, 1 any FAIL, 2 any BLOCKED and no FAIL.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -21,8 +25,13 @@ clean_reason() {
     printf '%s' "$1" | tr '\r\n' '  ' | sed 's/  */ /g; s/^ //; s/ $//'
 }
 
+wanted() { # name
+    [ -z "${BMLLM_GATE_ONLY:-}" ] || [[ "$1" =~ $BMLLM_GATE_ONLY ]]
+}
+
 record() { # result name reason
     local result="$1" name="$2" reason
+    wanted "$name" || return 0
     reason=$(clean_reason "${3:-}")
     if [ -z "$reason" ]; then reason=ok; fi
     printf '%s %s (%s)\n' "$result" "$name" "$reason"
@@ -39,6 +48,7 @@ slugify() {
 
 stage() { # name command...
     local name="$1"; shift
+    wanted "$name" || return 0
     local log="$logs/$(slugify "$name").log"
     if "$@" >"$log" 2>&1; then
         record PASS "$name" "ok"
@@ -52,6 +62,7 @@ stage() { # name command...
 
 script_stage() { # name command...
     local name="$1"; shift
+    wanted "$name" || return 0
     local log="$logs/$(slugify "$name").log"
     "$@" >"$log" 2>&1
     local rc=$?
@@ -344,7 +355,9 @@ elif ! rustup target list --installed 2>/dev/null | grep -qx 'aarch64-linux-andr
     android_block="rust target aarch64-linux-android not installed"
 fi
 
-if [ -n "$android_block" ]; then
+if ! wanted "android JNI library"; then
+    : # Both Android stages go together.
+elif [ -n "$android_block" ]; then
     record BLOCKED "android JNI library" "$android_block"
     record BLOCKED "android JNI symbols" "$android_block"
 else

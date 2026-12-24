@@ -1,0 +1,61 @@
+1797987127578
+chip_id 0x06050002
+memwrite: read 0x600dcafe, expected 0x600dcafe
+noop: 100 runs, min 79 us, median 162 us
+dot_f32 [8388608]: 15 warm-up runs, 20 runs, min 14508 us, median 14600 us; best/median 4.63/4.60 GB/s of data, 1.16/1.15 Gop/s; sampled outputs wrong 0 of 8
+gemv_f32 [4096, 4096]: 9 warm-up runs, 20 runs, min 22963 us, median 23688 us; best/median 2.92/2.83 GB/s of data, 1.46/1.42 Gop/s; sampled outputs wrong 0 of 8
+gemm_f32 [512, 512, 512]: 14 warm-up runs, 20 runs, min 15981 us, median 18123 us; best/median 0.13/0.12 GB/s of data, 16.80/14.81 Gop/s; sampled outputs wrong 0 of 8
+gemv_q4_0_i32 [64, 0, 8192]: 27 warm-up runs, 20 runs, min 3920 us, median 8372 us; best/median 2.67/1.25 GB/s of data, 8.56/4.01 Gop/s; sampled outputs wrong 0 of 8
+gemm_q4_0_i32 [64, 0, 4096, 16, 4096]: 13 warm-up runs, 20 runs, min 9440 us, median 17217 us; best/median 0.56/0.30 GB/s of data, 28.44/15.59 Gop/s; sampled outputs wrong 0 of 8
+gemv_q8_0_i32 [64, 0, 8192]: 23 warm-up runs, 20 runs, min 6058 us, median 7520 us; best/median 3.12/2.51 GB/s of data, 5.54/4.46 Gop/s; sampled outputs wrong 0 of 8
+gemm_q8_0_i32 [64, 0, 4096, 16, 4096]: 12 warm-up runs, 20 runs, min 11812 us, median 18355 us; best/median 0.80/0.51 GB/s of data, 22.73/14.62 Gop/s; sampled outputs wrong 0 of 8
+gemv_tq1_0_i32 [8, 0, 8192]: 39 warm-up runs, 20 runs, min 2220 us, median 2454 us; best/median 1.65/1.50 GB/s of data, 15.11/13.67 Gop/s; sampled outputs wrong 0 of 8
+gemm_tq1_0_i32 [8, 0, 4096, 16, 4096]: 13 warm-up runs, 20 runs, min 14833 us, median 16191 us; best/median 0.12/0.11 GB/s of data, 18.10/16.58 Gop/s; sampled outputs wrong 0 of 8
+WRONG gemv_q4_0_dp2split [64, 0, 8192]: 21 warm-up runs, 20 runs, min 5109 us, median 8355 us; best/median 2.05/1.26 GB/s of data, 6.57/4.02 Gop/s; sampled outputs wrong 8 of 8
+WRONG gemm_q4_0_dp2split [64, 0, 4096, 16, 4096]: 12 warm-up runs, 20 runs, min 9101 us, median 16903 us; best/median 0.58/0.31 GB/s of data, 29.50/15.88 Gop/s; sampled outputs wrong 8 of 8
+WRONG gemv_q4_0_dp2 [64, 0, 8192]: 21 warm-up runs, 20 runs, min 8326 us, median 8949 us; best/median 1.26/1.17 GB/s of data, 4.03/3.75 Gop/s; sampled outputs wrong 8 of 8
+WRONG gemm_q4_0_dp2 [64, 0, 4096, 16, 4096]: 12 warm-up runs, 20 runs, min 16894 us, median 17196 us; best/median 0.31/0.30 GB/s of data, 15.89/15.61 Gop/s; sampled outputs wrong 2 of 8
+WRONG gemv_q8_0_dp2 [64, 0, 8192]: 22 warm-up runs, 20 runs, min 6921 us, median 7163 us; best/median 2.73/2.63 GB/s of data, 4.85/4.68 Gop/s; sampled outputs wrong 8 of 8
+WRONG gemm_q8_0_dp2 [64, 0, 4096, 16, 4096]: 17 warm-up runs, 20 runs, min 8599 us, median 8796 us; best/median 1.10/1.07 GB/s of data, 31.22/30.52 Gop/s; sampled outputs wrong 4 of 8
+WRONG gemv_tq1_0_dp2 [8, 0, 8192]: 58 warm-up runs, 20 runs, min 813 us, median 1123 us; best/median 4.51/3.27 GB/s of data, 41.27/29.88 Gop/s; sampled outputs wrong 8 of 8
+WRONG gemm_tq1_0_dp2 [8, 0, 4096, 16, 4096]: 26 warm-up runs, 20 runs, min 4450 us, median 4559 us; best/median 0.41/0.40 GB/s of data, 60.32/58.88 Gop/s; sampled outputs wrong 8 of 8
+tool_commit: "d26cdb65fed4869b31b3567a93d8b76904768f74"
+chip_id: "0x06050002"
+packages: [
+{"kernel":"noop","sha256":"193badb8a12d881ba1e253d4dca9e1e21ff9b5b3a20ef413221420d8cef4b2ef","vectors_sha256":null},
+{"kernel":"add_i32","sha256":"e893474e149c275d2ed19431b3210c890449032e0cf712b8afa2615a0ff5b4ba","vectors_sha256":null},
+{"kernel":"add_f32","sha256":"881af778661404d6887025e64eddc4b6c35fd42117b23e399bbb1a8bde9996a6","vectors_sha256":null},
+{"kernel":"mul_f32","sha256":"bafc9cf2262b5bf7dc46328d5c229f7da5102eae6f3c644b8bc24117ed93d798","vectors_sha256":null},
+{"kernel":"dot_f32","sha256":"18f29a3f0458fe5ae89f9b9f5f41c9f62b1e25c5190c2be2ba4574a0432cb251","vectors_sha256":null},
+{"kernel":"gemv_f32","sha256":"c17abfc3f29b387c8f03d305e28764f5d30ae0fc16f83e20f21810b6572d58e0","vectors_sha256":null},
+{"kernel":"gemm_f32","sha256":"1116a99a81e10bdbbcf5effa23844e00ff81b04d033443c28214205c936424b8","vectors_sha256":null},
+{"kernel":"dot_ss_i32","sha256":"da8c123e8f3ae19144898aec0d45c0392947818481f037faf1730ed67c8751db","vectors_sha256":"52292acff87aa1ba600c6dc6c312a44e39198883b7991b5f072c695874373162"},
+{"kernel":"dot_us_i32","sha256":"c0d95d49d4bf2985eebf7b013f69ba38bf126e54c91b0a616faa756ff30894b3","vectors_sha256":"fc9621beddae4327d79a10d2a4e7fda8728deb2eb67f2bacd57f4307074311ab"},
+{"kernel":"gemv_q4_0_i32","sha256":"91e3e83485706d8a144e40ccc9fb4815f18e8e6a7f3888c7ca8e4604f3a98ce1","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemm_q4_0_i32","sha256":"11b59dedecd4e9550928fa9455a1604a089afa9b5e17c523d7c908916cfd8e3a","vectors_sha256":"2ce91c96d3cfe4dbfff2d62fecbd9ed9d41bba9ad181bf7df37beb76bad81204"},
+{"kernel":"gemv_q8_0_i32","sha256":"1bf952f94b2cd5f4dfbed8320648a4ea170b64f929ff381b4d16b2eef76fb83c","vectors_sha256":"baa0b6c020b2935041e2293eb5d2cc45d54415fd8c33cdbb69469443ad9e4481"},
+{"kernel":"gemm_q8_0_i32","sha256":"328bca79c3d10817bccf6c4738f0538702c9b67140e010522c55860008c6d802","vectors_sha256":"83303e7700fe0c49e6ad69fa462cdf4da931bdef82e98b8b61977bf3c4a836ec"},
+{"kernel":"gemv_tq1_0_i32","sha256":"9e947cb1d14f13119a07bd53587eaa89b32fafb01db2301703bd2b4dc67beff7","vectors_sha256":"2d9e09c0f1f56b7fe12d37ad3b8b63bcd437ac4b67a3cb4850354eab36d28c54"},
+{"kernel":"gemm_tq1_0_i32","sha256":"e76018706165c03638af17fb3eaf1b0db61ea4dda7fa527d2abc3ba90f87624e","vectors_sha256":"d3205ff708cd7fe0b8b16769d33ffe726e1140df6cf9e5ca22ac8098c90fd8d3"},
+{"kernel":"dot_ss_dp2","sha256":"46da5dae99c29495da3af5ca29172d6514863d9c505b170320e8553f9cc53028","vectors_sha256":"52292acff87aa1ba600c6dc6c312a44e39198883b7991b5f072c695874373162"},
+{"kernel":"dot_us_dp2","sha256":"edb73c75180c10dc29e786ecf352dcda2db0ceef33c6b5685502d9b5e886c6e7","vectors_sha256":"fc9621beddae4327d79a10d2a4e7fda8728deb2eb67f2bacd57f4307074311ab"},
+{"kernel":"gemv_q4_0_dp2split","sha256":"2c41b11913c9a89e82a3b228ea7e54525281293d737c6f6a078942da9867708e","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemm_q4_0_dp2split","sha256":"8d9905591f4e96243d0feb06a5a1c518df0af4d4892dc69805fe9de9dfc0b4f8","vectors_sha256":"2ce91c96d3cfe4dbfff2d62fecbd9ed9d41bba9ad181bf7df37beb76bad81204"},
+{"kernel":"gemv_q4_0_dp2","sha256":"a61239abffaf45a9150ad00e417d03dc22c27c0a157c84784bab51b21f80465e","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemm_q4_0_dp2","sha256":"f96b4659226a585063e5c68d065f9dc8b31346b1dc8162c03758dd2fd8143f4a","vectors_sha256":"2ce91c96d3cfe4dbfff2d62fecbd9ed9d41bba9ad181bf7df37beb76bad81204"},
+{"kernel":"gemv_q8_0_dp2","sha256":"f2fb9d424f5354760e5ef7ee50c0e56d816ce4ce030ebe1d9ae47ea51afac4cb","vectors_sha256":"baa0b6c020b2935041e2293eb5d2cc45d54415fd8c33cdbb69469443ad9e4481"},
+{"kernel":"gemm_q8_0_dp2","sha256":"2a626adbd90dec3b7a981a915e1c7755581913c9e0ad6900b357006de6909a20","vectors_sha256":"83303e7700fe0c49e6ad69fa462cdf4da931bdef82e98b8b61977bf3c4a836ec"},
+{"kernel":"gemv_tq1_0_dp2","sha256":"bad91018ae279526d77cad1287d708c534bd7db8610e3e2d12795a97344717de","vectors_sha256":"2d9e09c0f1f56b7fe12d37ad3b8b63bcd437ac4b67a3cb4850354eab36d28c54"},
+{"kernel":"gemm_tq1_0_dp2","sha256":"eeb5bda8bb8f1150d5f2cc0cf773aa196a871a39a8bd0379514e2e3fffe63cc3","vectors_sha256":"a6252e415e8a2d92f8c96f38d669c516b658b32e82c8c6a70dc1d6eb38742466"},
+{"kernel":"dot_ss_i32","sha256":"da8c123e8f3ae19144898aec0d45c0392947818481f037faf1730ed67c8751db","vectors_sha256":"97d80cd24f740571c49c5e97d40fa52d299230169551fe5ca16488bd84b30603"},
+{"kernel":"dot_us_i32","sha256":"c0d95d49d4bf2985eebf7b013f69ba38bf126e54c91b0a616faa756ff30894b3","vectors_sha256":"43415e716836bd9e7d1cdd1d7bea476d3d33dd47e22ec1f9831bc3d25e75b153"},
+{"kernel":"dot_ss_dp2","sha256":"46da5dae99c29495da3af5ca29172d6514863d9c505b170320e8553f9cc53028","vectors_sha256":"97d80cd24f740571c49c5e97d40fa52d299230169551fe5ca16488bd84b30603"},
+{"kernel":"dot_us_dp2","sha256":"edb73c75180c10dc29e786ecf352dcda2db0ceef33c6b5685502d9b5e886c6e7","vectors_sha256":"43415e716836bd9e7d1cdd1d7bea476d3d33dd47e22ec1f9831bc3d25e75b153"}]
+gpu_hz_before: null
+gpu_hz_after: null
+gpu_mc_start: 39500
+gpu_mc_max: 46100
+gpu_mc_end: 38700
+submissions: 849
+bench: completed with WRONG rows: gemv_q4_0_dp2split: 8 of 8 sampled outputs are wrong; gemm_q4_0_dp2split: 8 of 8 sampled outputs are wrong; gemv_q4_0_dp2: 8 of 8 sampled outputs are wrong; gemm_q4_0_dp2: 2 of 8 sampled outputs are wrong; gemv_q8_0_dp2: 8 of 8 sampled outputs are wrong; gemm_q8_0_dp2: 4 of 8 sampled outputs are wrong; gemv_tq1_0_dp2: 8 of 8 sampled outputs are wrong; gemm_tq1_0_dp2: 8 of 8 sampled outputs are wrong in 13.1 s
+1797987140745

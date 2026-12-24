@@ -1,0 +1,41 @@
+BMLLM: ufs: reads of 256 KiB
+BMLLM: GPU_SPLIT share=80 head_share=100 heap_free=2192021584
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf ms=21374 load_ms=20935 read_ms=19797 loader=pipeline sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 verified=true gpu_matrices=401 gpu_bytes=5724898304 heap_free=668047904
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":1,"p50":21017,"p95":21017,"max":21017},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI CHAT state=generating ctx=0 tokens=0
+BMLLM: THERMAL BRAKE event=engaged temp=61200 row_cap=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL BRAKE event=confirmed temp=57700 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL BRAKE event=recovering temp=57400 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: TUI CHAT interrupted by input
+BMLLM: TUI CHAT state=idle ctx=110 tokens=90
+BMLLM: TUI PERF {"reason":"generation_end","tokens":90,"ctx_used":110,"input_to_render_ns_max":21017969,"input_to_render_ns_avg":7335963,"input_to_render_samples":4,"event_queue_depth_max":68,"prefill_max_ui_gap_ns":1821681354,"decode_max_ui_gap_ns":564451667,"stop_request_latency_ns":109844,"render_calls":1593245,"present_calls":308,"render_ns_total":892709262,"render_ns_per_call_avg":560,"gen_render_calls":96,"gen_render_ns":151860469,"gen_render_ns_max":3585938,"gen_render_ns_per_token":1687338}
+BMLLM: TUI LATENCY reason=generation_end {"midstep":true,"read_to_draw_us":{"n":1,"p50":3038,"p95":3038,"max":3038},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":3153,"p50":13000,"p95":28000,"max":87430},"polls":3058,"poll_us_total":6712,"poll_us_max":10}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":1,"p50":3038,"p95":3038,"max":3038},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":3153,"p50":13000,"p95":28000,"max":87430},"polls":3058,"poll_us_total":6712,"poll_us_max":10}
+BMLLM: TUI CHAT state=generating ctx=110 tokens=0
+BMLLM: THERMAL BRAKE event=engaged temp=57400 row_cap=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL BRAKE event=confirmed temp=55000 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL BRAKE event=recovering temp=54600 row_cap=5 row=0/0/0 MHz=288/710/844
+BMLLM: TUI CHAT interrupted by input
+BMLLM: TUI CHAT state=idle ctx=189 tokens=53
+BMLLM: TUI PERF {"reason":"generation_end","tokens":143,"ctx_used":189,"input_to_render_ns_max":506439427,"input_to_render_ns_avg":265715518,"input_to_render_samples":21,"event_queue_depth_max":126,"prefill_max_ui_gap_ns":2155986719,"decode_max_ui_gap_ns":511535313,"stop_request_latency_ns":131146,"render_calls":22785978,"present_calls":724,"render_ns_total":27391511756,"render_ns_per_call_avg":1202,"gen_render_calls":61,"gen_render_ns":108916669,"gen_render_ns_max":5146302,"gen_render_ns_per_token":2055031}
+BMLLM: TUI LATENCY reason=generation_end {"midstep":true,"read_to_draw_us":{"n":18,"p50":200,"p95":3389,"max":3389},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":2011,"p50":13500,"p95":35000,"max":90481},"polls":1951,"poll_us_total":6799,"poll_us_max":198}
+BMLLM: TUI CHAT state=generating ctx=189 tokens=0
+BMLLM: THERMAL BRAKE event=engaged temp=59300 row_cap=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL BRAKE event=confirmed temp=57000 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL BRAKE event=recovering temp=57000 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: TUI CHAT state=idle ctx=215 tokens=9
+BMLLM: TUI PERF {"reason":"generation_end","tokens":152,"ctx_used":215,"input_to_render_ns_max":506439427,"input_to_render_ns_avg":242845317,"input_to_render_samples":23,"event_queue_depth_max":126,"prefill_max_ui_gap_ns":2136847083,"decode_max_ui_gap_ns":590325990,"stop_request_latency_ns":null,"render_calls":43950076,"present_calls":1044,"render_ns_total":53879815393,"render_ns_per_call_avg":1225,"gen_render_calls":12,"gen_render_ns":25442500,"gen_render_ns_max":4709427,"gen_render_ns_per_token":2826944}
+BMLLM: TUI LATENCY reason=generation_end {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":1,"p50":30136,"p95":30136,"max":30136},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}
+BMLLM: TUI BENCH failed benchmark error: OutOfMemoryBudget: the benchmark needs a session of its own of 412 MB beside the chat's; lower the context on Config
+BMLLM: TUI PERF {"reason":"benchmark_end","tokens":152,"ctx_used":215,"input_to_render_ns_max":506439427,"input_to_render_ns_avg":225934745,"input_to_render_samples":25,"event_queue_depth_max":126,"prefill_max_ui_gap_ns":0,"decode_max_ui_gap_ns":0,"stop_request_latency_ns":null,"render_calls":45658485,"present_calls":1063,"render_ns_total":54826662550,"render_ns_per_call_avg":1200,"gen_render_calls":0,"gen_render_ns":0,"gen_render_ns_max":0,"gen_render_ns_per_token":0}
+BMLLM: TUI LATENCY reason=benchmark_end {"midstep":true,"read_to_draw_us":{"n":2,"p50":31000,"p95":32789,"max":32789},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":2,"p50":31000,"p95":32789,"max":32789},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":3,"p50":33000,"p95":33737,"max":33737},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":3,"p50":33000,"p95":33737,"max":33737},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}
+BMLLM: TUI MODEL list entries=4 disk=present fs=exfat
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":4,"p50":33000,"p95":39693,"max":39693},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":4,"p50":33000,"p95":39693,"max":39693},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":5,"p50":33000,"p95":39693,"max":39693},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":427,"p50":15600,"p95":37000,"max":65064},"polls":416,"poll_us_total":975,"poll_us_max":7}

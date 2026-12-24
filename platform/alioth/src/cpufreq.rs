@@ -19,6 +19,13 @@
 //!   and speeds up only while the temperature rises slowly. It never allows a
 //!   row the policy below would not.
 //!
+//! * `bmllm.brake=on` — with `max`/`<index>`: a rapid rise brakes to the
+//!   lowest row before any emergency stop (`docs/phase25/THERMAL.md`). Off by
+//!   default; combines with `bmllm.ramp=on`. The memory clock is not touched:
+//!   the `bmllm.memclk` request can only be made at boot.
+//! * `bmllm.governor=on` — the brake, plus the workload governor capping the
+//!   row by phase, temperature and rise. Off by default.
+//!
 //! Thermal guard (`max`/index modes): every 0.5 s the timer tick reads the
 //! hottest CPU TSENS sensor. At >= [`THROTTLE_C`] each cluster steps down
 //! [`THROTTLE_STEP`] LUT entries; below [`RESTORE_C`] it steps back up
@@ -29,6 +36,8 @@
 
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 
+use benchmark::brake::{ClockReadback, NO_CAP};
+use benchmark::governor::{Governor, Phase, TickInput};
 use platform_api::ThermalSensor;
 use sm8250::epss::{EPSS_DOMAIN_BASES, XO_HZ};
 
@@ -79,6 +88,17 @@ static RAMP_ON: AtomicBool = AtomicBool::new(false);
 static RAMP_RESTART: AtomicBool = AtomicBool::new(false);
 /// Only touched by the tick handler on the boot core.
 static mut RAMP: policy::RiseRamp = policy::RiseRamp::new();
+static GOVERNOR_ON: AtomicBool = AtomicBool::new(false);
+static BRAKE_ON: AtomicBool = AtomicBool::new(false);
+static GOVERNOR_RESTART: AtomicBool = AtomicBool::new(false);
+/// Only touched by the tick handler on the boot core.
+// SAFETY: the only reference is made in `on_tick`, which runs in the timer IRQ
+// of the boot core; secondary cores never unmask IRQs and IRQs do not nest.
+static mut GOVERNOR: Governor = Governor::tuned();
+static PHASE: AtomicU8 = AtomicU8::new(Phase::Idle as u8);
+static BRAKE_CAP: AtomicU32 = AtomicU32::new(NO_CAP);
+/// A PERF_STATE write did not read back: the clocks are not under control.
+static WRITE_FAILED: AtomicBool = AtomicBool::new(false);
 
 fn read32(domain: usize, off: usize) -> u32 {
     // SAFETY: BASES[domain] + off (< 0x1000) is an EPSS domain
@@ -95,11 +115,33 @@ fn write_perf_state(domain: usize, index: u32) {
         ((BASES[domain] + REG_PERF_STATE) as *mut u32).write_volatile(index);
     }
     CURRENT[domain].store(index, Ordering::Release);
+    if read32(domain, REG_PERF_STATE) != index {
+        WRITE_FAILED.store(true, Ordering::Release);
+    }
 }
 
 fn lut_khz(row: u32) -> Option<u32> {
     // The fixed-rate row is 300 MHz on SM8250.
     sm8250::epss::lut_row_khz(row, XO_HZ, 300_000)
+}
+
+/// Highest row `bmllm.l3=` may ask for: the row the boot loader hands over
+/// with on this phone (1324 MHz), so the option never exceeds a rate the
+/// hardware already runs at before the kernel starts.
+const L3_ROW_MAX: u32 = 10;
+
+/// L3 row to aim for: `bmllm.l3=<row>` when it is a valid row up to
+/// [`L3_ROW_MAX`], else `default` (the row `bmllm.cpufreq` gives every
+/// domain). The brake, the governor and the thermal policy lower it as before.
+fn l3_target(bootargs: Option<&str>, default: u32, len: usize) -> u32 {
+    bootargs
+        .and_then(|a| {
+            a.split_whitespace()
+                .find_map(|t| t.strip_prefix("bmllm.l3="))
+        })
+        .and_then(|v| v.parse::<u32>().ok())
+        .filter(|&row| row <= L3_ROW_MAX && (row as usize) < len)
+        .unwrap_or(default)
 }
 
 /// Number of valid LUT rows (mainline stops at the first repeated frequency).
@@ -138,6 +180,7 @@ fn load_state(source: &AtomicU8) -> ThermalState {
         state if state == ThermalState::EmergencyStop as u8 => ThermalState::EmergencyStop,
         state if state == ThermalState::Cooldown as u8 => ThermalState::Cooldown,
         state if state == ThermalState::SensorFault as u8 => ThermalState::SensorFault,
+        state if state == ThermalState::Braking as u8 => ThermalState::Braking,
         _ => ThermalState::Ok,
     }
 }
@@ -146,6 +189,65 @@ fn load_state(source: &AtomicU8) -> ThermalState {
 /// tick check.
 pub fn run_starting() {
     RAMP_RESTART.store(true, Ordering::Release);
+    governor_run_starting();
+}
+
+/// The guard admitted or is about to admit a run: a governor fault latched by
+/// an earlier run is cleared (the guard keeps its own latched faults).
+pub fn governor_run_starting() {
+    GOVERNOR_RESTART.store(true, Ordering::Release);
+}
+
+/// Tells the governor what the kernel is doing. A no-op unless it is on.
+pub fn set_phase(phase: Phase) {
+    PHASE.store(phase as u8, Ordering::Release);
+}
+
+fn load_phase() -> Phase {
+    match PHASE.load(Ordering::Acquire) {
+        p if p == Phase::Prefill as u8 => Phase::Prefill,
+        p if p == Phase::Decode as u8 => Phase::Decode,
+        p if p == Phase::Sustained as u8 => Phase::Sustained,
+        p if p == Phase::Loading as u8 => Phase::Loading,
+        _ => Phase::Idle,
+    }
+}
+
+/// True when this boot opted in to the brake (`bmllm.brake=on` or
+/// `bmllm.governor=on`).
+pub fn brake_on() -> bool {
+    BRAKE_ON.load(Ordering::Acquire)
+}
+
+/// Row cap held by the thermal brake; the tick applies it.
+pub fn set_brake_cap(cap: u32) {
+    BRAKE_CAP.store(cap, Ordering::Release);
+}
+
+/// Whether the clocks are under control and confirmed at the lowest row by
+/// DOMAIN_STATE. The L3 domain has no DOMAIN_STATE and is not part of the
+/// confirmation.
+pub fn brake_readback() -> ClockReadback {
+    if !brake_on() || !ACTIVE.load(Ordering::Acquire) || WRITE_FAILED.load(Ordering::Acquire) {
+        return ClockReadback::Uncontrolled;
+    }
+    let mut low = true;
+    let mut top_row = 0;
+    for d in 0..L3 {
+        if !WRITTEN[d].load(Ordering::Acquire) {
+            return ClockReadback::Uncontrolled;
+        }
+        top_row = top_row.max(TARGET[d].load(Ordering::Acquire));
+        let floor = row_khz(d, 0, LUT_LEN[d].load(Ordering::Acquire) as usize);
+        let running = running_khz(d);
+        low &= CURRENT[d].load(Ordering::Acquire) == 0 && running > 0 && running <= floor;
+    }
+    ClockReadback::Controlled { low, top_row }
+}
+
+/// Requested row and running MHz of the three CPU clusters.
+pub fn cluster_clocks() -> [(u32, u32); L3] {
+    core::array::from_fn(|d| (CURRENT[d].load(Ordering::Acquire), running_khz(d) / 1000))
 }
 
 /// Receives transitions from the active mode without performing MMIO.
@@ -248,14 +350,23 @@ pub fn configure(bootargs: Option<&str>) {
     }
     let ramp = bootargs.is_some_and(|a| a.split_whitespace().any(|t| t == "bmllm.ramp=on"));
     RAMP_ON.store(ramp, Ordering::Release);
+    let has = |token| bootargs.is_some_and(|a| a.split_whitespace().any(|t| t == token));
+    let governor = has("bmllm.governor=on");
+    GOVERNOR_ON.store(governor, Ordering::Release);
+    BRAKE_ON.store(governor || has("bmllm.brake=on"), Ordering::Release);
     let mut any = false;
     for d in 0..DOMAINS {
         if read32(d, REG_ENABLE) & 1 == 0 {
             continue;
         }
         if let Some(index) = policy::target_index(mode, lengths[d]) {
+            let index = if d == L3 {
+                l3_target(bootargs, index, lengths[d])
+            } else {
+                index
+            };
             TARGET[d].store(index, Ordering::Release);
-            let index = if ramp { 0 } else { index };
+            let index = if ramp || governor { 0 } else { index };
             LUT_LEN[d].store(lengths[d] as u32, Ordering::Release);
             WRITTEN[d].store(true, Ordering::Release);
             write_perf_state(d, index);
@@ -329,6 +440,28 @@ pub fn on_tick() {
     } else {
         u32::MAX
     };
+    let cap = cap.min(BRAKE_CAP.load(Ordering::Acquire));
+    let cap = if GOVERNOR_ON.load(Ordering::Acquire) {
+        // SAFETY: as `RAMP`: boot core tick only, no nesting.
+        let governor = unsafe { &mut *core::ptr::addr_of_mut!(GOVERNOR) };
+        if GOVERNOR_RESTART.swap(false, Ordering::AcqRel) {
+            governor.clear_fault();
+        }
+        let now_ns = (u128::from(now) * 1_000_000_000 / u128::from(hz.max(1))) as u64;
+        // Measured memory demand is not available, and the memory clock
+        // cannot be changed at run time, so `fast_memory` is not used.
+        let proposal = governor.tick(TickInput {
+            now_ns,
+            sample,
+            guard_state: mode_state,
+            phase: load_phase(),
+            bandwidth_demand_mb_s: None,
+            utilization_permille: None,
+        });
+        cap.min(proposal.row_cap)
+    } else {
+        cap
+    };
     let mut reset = false;
     for d in 0..DOMAINS {
         if !WRITTEN[d].load(Ordering::Acquire) {
@@ -400,4 +533,21 @@ pub fn print_status_suffix() {
         running_khz(L3) / 1000,
         THROTTLES.load(Ordering::Relaxed)
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::l3_target;
+
+    #[test]
+    fn l3_row_follows_the_cpu_row_unless_a_valid_row_is_given() {
+        assert_eq!(l3_target(None, 3, 14), 3);
+        assert_eq!(l3_target(Some("bmllm.cpufreq=3"), 3, 14), 3);
+        assert_eq!(l3_target(Some("bmllm.cpufreq=3 bmllm.l3=10"), 3, 14), 10);
+        assert_eq!(l3_target(Some("bmllm.l3=0"), 3, 14), 0);
+        for bad in ["bmllm.l3=11", "bmllm.l3=max", "bmllm.l3=-1", "bmllm.l3="] {
+            assert_eq!(l3_target(Some(bad), 3, 14), 3, "{bad}");
+        }
+        assert_eq!(l3_target(Some("bmllm.l3=10"), 3, 8), 3);
+    }
 }

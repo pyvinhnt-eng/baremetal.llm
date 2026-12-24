@@ -20,8 +20,7 @@ use model_format::{Gguf, Limits, MetaValue};
 use model_store::ModelIdentity;
 use platform_api::{Clock, ModelStore};
 use platform_hosted::{
-    default_workers, detect_cpu_features, platform_info, FileModelStore, HostClock,
-    HostCpuTopology, ThreadPool,
+    detect_cpu_features, platform_info, FileModelStore, HostClock, HostCpuTopology, ThreadPool,
 };
 use std::cell::Cell;
 use std::collections::BTreeSet;
@@ -41,7 +40,15 @@ usage:
   bmllm bench --model M [--prompt-tokens N] [--gen N] [--ctx N] [--workers N]
             [--reps N] [--warmup N] [--json OUT] [--backend scalar|aarch64]
             [--temp F] [--top-k N] [--top-p F] [--seed N] [--stop-at-eos]
-            [--repack]
+            [--repack] [--gpu] [--gpu-all] [--gpu-check] [--gpu-max-clock]
+          [--gpu-share PERCENT] [--gpu-head-share PERCENT] [--gpu-spin MS]
+          [--prefill-backend cpu|gpu|share|auto] [--decode-backend ...]
+          [--prefill-gpu-share PERCENT] [--decode-gpu-share PERCENT]
+          [--gpu-balance] [--affinity auto|fast|none] [--worker-spin US]
+          [--gpu-ternary tq1|t2|auto] [--gpu-loads texel|global|texel-batches]
+  --gpu runs the large matmuls on an Adreno 650 (see bmllm --help); the record
+  then names the backend a650-kgsl+cpu. Check the `gpu:` line on stderr: a run
+  that fell back to the CPU is not a GPU measurement.
   --repack interleaves Q4_0/Q8_0 weights at load, as the Android app and the
   bare-metal kernel do by default on DotProd CPUs; the record names the layout.
   Desktop hosted measurements are EvidenceLevel::HostDevelopment, never
@@ -146,6 +153,7 @@ struct BenchOpts {
     sampler: SamplerConfig,
     stop_at_eos: bool,
     repack: bool,
+    gpu: platform_hosted::gpu::GpuOptions,
     help: bool,
 }
 
@@ -164,6 +172,7 @@ impl Default for BenchOpts {
             sampler: SamplerConfig::GREEDY,
             stop_at_eos: false,
             repack: false,
+            gpu: Default::default(),
             help: false,
         }
     }
@@ -218,6 +227,7 @@ fn parse_opts(args: &[String]) -> Result<BenchOpts, String> {
             }
             "--stop-at-eos" => o.stop_at_eos = true,
             "--repack" => o.repack = true,
+            flag if o.gpu.flag(flag, &mut || take(flag))? => {}
             other => return Err(format!("unknown bench option: {other}\n{USAGE}")),
         }
         i += 1;
@@ -353,19 +363,30 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let model_fingerprint = model_identity.as_str().to_string();
     let clock = HostClock::new();
     let load_t0 = clock.now_ns();
-    let store =
-        FileModelStore::from_file(path).map_err(|e| format!("cannot read {model_path}: {e}"))?;
-    let file_bytes = store
-        .bytes(0)
-        .ok_or_else(|| "model store is empty".to_string())?;
+    let read_error = |e| format!("cannot read {model_path}: {e}");
+    // With `--gpu` the file is mapped, so uploaded weights need no CPU copy.
+    let (store, mapped, mapped_file);
+    let file_bytes: &[u8] = if opts.gpu.enabled() {
+        mapped = platform_hosted::gpu::FileBytes::open(path, true).map_err(read_error)?;
+        mapped_file = Some(&mapped);
+        &mapped
+    } else {
+        store = FileModelStore::from_file(path).map_err(read_error)?;
+        mapped_file = None;
+        store
+            .bytes(0)
+            .ok_or_else(|| "model store is empty".to_string())?
+    };
     // The repack rewrites weights in place, so it works on a private copy;
     // the recorded SHA-256 is always that of the file.
     let limits = Limits::default();
     let mut repacked_bytes = Vec::new();
-    let proofs = if opts.repack {
-        if !detect_cpu_features().dotprod {
-            return Err("--repack needs a CPU with DotProd".to_string());
-        }
+    if opts.repack && !detect_cpu_features().dotprod {
+        return Err("--repack needs a CPU with DotProd".to_string());
+    }
+    // With `--gpu` the file keeps its layout for the GPU and only the CPU's
+    // rows are interleaved, in a copy (`GpuOptions::interleave`).
+    let proofs = if opts.repack && !opts.gpu.enabled() {
         repacked_bytes = file_bytes.to_vec();
         let mut shards = [&mut repacked_bytes[..]];
         let q4 = inference_core::repack_q4_0x4(&mut shards, &limits, &mut || true)
@@ -399,6 +420,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             })
             .collect::<Vec<_>>()
             .join(","),
+        None if opts.repack => format!("{quantization},cpu:interleaved"),
         None if quantization.split(',').any(|t| t == "q4_0") => String::from("q4_0"),
         None => quantization.clone(),
     };
@@ -437,7 +459,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
             opts.gen
         ));
     }
-    let workers = opts.workers.unwrap_or_else(default_workers).max(1);
     let backend_name = opts
         .backend
         .as_deref()
@@ -453,8 +474,19 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "aarch64" => &aarch64,
         other => return Err(format!("unknown backend: {other} (use scalar|aarch64)")),
     };
+    let backend_fallback = backend_name == "aarch64" && backend.name() == "aarch64-scalar";
+    let mut gpu_options = opts.gpu.for_model(&model);
+    gpu_options.interleave = opts.repack && backend.name() != "aarch64-scalar";
+    if let Some(note) = gpu_options.auto_note() {
+        eprintln!("{note}");
+    }
+    let gpu = gpu_options
+        .enabled()
+        .then(|| platform_hosted::gpu::Gpu::start(backend, &model, gpu_options, mapped_file))
+        .flatten();
+    let backend: &dyn Backend = gpu.as_ref().map_or(backend, |g| g.backend());
     let effective_backend = backend.name();
-    let backend_fallback = backend_name == "aarch64" && effective_backend == "aarch64-scalar";
+    let workers = gpu_options.place(gpu.is_some(), opts.workers);
 
     let cfg = BenchConfig {
         prompt_tokens: prompt_tokens.clone(),
@@ -468,6 +500,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
         ui_enabled: false,
     };
     let pool = ThreadPool::new(workers);
+    if let Some(us) = gpu_options.worker_spin_us {
+        pool.set_worker_spin(std::time::Duration::from_micros(u64::from(us)));
+    }
     let baseline = Cell::new(0u64);
     let reset_peak = || {
         ALLOC.reset_peak();
@@ -482,7 +517,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         freq: None,
         alloc_peak: Some(&peak),
         alloc_reset_peak: Some(&reset_peak),
-        largest_free_block: None,
+        free_blocks: None,
     };
     let info = platform_info();
     let classification = detect_hosted_evidence();
@@ -526,6 +561,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     };
     rec.backend = effective_backend.to_string();
+    // The record names the backend chosen before the run.
+    if gpu.as_ref().is_some_and(platform_hosted::gpu::Gpu::off) && rec.failure.is_none() {
+        rec.failure = Some("the GPU was turned off during the run".to_string());
+    }
     // Provenance: hash the running executable and record build/host facts.
     let binary_sha = std::env::current_exe()
         .ok()
@@ -557,7 +596,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     rec.provenance.set_backend_fallback(Some(backend_fallback));
     rec.provenance.set_weight_layout(Some(&weight_layout));
     rec.provenance.cpu_affinity = ProvenanceField::unavailable(
-        "hosted benchmark threads are OS-scheduled; the host bench path sets no CPU affinity",
+        "cores are set for the whole process if at all (--affinity); this record does not say",
     );
     rec.provenance.thermal_sensor = ProvenanceField::unavailable(
         "hosted bench RunEnv has no thermal sensor configured (thermal: None)",
@@ -580,9 +619,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
         rec.evidence.as_str(),
         engineering_summary(&rec)
     );
+    if let Some(gpu) = &gpu {
+        gpu.report();
+    }
     if let Some(failure) = &rec.failure {
         return Err(format!("benchmark failed: {failure}"));
     }
+    platform_hosted::gpu::check_outcome(&gpu_options, gpu.as_ref())?;
     Ok(())
 }
 

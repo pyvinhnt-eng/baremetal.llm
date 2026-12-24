@@ -1,0 +1,79 @@
+== 4-old
+gpu: 151 matrices, 469934080 bytes of GPU weights (t2), GPU rows 100 % at prefill and 0 % at decode; 0 bytes of the file left to the GPU, 422940672 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 49.06 tok/s (119 tokens in 2425.457 ms)
+decode: 37.31 tok/s (31 tokens in 830.903 ms)
+gpu: calls=301 cpu_calls=0 submissions=211 gpu_ms=1935.1 checked_words=0 off=false
+== 3-new
+gpu: 151 matrices, 469934080 bytes of GPU weights (t2), GPU rows 100 % at prefill and 0 % at decode; 0 bytes of the file left to the GPU, 422940672 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 49.37 tok/s (119 tokens in 2410.178 ms)
+decode: 46.72 tok/s (31 tokens in 663.587 ms)
+gpu: calls=301 cpu_calls=0 submissions=211 gpu_ms=1946.1 checked_words=0 off=false
+== 6-share33old
+gpu: 151 matrices, 154741760 bytes of GPU weights (t2), GPU rows 33 % at prefill and 33 % at decode; 139267584 bytes of the file left to the GPU, 0 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 150.04 tok/s (119 tokens in 793.096 ms)
+decode: 27.76 tok/s (31 tokens in 1116.890 ms)
+gpu: calls=4982 cpu_calls=0 submissions=4982 gpu_ms=1570.2 checked_words=0 off=false
+== 5-share33new
+gpu: 151 matrices, 154741760 bytes of GPU weights (t2), GPU rows 33 % at prefill and 33 % at decode; 139267584 bytes of the file left to the GPU, 0 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 150.12 tok/s (119 tokens in 792.680 ms)
+decode: 27.63 tok/s (31 tokens in 1121.862 ms)
+gpu: calls=4982 cpu_calls=0 submissions=4982 gpu_ms=1571.9 checked_words=0 off=false
+== 2-cpu
+prefill: 171.59 tok/s (119 tokens in 693.524 ms)
+decode: 43.76 tok/s (31 tokens in 708.467 ms)
+== 7-cpu
+prefill: 172.88 tok/s (119 tokens in 688.321 ms)
+decode: 48.80 tok/s (31 tokens in 635.196 ms)
+== 8-new
+gpu: 151 matrices, 469934080 bytes of GPU weights (t2), GPU rows 100 % at prefill and 0 % at decode; 0 bytes of the file left to the GPU, 422940672 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 49.22 tok/s (119 tokens in 2417.521 ms)
+decode: 47.95 tok/s (31 tokens in 646.464 ms)
+gpu: calls=301 cpu_calls=0 submissions=211 gpu_ms=1936.7 checked_words=0 off=false
+== 9-old
+gpu: 151 matrices, 469934080 bytes of GPU weights (t2), GPU rows 100 % at prefill and 0 % at decode; 0 bytes of the file left to the GPU, 422940672 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 49.32 tok/s (119 tokens in 2413.035 ms)
+decode: 37.32 tok/s (31 tokens in 830.581 ms)
+gpu: calls=301 cpu_calls=0 submissions=211 gpu_ms=1944.1 checked_words=0 off=false
+== 10-share33new
+gpu: 151 matrices, 154741760 bytes of GPU weights (t2), GPU rows 33 % at prefill and 33 % at decode; 139267584 bytes of the file left to the GPU, 0 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 150.42 tok/s (119 tokens in 791.098 ms)
+decode: 27.88 tok/s (31 tokens in 1112.048 ms)
+gpu: calls=4982 cpu_calls=0 submissions=4982 gpu_ms=1560.0 checked_words=0 off=false
+== 11-share33old
+gpu: 151 matrices, 154741760 bytes of GPU weights (t2), GPU rows 33 % at prefill and 33 % at decode; 139267584 bytes of the file left to the GPU, 0 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 150.16 tok/s (119 tokens in 792.470 ms)
+decode: 27.64 tok/s (31 tokens in 1121.629 ms)
+gpu: calls=4982 cpu_calls=0 submissions=4982 gpu_ms=1575.3 checked_words=0 off=false
+== 1-check
+gpu: 151 matrices, 154741760 bytes of GPU weights (t2), GPU rows 33 % at prefill and 33 % at decode; 139267584 bytes of the file left to the GPU, 0 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 61.62 tok/s (119 tokens in 1931.302 ms)
+decode: 16.35 tok/s (31 tokens in 1896.411 ms)
+gpu: calls=4982 cpu_calls=0 submissions=4982 gpu_ms=1845.2 checked_words=22364608 off=false
+== head-0
+gpu: 75 matrices, 969124032 bytes of GPU weights (t2), GPU rows 80 % at prefill and 80 % at decode; 769598496 bytes of the file left to the GPU, 0 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 15.48 tok/s (5 tokens in 322.918 ms)
+decode: 9.02 tok/s (7 tokens in 775.985 ms)
+gpu: calls=600 cpu_calls=0 submissions=600 gpu_ms=538.7 checked_words=0 off=false
+gpu-fallback: phase=decode type=F16 reason="no GPU kernel for this type" cpu_calls=126 shapes=1
+gpu-fallback: phase=prefill type=F16 reason="no GPU kernel for this type" cpu_calls=72 shapes=1
+== head-80
+gpu: 76 matrices, 1414113472 bytes of GPU weights (t2), GPU rows 80 % at prefill and 80 % at decode; 1206641696 bytes of the file left to the GPU, 0 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 18.45 tok/s (5 tokens in 271.055 ms)
+decode: 11.24 tok/s (7 tokens in 622.663 ms)
+gpu: calls=608 cpu_calls=0 submissions=608 gpu_ms=807.9 checked_words=0 off=false
+gpu-fallback: phase=decode type=F16 reason="no GPU kernel for this type" cpu_calls=126 shapes=1
+gpu-fallback: phase=prefill type=F16 reason="no GPU kernel for this type" cpu_calls=72 shapes=1
+== head-100
+gpu: 76 matrices, 1525360832 bytes of GPU weights (t2), GPU rows 80 % at prefill and 80 % at decode; 1315902496 bytes of the file left to the GPU, 0 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 16.11 tok/s (5 tokens in 310.367 ms)
+decode: 10.10 tok/s (7 tokens in 693.309 ms)
+gpu: calls=608 cpu_calls=0 submissions=624 gpu_ms=908.0 checked_words=0 off=false
+gpu-fallback: phase=decode type=F16 reason="no GPU kernel for this type" cpu_calls=126 shapes=1
+gpu-fallback: phase=prefill type=F16 reason="no GPU kernel for this type" cpu_calls=72 shapes=1
+== head-100gpucheck
+gpu: 76 matrices, 1525360832 bytes of GPU weights (t2), GPU rows 80 % at prefill and 80 % at decode; 1315902496 bytes of the file left to the GPU, 0 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+prefill: 1.99 tok/s (5 tokens in 2512.490 ms)
+decode: 1.63 tok/s (7 tokens in 4292.985 ms)
+gpu: calls=608 cpu_calls=0 submissions=624 gpu_ms=1343.3 checked_words=9004112 off=false
+gpu-fallback: phase=decode type=F16 reason="no GPU kernel for this type" cpu_calls=126 shapes=1
+gpu-fallback: phase=prefill type=F16 reason="no GPU kernel for this type" cpu_calls=72 shapes=1

@@ -91,7 +91,22 @@ pub struct Theme {
     pub dim: u32,
 }
 
+/// The colour halfway between two.
+const fn midway(a: u32, b: u32) -> u32 {
+    ((a & 0xFEFEFE) >> 1) + ((b & 0xFEFEFE) >> 1)
+}
+
 impl Theme {
+    /// Background of the user's messages in the chat.
+    pub const fn user_band(&self) -> u32 {
+        midway(self.surface, self.pressed)
+    }
+
+    /// Background of the model's replies.
+    pub const fn reply_band(&self) -> u32 {
+        self.surface
+    }
+
     /// Phosphor Green: the default theme.
     pub const PHOSPHOR_GREEN: Self = Self {
         id: ThemeId::PhosphorGreen,

@@ -15,19 +15,30 @@
 //! and inside the `userdata` partition; and the image's first block carries a
 //! FAT32 or exFAT boot signature. If two such maps disagree, nothing is used.
 //!
+//! A second image, the DSU's `userdata_gsi`, holds more models when the owner
+//! wrote a FAT32 or exFAT volume there the same way. It comes from the same
+//! verified metadata under the same checks and is shown together with the
+//! first ([`Overlay`]). Without a volume in it, only the first is used.
+//!
 //! PENDING physical re-verification after the Phase 18 generalisation to
 //! `with_store` / `mount_auto` (the FAT32 code path is unchanged).
+
+use core::cell::RefCell;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 use crate::ufs_gpt::{attach, read_capacity, Hw, Lun};
 use block_device::{BlockDevice, BlockError, BlockInfo, Lba};
 use fs_fat32::Fat32;
-use fs_mount::{mount_auto, AnyFs, MountError};
+use fs_mount::{mount_auto, AnyFs, MountError, Overlay};
 use gpt::lp::{image_len, LpExtent, LpMetadata, GEOMETRY_MAGIC, GEOMETRY_SIZE, TARGET_LINEAR};
 use gpt::Gpt;
 use sm8250::ufs::Ufs;
 
 const LUN_MAIN: u8 = 0;
-const MAX_EXTENTS: usize = 128;
+/// A 6.5 GiB image is split into many pieces on a used phone (the 700 MiB one
+/// had 72), and one `META_MAX` metadata image cannot describe more than about
+/// 2700 extents. The tables are statics: they are too large for a core stack.
+const MAX_EXTENTS: usize = 2048;
 const META_MAX: usize = 64 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -47,18 +58,69 @@ static mut STATE: Option<(Ufs<Hw>, &'static mut [u8])> = None;
 static mut USED: bool = false;
 /// The validated map, kept after the first successful search (the DSU
 /// cannot change while bare metal runs).
-static mut FOUND: Option<([Extent; MAX_EXTENTS], usize, u64, u64)> = None;
+static mut FOUND: Option<Found> = None;
+/// Extent table of the accepted map (`FOUND.count` entries are valid).
+// SAFETY: written only by `find`, which `with_store` calls only while `FOUND`
+// is `None`; shared references are made only after `FOUND` is set. Boot core only.
+static mut EXTENTS: [Extent; MAX_EXTENTS] = [EMPTY; MAX_EXTENTS];
+/// Extent table of the second image (`FOUND.extra` entries are valid).
+// SAFETY: as `EXTENTS`.
+static mut EXTRA: [Extent; MAX_EXTENTS] = [EMPTY; MAX_EXTENTS];
+/// Extent table of the map being checked.
+// SAFETY: referenced only inside `find`, under the same single-core rule.
+static mut CANDIDATE: [Extent; MAX_EXTENTS] = [EMPTY; MAX_EXTENTS];
+
+/// Set while a [`with_store`] call runs: it lends out the statics above.
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Holds a flag set until dropped.
+struct Claim<'a>(&'a AtomicBool);
+
+impl<'a> Claim<'a> {
+    fn take(flag: &'a AtomicBool) -> Result<Self, &'static str> {
+        flag.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            // Built only on success: dropping a `Claim` releases the flag.
+            .map(|_| Claim(flag))
+            .map_err(|_| "DSU store is already in use")
+    }
+}
+
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+const EMPTY: Extent = Extent {
+    start: 0,
+    sectors: 0,
+    target: 0,
+};
+
+/// The volume `with_store` lends out.
+pub type Store<'a> = Overlay<AnyFs<DsuDisk<'a>>, AnyFs<DsuDisk<'a>>>;
+
+/// The accepted map: `count` entries of `EXTENTS`, image size, the same of the
+/// second image (0 without one), `userdata` LBA.
+#[derive(Clone, Copy, Debug)]
+struct Found {
+    count: usize,
+    sectors: u64,
+    extra: (usize, u64),
+    userdata_lba: u64,
+}
 
 fn sha(d: &[u8]) -> [u8; 32] {
     benchmark::sha256::sha256(d)
 }
 
-/// The DSU `system_gsi` image as a read-only block device (512-byte blocks).
+/// One DSU image as a read-only block device (512-byte blocks).
 pub struct DsuDisk<'a> {
-    lun: Lun<'a>,
+    /// Shared by the two images; borrowed for one read at a time.
+    lun: &'a RefCell<Lun<'a>>,
     userdata_lba: u64,
-    extents: [Extent; MAX_EXTENTS],
-    count: usize,
+    /// Sorted by `start`, gapless from 0 (built by [`map_extents`]).
+    extents: &'a [Extent],
     sectors: u64,
     chunk: [u8; 4096],
 }
@@ -66,7 +128,7 @@ pub struct DsuDisk<'a> {
 impl core::fmt::Debug for DsuDisk<'_> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("DsuDisk")
-            .field("extents", &self.count)
+            .field("extents", &self.extents.len())
             .field("sectors", &self.sectors)
             .finish()
     }
@@ -86,11 +148,7 @@ impl BlockDevice for DsuDisk<'_> {
         let mut sector = lba;
         let mut done = 0usize;
         while done < buf.len() {
-            let e = self.extents[..self.count]
-                .iter()
-                .find(|e| sector >= e.start && sector - e.start < e.sectors)
-                .copied()
-                .ok_or(BlockError::OutOfRange)?;
+            let e = extent_at(self.extents, sector).ok_or(BlockError::OutOfRange)?;
             let within = sector - e.start;
             let target = e.target.checked_add(within).ok_or(BlockError::OutOfRange)?;
             // Bound the remaining extent bytes without overflowing u64 or
@@ -109,7 +167,9 @@ impl BlockDevice for DsuDisk<'_> {
                     .userdata_lba
                     .checked_add(target / 8)
                     .ok_or(BlockError::OutOfRange)?;
-                self.lun.read_blocks(lba4k, &mut buf[done..done + bytes])?;
+                self.lun
+                    .borrow_mut()
+                    .read_blocks(lba4k, &mut buf[done..done + bytes])?;
                 done += bytes;
                 sector += (bytes / 512) as u64;
                 continue;
@@ -122,7 +182,7 @@ impl BlockDevice for DsuDisk<'_> {
             let off = ((target % 8) * 512) as usize;
             let n = want.min(4096 - off);
             let mut chunk = self.chunk;
-            self.lun.read_blocks(lba4k, &mut chunk)?;
+            self.lun.borrow_mut().read_blocks(lba4k, &mut chunk)?;
             buf[done..done + n].copy_from_slice(&chunk[off..off + n]);
             done += n;
             sector += (n / 512) as u64;
@@ -133,6 +193,13 @@ impl BlockDevice for DsuDisk<'_> {
     fn write_blocks(&mut self, _lba: Lba, _buf: &[u8]) -> Result<(), BlockError> {
         Err(BlockError::ReadOnly)
     }
+}
+
+/// The extent holding image `sector`. `extents` is sorted by `start`.
+fn extent_at(extents: &[Extent], sector: u64) -> Option<Extent> {
+    let after = extents.partition_point(|e| e.start <= sector);
+    let e = *extents.get(after.checked_sub(1)?)?;
+    (sector - e.start < e.sectors).then_some(e)
 }
 
 /// Maps `num_extents` raw liblp extents into the linear DSU sector map.
@@ -179,22 +246,26 @@ fn map_extents(
     Ok((num_extents as usize, start))
 }
 
-/// Collects `system_gsi`'s extents from verified metadata, or why not.
+/// Collects the extents of image `name` from verified metadata, or why not.
 fn extents_of(
     md: &LpMetadata<'_>,
+    name: &str,
     userdata_sectors: u64,
     out: &mut [Extent; MAX_EXTENTS],
 ) -> Result<(usize, u64), &'static str> {
     if md.block_device_count() != 1 || md.block_device_name(0) != Some("userdata") {
         return Err("block device is not userdata");
     }
-    let p = md.find("system_gsi").ok_or("no system_gsi")?;
+    let p = md.find(name).ok_or("image not listed")?;
     map_extents(p.num_extents, |k| md.extent(&p, k), userdata_sectors, out)
 }
 
 /// Finds the DSU model image, mounts it read-only as FAT32 or exFAT via
-/// automatic detection, and runs `f`.
-pub fn with_store<R>(f: impl FnOnce(&mut AnyFs<DsuDisk<'_>>) -> R) -> Result<R, &'static str> {
+/// automatic detection, and runs `f`. Not re-entrant: a call made from inside
+/// `f` returns an error.
+pub fn with_store<R>(f: impl FnOnce(&mut Store<'_>) -> R) -> Result<R, &'static str> {
+    // Declared first, so it is released after everything that borrows.
+    let _claim = Claim::take(&BUSY)?;
     if !crate::ufs_gpt::reserved() {
         return Err("UFS not reserved at boot (bmllm.models=dsu)");
     }
@@ -211,8 +282,8 @@ pub fn with_store<R>(f: impl FnOnce(&mut AnyFs<DsuDisk<'_>>) -> R) -> Result<R, 
         *state = attach();
     }
     let (ufs, bounce) = state.as_mut().ok_or("UFS controller not available")?;
-    let cap = read_capacity(ufs, LUN_MAIN, &mut bounce[..64])
-        .map_err(|_| "LUN 0 capacity failed")?;
+    let cap =
+        read_capacity(ufs, LUN_MAIN, &mut bounce[..64]).map_err(|_| "LUN 0 capacity failed")?;
     if cap.block_size != 4096 {
         return Err("LUN 0 block size is not 4 KiB");
     }
@@ -222,39 +293,58 @@ pub fn with_store<R>(f: impl FnOnce(&mut AnyFs<DsuDisk<'_>>) -> R) -> Result<R, 
     if found.is_none() {
         *found = Some(find(&mut lun)?);
     }
-    let (extents, count, sectors, userdata_lba) = found.ok_or("no valid DSU model image")?;
-    let disk = DsuDisk {
-        lun,
+    let Found {
+        count,
+        sectors,
+        extra,
+        userdata_lba,
+    } = found.ok_or("no valid DSU model image")?;
+    // SAFETY: `EXTENTS` is written only by `find`, which ran above and never
+    // runs again once `FOUND` is set; boot model selection is single-threaded.
+    let extents: &[Extent] = unsafe { &(&*core::ptr::addr_of!(EXTENTS))[..count] };
+    // SAFETY: as `EXTENTS`.
+    let more: &[Extent] = unsafe { &(&*core::ptr::addr_of!(EXTRA))[..extra.0] };
+    let lun = RefCell::new(lun);
+    let disk = |extents, sectors| DsuDisk {
+        lun: &lun,
         userdata_lba,
         extents,
-        count,
         sectors,
         chunk: [0; 4096],
     };
-    let mut fs = mount_auto(disk).map_err(|error| match error {
+    let first = mount_auto(disk(extents, sectors)).map_err(|error| match error {
         MountError::UnknownFilesystem => "unknown filesystem on DSU image",
         MountError::Fat32(_) => "FAT32 mount failed",
         MountError::ExFat(_) => "exFAT mount failed",
         MountError::Device(_) => "storage device error on DSU image",
     })?;
-    let kind = fs.kind();
+    let kind = first.kind();
+    // The first image stays usable whatever is wrong with the second.
+    let second = match extra.0 {
+        0 => None,
+        _ => match mount_auto(disk(more, extra.1)) {
+            Ok(fs) => Some(fs),
+            Err(e) => {
+                crate::uart::print(format_args!("BMLLM: dsu: userdata_gsi not used: {}\n", e));
+                None
+            }
+        },
+    };
     crate::uart::print(format_args!(
         "BMLLM: STORAGE fs={} source=dsu read_only=true sectors={}\n",
         kind.as_str(),
         sectors
     ));
-    Ok(f(&mut fs))
+    Ok(f(&mut Overlay { first, second }))
 }
 
 /// Compatibility wrapper: mount the DSU image and require FAT32.
 pub fn with_fat32<R>(f: impl FnOnce(&mut Fat32<DsuDisk<'_>>) -> R) -> Result<R, &'static str> {
-    with_store(|store| match store {
+    with_store(|store| match &mut store.first {
         AnyFs::Fat32(fs) => Ok(f(fs)),
         AnyFs::ExFat(_) => Err("DSU model image is exFAT; FAT32 required"),
     })?
 }
-
-type Found = ([Extent; MAX_EXTENTS], usize, u64, u64);
 
 /// Searches `metadata` for the one valid DSU map of a FAT32/exFAT `system_gsi`.
 fn find(lun: &mut Lun<'_>) -> Result<Found, &'static str> {
@@ -276,20 +366,25 @@ fn find(lun: &mut Lun<'_>) -> Result<Found, &'static str> {
         .ok_or("userdata size overflow")?;
 
     // SAFETY: single-threaded; statics used only here.
-    let (buf, scratch) = unsafe {
+    let (buf, scratch, accepted, accepted_extra, ext) = unsafe {
         (
             &mut (*core::ptr::addr_of_mut!(META)).0,
             &mut *core::ptr::addr_of_mut!(SCRATCH),
+            &mut *core::ptr::addr_of_mut!(EXTENTS),
+            &mut *core::ptr::addr_of_mut!(EXTRA),
+            &mut *core::ptr::addr_of_mut!(CANDIDATE),
         )
     };
-    let mut chosen: Option<([Extent; MAX_EXTENTS], usize, u64)> = None;
+    let mut chosen: Option<(usize, u64)> = None;
+    let mut extra: Option<(usize, u64)> = None;
     let mut seen = 0u32;
     let blocks = meta.block_count();
     let mut b = 0u64;
     while b < blocks {
         let n = (blocks - b).min(16);
         let chunk = &mut buf[..(n * 4096) as usize];
-        lun.read_blocks(meta.first_lba + b, chunk).map_err(|_| "metadata read failed")?;
+        lun.read_blocks(meta.first_lba + b, chunk)
+            .map_err(|_| "metadata read failed")?;
         let hits: [Option<u64>; 16] = core::array::from_fn(|i| {
             let o = i * 4096;
             (o + 4 <= chunk.len()
@@ -315,15 +410,20 @@ fn find(lun: &mut Lun<'_>) -> Result<Found, &'static str> {
             let md = match LpMetadata::parse(&img[..len], sha, scratch) {
                 Ok(m) => m,
                 Err(e) => {
-                    print(format_args!("BMLLM: dsu: map at +{} rejected: {:?}\n", at, e));
+                    print(format_args!(
+                        "BMLLM: dsu: map at +{} rejected: {:?}\n",
+                        at, e
+                    ));
                     continue;
                 }
             };
-            let mut ext = [Extent::default(); MAX_EXTENTS];
-            let (count, sectors) = match extents_of(&md, userdata_sectors, &mut ext) {
+            let (count, sectors) = match extents_of(&md, "system_gsi", userdata_sectors, ext) {
                 Ok(v) => v,
                 Err(why) => {
-                    print(format_args!("BMLLM: dsu: map at +{} rejected: {}\n", at, why));
+                    print(format_args!(
+                        "BMLLM: dsu: map at +{} rejected: {}\n",
+                        at, why
+                    ));
                     continue;
                 }
             };
@@ -347,28 +447,108 @@ fn find(lun: &mut Lun<'_>) -> Result<Found, &'static str> {
                 continue;
             }
             match &chosen {
-                Some((e, c, s)) if (e, *c, *s) != (&ext, count, sectors) => {
-                    print(format_args!("BMLLM: dsu: two different valid maps; refusing\n"));
+                Some((c, s)) if (*c, *s) != (count, sectors) || accepted[..*c] != ext[..count] => {
+                    print(format_args!(
+                        "BMLLM: dsu: two different valid maps; refusing\n"
+                    ));
                     return Err("ambiguous DSU maps");
                 }
                 Some(_) => {}
-                None => chosen = Some((ext, count, sectors)),
+                None => {
+                    accepted[..count].copy_from_slice(&ext[..count]);
+                    chosen = Some((count, sectors));
+                }
+            }
+            let (n, sectors) = match extents_of(&md, "userdata_gsi", userdata_sectors, ext) {
+                Ok(v)
+                    if lun
+                        .read_blocks(userdata.first_lba + ext[0].target / 8, &mut first)
+                        .is_ok()
+                        && fs_mount::probe_kind(&first[..512]).is_some() =>
+                {
+                    v
+                }
+                _ => (0, 0),
+            };
+            match extra {
+                Some((c, s)) if (c, s) != (n, sectors) || accepted_extra[..c] != ext[..n] => {
+                    return Err("ambiguous DSU maps");
+                }
+                Some(_) => {}
+                None => {
+                    accepted_extra[..n].copy_from_slice(&ext[..n]);
+                    extra = Some((n, sectors));
+                }
             }
         }
     }
-    let (extents, count, sectors) = chosen.ok_or("no valid DSU model image")?;
+    let (count, sectors) = chosen.ok_or("no valid DSU model image")?;
     print(format_args!(
         "BMLLM: dsu: system_gsi {} MiB in {} extents (maps seen {}), read-only\n",
         sectors * 512 / (1024 * 1024),
         count,
         seen
     ));
-    Ok((extents, count, sectors, userdata.first_lba))
+    let extra = extra.unwrap_or((0, 0));
+    if extra.0 > 0 {
+        print(format_args!(
+            "BMLLM: dsu: userdata_gsi {} MiB in {} extents, read-only\n",
+            extra.1 * 512 / (1024 * 1024),
+            extra.0
+        ));
+    }
+    Ok(Found {
+        count,
+        sectors,
+        extra,
+        userdata_lba: userdata.first_lba,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_claim_refuses_a_second_one_until_it_is_dropped() {
+        let flag = AtomicBool::new(false);
+        let first = Claim::take(&flag).unwrap();
+        assert_eq!(
+            Claim::take(&flag).map(drop),
+            Err("DSU store is already in use")
+        );
+        // The refused attempt did not release the first claim.
+        assert!(Claim::take(&flag).is_err());
+        drop(first);
+        assert!(Claim::take(&flag).is_ok());
+    }
+
+    #[test]
+    fn a_claim_is_released_by_an_early_error() {
+        fn fails(flag: &AtomicBool) -> Result<(), &'static str> {
+            let _claim = Claim::take(flag)?;
+            Err("early")
+        }
+        let flag = AtomicBool::new(false);
+        assert_eq!(fails(&flag), Err("early"));
+        assert_eq!(fails(&flag), Err("early"));
+    }
+
+    /// The only test that uses the real flag. The host has not reserved UFS,
+    /// so `with_store` stops before any storage access.
+    #[test]
+    fn with_store_refuses_re_entry_and_releases_on_error() {
+        let held = Claim::take(&BUSY).unwrap();
+        let nested = with_store(|_| ());
+        assert_eq!(nested, Err("DSU store is already in use"));
+        drop(held);
+        for _ in 0..2 {
+            assert_eq!(
+                with_store(|_| ()),
+                Err("UFS not reserved at boot (bmllm.models=dsu)")
+            );
+        }
+    }
 
     fn extent(sectors: u64, target: u64) -> LpExtent {
         LpExtent {
@@ -404,6 +584,33 @@ mod tests {
     }
 
     #[test]
+    fn finds_the_extent_of_every_sector() {
+        assert_eq!(extent_at(&[], 0), None);
+        let mut out = [Extent::default(); MAX_EXTENTS];
+        let (count, total) = map_extents(
+            MAX_EXTENTS as u32,
+            |k| {
+                Some(extent(
+                    8 * (1 + u64::from(k % 3)),
+                    100_000 * u64::from(k + 1),
+                ))
+            },
+            u64::MAX,
+            &mut out,
+        )
+        .unwrap();
+        for sector in 0..total {
+            let linear = out[..count]
+                .iter()
+                .find(|e| sector >= e.start && sector - e.start < e.sectors)
+                .copied();
+            assert!(linear.is_some());
+            assert_eq!(extent_at(&out[..count], sector), linear);
+        }
+        assert_eq!(extent_at(&out[..count], total), None);
+    }
+
+    #[test]
     fn rejects_bad_counts_alignment_type_and_ranges() {
         let mut out = [Extent::default(); MAX_EXTENTS];
         assert_eq!(
@@ -411,7 +618,12 @@ mod tests {
             Err("extent count")
         );
         assert_eq!(
-            map_extents(MAX_EXTENTS as u32 + 1, |_| Some(extent(8, 0)), 100, &mut out),
+            map_extents(
+                MAX_EXTENTS as u32 + 1,
+                |_| Some(extent(8, 0)),
+                100,
+                &mut out
+            ),
             Err("extent count")
         );
         assert_eq!(
@@ -461,12 +673,6 @@ mod tests {
             Err("extent total overflow")
         );
         // Exactly MAX_EXTENTS extents are accepted.
-        assert!(map_extents(
-            MAX_EXTENTS as u32,
-            |_| Some(extent(8, 0)),
-            100,
-            &mut out
-        )
-        .is_ok());
+        assert!(map_extents(MAX_EXTENTS as u32, |_| Some(extent(8, 0)), 100, &mut out).is_ok());
     }
 }

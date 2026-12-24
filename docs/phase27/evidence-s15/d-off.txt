@@ -1,0 +1,13 @@
+BMLLM: ufs: reads of 256 KiB
+BMLLM: GPU_SPLIT share=80 head_share=100 heap_free=2192021568
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf ms=20549 load_ms=20126 read_ms=19036 loader=pipeline sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 verified=true gpu_matrices=401 gpu_bytes=5724898304 heap_free=668047888
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":false,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":false,"read_to_draw_us":{"n":1,"p50":21002,"p95":21002,"max":21002},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI CHAT state=generating ctx=0 tokens=0
+BMLLM: THERMAL BRAKE event=engaged temp=59300 row_cap=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL BRAKE event=confirmed temp=56200 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL BRAKE event=recovering temp=56200 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: TUI CHAT interrupted by input
+BMLLM: TUI CHAT state=idle ctx=110 tokens=91
+BMLLM: TUI PERF {"reason":"generation_end","tokens":91,"ctx_used":110,"input_to_render_ns_max":29671979,"input_to_render_ns_avg":13986406,"input_to_render_samples":4,"event_queue_depth_max":68,"prefill_max_ui_gap_ns":1849756771,"decode_max_ui_gap_ns":566784896,"stop_request_latency_ns":26941510,"render_calls":1560234,"present_calls":311,"render_ns_total":907423354,"render_ns_per_call_avg":581,"gen_render_calls":96,"gen_render_ns":142014955,"gen_render_ns_max":3586042,"gen_render_ns_per_token":1560603}
+BMLLM: TUI LATENCY reason=generation_end {"midstep":false,"read_to_draw_us":{"n":1,"p50":29671,"p95":29671,"max":29671},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":95,"p50":470000,"p95":570000,"max":1851185},"polls":0,"poll_us_total":0,"poll_us_max":0}

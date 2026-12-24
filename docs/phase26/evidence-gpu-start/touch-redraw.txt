@@ -1,0 +1,49 @@
+# before (gi-touch2), the owner's own taps
+BMLLM: TUI PERF {"reason":"generation_end","tokens":256,"ctx_used":283,"input_to_render_ns_max":483868490,"input_to_render_ns_avg":335435426,"input_to_render_samples":10,"event_queue_depth_max":124,"prefill_max_ui_gap_ns":1987731614,"decode_max_ui_gap_ns":553529218,"stop_request_latency_ns":null,"render_calls":3238807,"present_calls":805,"render_ns_total":1821575688,"render_ns_per_call_avg":562,"gen_render_calls":263,"gen_render_ns":471284943,"gen_render_ns_max":21120260,"gen_render_ns_per_token":1840956}
+# after (gi-touch3), 8 page changes during a reply
+BMLLM: TUI screen=chat
+BMLLM: TUI tokens=1 screen=chat ttft_ms=Some(5577.381) decode_tok_s=None
+BMLLM: TUI tokens=2 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(1.6369356)
+BMLLM: TUI tokens=3 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(1.7613516)
+BMLLM: TUI tokens=4 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(1.8610357)
+BMLLM: TUI screen=config
+BMLLM: TUI tokens=5 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(1.9488684)
+BMLLM: TUI tokens=6 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.0200448)
+BMLLM: TUI tokens=7 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.0778506)
+BMLLM: TUI tokens=8 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.1183128)
+BMLLM: TUI screen=chat
+BMLLM: TUI tokens=9 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.1445918)
+BMLLM: TUI tokens=10 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.1660984)
+BMLLM: TUI tokens=11 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.183951)
+BMLLM: TUI tokens=12 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.198134)
+BMLLM: TUI screen=config
+BMLLM: TUI tokens=13 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.2053683)
+BMLLM: TUI tokens=14 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.2107487)
+BMLLM: TUI tokens=15 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.1910841)
+BMLLM: TUI tokens=16 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.163589)
+BMLLM: TUI screen=chat
+BMLLM: TUI tokens=17 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.1524184)
+BMLLM: TUI tokens=18 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.1448243)
+BMLLM: TUI tokens=19 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.1457083)
+BMLLM: TUI screen=config
+BMLLM: TUI tokens=20 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.1481137)
+BMLLM: TUI tokens=21 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.1503997)
+BMLLM: TUI tokens=22 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.1525123)
+BMLLM: TUI tokens=23 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.1567214)
+BMLLM: TUI screen=chat
+BMLLM: TUI tokens=24 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.159836)
+BMLLM: TUI tokens=25 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.164166)
+BMLLM: TUI tokens=26 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.169835)
+BMLLM: TUI tokens=27 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.1752882)
+BMLLM: TUI screen=config
+BMLLM: TUI tokens=28 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.1802561)
+BMLLM: TUI tokens=29 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.18482)
+BMLLM: TUI tokens=30 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.1891272)
+BMLLM: TUI tokens=31 screen=config ttft_ms=Some(5577.381) decode_tok_s=Some(2.1933167)
+BMLLM: TUI screen=chat
+BMLLM: TUI tokens=32 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.1970816)
+BMLLM: TUI tokens=33 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.2004786)
+BMLLM: TUI tokens=34 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.2039397)
+BMLLM: TUI tokens=35 screen=chat ttft_ms=Some(5577.381) decode_tok_s=Some(2.2071507)
+BMLLM: TUI CHAT state=idle ctx=56 tokens=35
+BMLLM: TUI PERF {"reason":"generation_end","tokens":35,"ctx_used":56,"input_to_render_ns_max":23748386,"input_to_render_ns_avg":16667724,"input_to_render_samples":13,"event_queue_depth_max":90,"prefill_max_ui_gap_ns":1975368907,"decode_max_ui_gap_ns":613996875,"stop_request_latency_ns":21373334,"render_calls":47812924,"present_calls":265,"render_ns_total":17391134205,"render_ns_per_call_avg":363,"gen_render_calls":40,"gen_render_ns":39986877,"gen_render_ns_max":2814479,"gen_render_ns_per_token":1142482}

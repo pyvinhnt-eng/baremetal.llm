@@ -67,6 +67,22 @@ pub fn print(args: fmt::Arguments<'_>) {
     let _ = fmt::Write::write_fmt(&mut sink, args);
 }
 
+/// Formatted print to USB and ramoops, handed to the host before this returns
+/// (at most 0.1 s): for a trace that must survive a hang of the phone.
+#[cfg(feature = "gpu-start")]
+pub fn trace(args: fmt::Arguments<'_>) {
+    struct Trace;
+    impl fmt::Write for Trace {
+        fn write_str(&mut self, s: &str) -> fmt::Result {
+            ramoops_write(s);
+            crate::usb::write_str(s);
+            Ok(())
+        }
+    }
+    let _ = fmt::Write::write_fmt(&mut Trace, args);
+    crate::usb::flush(1_920_000);
+}
+
 struct BoundedSink<'a> {
     buf: &'a mut [u8],
     len: usize,

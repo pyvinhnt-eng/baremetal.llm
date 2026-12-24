@@ -5,8 +5,11 @@
 //! * owns the static driver behind a spinlock so console writes and the
 //!   100 Hz timer tick can poll it (the timer path uses try-lock so it can
 //!   never deadlock against the console path);
-//! * exposes a 4 KiB drop-oldest TX ring mirrored from `uart::print` and a
-//!   2 KiB RX ring through [`read_byte`].
+//! * keeps the last 256 KiB of `uart::print` for a host that was away
+//!   (`usb_acm::link`), and has a 2 KiB RX ring behind [`read_byte`].
+//!
+//! With `bmllm.net=usb` the device is also a CDC-ECM network card, whose frames
+//! pass through [`net_receive`] and [`net_send`].
 //!
 //! Nothing here has been validated on physical hardware. Stage 1 never calls
 //! this module. `unsafe` is limited to the `static mut DRIVER` access under
@@ -16,8 +19,9 @@ pub mod dwc3;
 
 use core::sync::atomic::{AtomicBool, Ordering};
 
-use dwc3::Dwc3;
 pub use dwc3::UsbError;
+use dwc3::{Dwc3, Net};
+use usb_acm::ether::{FrameQueue, SLOT};
 
 /// DWC3 wrapper/core base (`ssusb@a600000` / `dwc3@a600000`).
 pub const DWC3_BASE: u64 = 0x0a60_0000;
@@ -34,6 +38,19 @@ pub const DMA_POOL_ALIGN: u64 = 0x1_0000;
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static LOCK: AtomicBool = AtomicBool::new(false);
 static mut DRIVER: Option<Dwc3> = None;
+/// What was printed last, for a host that comes back.
+// SAFETY: borrowed once, by `init`, which boot code calls once; the driver then
+// owns it and is used only under LOCK.
+static mut LOG_BUFFER: [u8; dwc3::LOG_BYTES] = [0; dwc3::LOG_BYTES];
+
+/// Frames kept in each direction.
+const NET_FRAMES: usize = 16;
+// SAFETY: as `LOG_BUFFER`.
+static mut NET_RX: ([[u8; SLOT]; NET_FRAMES], [u16; NET_FRAMES]) =
+    ([[0; SLOT]; NET_FRAMES], [0; NET_FRAMES]);
+// SAFETY: as `LOG_BUFFER`.
+static mut NET_TX: ([[u8; SLOT]; NET_FRAMES], [u16; NET_FRAMES]) =
+    ([[0; SLOT]; NET_FRAMES], [0; NET_FRAMES]);
 
 fn lock() {
     while LOCK
@@ -265,6 +282,44 @@ pub fn requested(bootargs: Option<&str>) -> bool {
     }
 }
 
+/// True when bootargs request `bmllm.net=usb` (default OFF).
+pub fn net_requested(bootargs: Option<&str>) -> bool {
+    bootargs.is_some_and(|a| a.split_whitespace().any(|t| t == "bmllm.net=usb"))
+}
+
+/// The host has the network open.
+pub fn net_up() -> bool {
+    is_active() && with_driver_locked(|d| d.net().is_some()).unwrap_or(false)
+}
+
+/// Take the oldest frame from the host, after a look for new ones.
+pub fn net_receive<R>(take: impl FnOnce(&[u8]) -> R) -> Option<R> {
+    if !is_active() {
+        return None;
+    }
+    with_driver_locked(|d| {
+        d.poll();
+        d.net()?.rx.pop_with(take)
+    })
+    .flatten()
+}
+
+/// Whether [`net_send`] has room for a frame.
+pub fn net_room() -> bool {
+    is_active() && with_driver_locked(|d| d.net().is_some_and(|n| !n.tx.is_full())).unwrap_or(false)
+}
+
+/// Queue a frame of `len` bytes that `fill` writes. False: it was dropped.
+pub fn net_send(len: usize, fill: impl FnOnce(&mut [u8])) -> bool {
+    is_active()
+        && with_driver_locked(|d| {
+            let sent = d.net().is_some_and(|n| n.tx.push_with(len, fill));
+            d.poll();
+            sent
+        })
+        .unwrap_or(false)
+}
+
 /// True after `init` succeeded and the driver is being polled.
 pub fn is_active() -> bool {
     ACTIVE.load(Ordering::Acquire)
@@ -274,11 +329,37 @@ pub fn is_active() -> bool {
 /// the alioth stage-2 MMU and screen console are up; `dma_base..+dma_size`
 /// must be the reserved Normal-NC DMA pool excluded from the heap. Prints the
 /// handoff register dump before touching the controller.
-pub fn init(dma_base: u64, dma_size: u64) -> Result<(), UsbError> {
+/// `network`: be a network card too.
+pub fn init(dma_base: u64, dma_size: u64, network: bool) -> Result<(), UsbError> {
     if dma_base == 0 || dma_size < DMA_POOL_SIZE || !dma_base.is_multiple_of(0x1000) {
         return Err(UsbError::InvalidDmaPool);
     }
-    let driver = Dwc3::init(DWC3_BASE as usize, dma_base as usize, dma_size as usize)?;
+    // SAFETY: boot-time single-threaded init, called once (documented above);
+    // LOG_BUFFER is not used anywhere else.
+    let buffer: &'static mut [u8] = unsafe { &mut *core::ptr::addr_of_mut!(LOG_BUFFER) };
+    // Differs from one start to the next: the counter runs since power-on.
+    let boot = crate::timer::counter_value() as u32;
+    let log = usb_acm::link::OutLog::new(buffer, boot);
+    let net = network.then(|| {
+        // SAFETY: as for LOG_BUFFER: taken once, here, and used nowhere else.
+        let (rx, tx) = unsafe {
+            (
+                &mut *core::ptr::addr_of_mut!(NET_RX),
+                &mut *core::ptr::addr_of_mut!(NET_TX),
+            )
+        };
+        Net::new(
+            FrameQueue::new(&mut rx.0, &mut rx.1),
+            FrameQueue::new(&mut tx.0, &mut tx.1),
+        )
+    });
+    let driver = Dwc3::init(
+        DWC3_BASE as usize,
+        dma_base as usize,
+        dma_size as usize,
+        log,
+        net,
+    )?;
     lock();
     // SAFETY: boot-time single-threaded init; LOCK held; no other references
     // to DRIVER exist and ACTIVE is still false.
@@ -291,9 +372,24 @@ pub fn init(dma_base: u64, dma_size: u64) -> Result<(), UsbError> {
 }
 
 /// Polls a configured host may need to drain room for a write before the
-/// ring falls back to drop-oldest (each poll is a few MMIO accesses; ~tens of
-/// ms in total), so an absent or stalled host cannot hang the console.
+/// ring falls back to drop-oldest. After one such wait failed, writes no
+/// longer wait until the host reads again (`TxGate`): a page of log lines
+/// would otherwise hold up the touch interface for seconds.
 const TX_WAIT_POLLS: usize = 200_000;
+
+static WAIT_TICKS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+/// `(time writes waited for the host in microseconds since the last call,
+/// repairs of stuck output, text lost to the host in bytes)`.
+pub fn take_link_state() -> (u64, u32, u64) {
+    let us = WAIT_TICKS
+        .swap(0, Ordering::Relaxed)
+        .saturating_mul(1_000_000)
+        / crate::board::TIMER_FREQ_HZ;
+    let (repairs, lost) =
+        with_driver_locked(|driver| (driver.repairs(), driver.stats().2)).unwrap_or((0, 0));
+    (us, repairs, lost)
+}
 
 /// Mirror console output into the ACM TX ring and poll the controller. While
 /// the host is configured, a write that does not fit waits (bounded) for the
@@ -306,16 +402,50 @@ pub fn write_str(s: &str) {
     let _ = with_driver_locked(|driver| {
         for chunk in s.as_bytes().chunks(1024) {
             let mut polls = 0;
-            while driver.is_configured() && driver.tx_free() < chunk.len() && polls < TX_WAIT_POLLS
-            {
+            let start = crate::timer::counter_value();
+            while driver.is_configured() && driver.tx_should_wait(chunk.len()) {
                 driver.poll();
                 core::hint::spin_loop();
                 polls += 1;
+                if polls == TX_WAIT_POLLS {
+                    driver.tx_gave_up();
+                }
+            }
+            if polls > 0 {
+                let ticks = crate::timer::counter_value().wrapping_sub(start);
+                WAIT_TICKS.fetch_add(ticks, Ordering::Relaxed);
             }
             driver.tx_push(chunk);
             driver.poll();
         }
     });
+}
+
+/// Wait until the host has taken everything written so far, at most `ticks` of
+/// the system counter. The host takes nothing before it opens the port.
+#[cfg(feature = "gpu-start")]
+pub fn flush(ticks: u64) -> bool {
+    let now = || {
+        let count: u64;
+        // SAFETY: a readable timer register without side effects.
+        unsafe { core::arch::asm!("isb", "mrs {}, cntvct_el0", out(reg) count, options(nostack)) };
+        count
+    };
+    let start = now();
+    while ACTIVE.load(Ordering::Acquire) {
+        let pending = with_driver_locked(|driver| {
+            driver.poll();
+            driver.tx_pending()
+        });
+        if pending == Some(0) {
+            return true;
+        }
+        if now() - start > ticks {
+            break;
+        }
+        core::hint::spin_loop();
+    }
+    false
 }
 
 /// Best-effort, non-blocking mirror for IRQ-context messages: uses the
@@ -349,11 +479,18 @@ pub fn read_byte() -> Option<u8> {
     if !ACTIVE.load(Ordering::Acquire) {
         return None;
     }
-    with_driver_locked(|driver| {
+    let (byte, care) = with_driver_locked(|driver| {
         driver.poll();
-        driver.rx_pop()
-    })
-    .flatten()
+        let care = driver.care();
+        (driver.rx_pop(), care)
+    })?;
+    if let Some(care) = care {
+        crate::uart::print(format_args!(
+            "BMLLM: usb-acm link back={} repairs={} fault={:?}\n",
+            care.back, care.repairs, care.fault
+        ));
+    }
+    byte
 }
 
 /// True once the host has issued SET_CONFIGURATION(1).

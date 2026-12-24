@@ -1,0 +1,82 @@
+BMLLM: GPU_SPLIT share=80 head_share=100 heap_free=2202415552
+BMLLM: ufs: reads of 256 KiB
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf ms=23648 load_ms=23166 read_ms=22012 loader=pipeline sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 verified=true gpu_matrices=401 gpu_bytes=5724898304 heap_free=678439984
+-- soak.log
+== soak boot Thu Dec 24 01:03:59 +08 2026 start_gpu_mc=41800
+BMLLM: GPU_SPLIT share=80 head_share=100 heap_free=2202415552
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf ms=23648 load_ms=23166 read_ms=22012 loader=pipeline sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 verified=true gpu_matrices=401 gpu_bytes=572489830
+BMLLM: CHAT ready model="Hf Latent S200" template=qwen35 ctx=2048 temp=0 workers=4 think=off history=generated
+== chat start Thu Dec 24 01:04:59 +08 2026
+turn 118 BMLLM: CHAT turn
+turn 118 CHAT refused
+turn 130 CHAT refused
+turn 142 CHAT refused
+turn 154 CHAT refused
+turn 290 BMLLM: CHAT turn
+turn 291 CHAT refused
+turn 303 CHAT refused
+turn 315 CHAT refused
+turn 325 CHAT refused
+turn 337 CHAT refused
+turn 349 CHAT refused
+turn 495 BMLLM: CHAT turn
+turn 496 CHAT refused
+turn 507 CHAT refused
+turn 519 CHAT refused
+turn 531 CHAT refused
+turn 541 CHAT refused
+turn 553 CHAT refused
+turn 707 BMLLM: CHAT turn
+turn 709 CHAT refused
+turn 720 CHAT refused
+turn 732 CHAT refused
+turn 743 CHAT refused
+turn 755 CHAT refused
+turn 766 CHAT refused
+turn 933 BMLLM: CHAT turn
+turn 935 CHAT refused
+turn 946 CHAT refused
+turn 957 CHAT refused
+turn 969 CHAT refused
+turn 980 CHAT refused
+turn 992 CHAT refused
+turn 1007 BMLLM: CHAT turn
+turn 1009 CHAT refused
+turn 1021 CHAT refused
+turn 1033 CHAT refused
+turn 1043 CHAT refused
+turn 1055 CHAT refused
+turn 1067 CHAT refused
+turn 1232 BMLLM: CHAT turn
+turn 1233 CHAT refused
+turn 1245 CHAT refused
+turn 1256 CHAT refused
+turn 1268 CHAT refused
+turn 1279 CHAT refused
+turn 1291 CHAT refused
+turn 1474 BMLLM: CHAT turn
+turn 1475 CHAT refused
+turn 1486 CHAT refused
+turn 1498 CHAT refused
+turn 1509 CHAT refused
+turn 1521 CHAT refused
+turn 1532 CHAT refused
+turn 1595 BMLLM: CHAT turn
+turn 1596 CHAT refused
+turn 1608 CHAT refused
+turn 1619 CHAT refused
+turn 1631 CHAT refused
+turn 1642 CHAT refused
+turn 1654 CHAT refused
+turn 1717 BMLLM: CHAT turn
+turn 1719 CHAT refused
+turn 1731 CHAT refused
+turn 1742 CHAT refused
+turn 1753 CHAT refused
+turn 1765 CHAT refused
+turn 1776 CHAT refused
+turn 1842 BMLLM: CHAT turn
+turns 69 context full 0
+chat rc=0
+phone back in Android
+FINISHED: soak rc=0 Thu Dec 24 01:35:58 +08 2026

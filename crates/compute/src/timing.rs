@@ -95,6 +95,41 @@ impl Backend for TimingBackend<'_> {
     ) {
         self.time(0, || self.inner.matvec(w, x, rows, out))
     }
+    fn begin_phase(&self, phase: crate::Phase) {
+        self.inner.begin_phase(phase);
+    }
+    fn takes_whole(&self, w: &WeightMatrix<'_>) -> bool {
+        self.inner.takes_whole(w)
+    }
+    fn shares(&self, w: &WeightMatrix<'_>) -> bool {
+        self.inner.shares(w)
+    }
+    // Starting and waiting count as matmul time.
+    fn start_matmul(
+        &self,
+        w: &WeightMatrix<'_>,
+        x: &[f32],
+        xq: Option<&[u8]>,
+        xq_k: Option<&[u8]>,
+        tokens: usize,
+    ) -> usize {
+        self.time(1, || self.inner.start_matmul(w, x, xq, xq_k, tokens))
+    }
+    fn finish_matmul(
+        &self,
+        w: &WeightMatrix<'_>,
+        x: &[f32],
+        xq: Option<&[u8]>,
+        xq_k: Option<&[u8]>,
+        tokens: usize,
+        out: &mut [f32],
+    ) -> bool {
+        self.time(1, || self.inner.finish_matmul(w, x, xq, xq_k, tokens, out))
+    }
+
+    fn lost(&self) -> bool {
+        self.inner.lost()
+    }
     fn quantize_row_q8_0(&self, x: &[f32], out: &mut [u8]) {
         self.time(2, || self.inner.quantize_row_q8_0(x, out))
     }

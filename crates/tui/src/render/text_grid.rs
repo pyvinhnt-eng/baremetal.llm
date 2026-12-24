@@ -38,6 +38,8 @@ struct Line {
     /// True when a word-break space was consumed at the soft wrap boundary
     /// (the row was full, so the separator could not be stored in a cell).
     break_space: bool,
+    /// Background over the whole width, behind cells of the default one.
+    band: u32,
 }
 
 impl Line {
@@ -46,6 +48,7 @@ impl Line {
             cells: vec![Cell::blank(fg, bg); cols],
             soft: false,
             break_space: false,
+            band: bg,
         }
     }
 
@@ -70,6 +73,7 @@ pub struct TextGrid {
     scroll_offset: usize,
     dirty: Vec<bool>,
     utf8: Utf8Decoder,
+    band: u32,
 }
 
 impl TextGrid {
@@ -96,7 +100,30 @@ impl TextGrid {
             scroll_offset: 0,
             dirty: vec![true; rows],
             utf8: Utf8Decoder::new(),
+            band: bg,
         }
+    }
+
+    /// Sets the background of the cursor's row and of every row begun from
+    /// now on.
+    pub fn set_band(&mut self, bg: u32) {
+        self.band = bg;
+        if let Some(line) = self.screen.get_mut(self.cursor_row) {
+            if line.band != bg {
+                line.band = bg;
+                self.mark_row(self.cursor_row);
+            }
+        }
+    }
+
+    /// The background of viewport row `row`.
+    pub fn row_band(&self, row: usize) -> u32 {
+        self.source_line(row).map_or(self.default_bg, |l| l.band)
+    }
+
+    /// Whether anything was written, also if it has scrolled away.
+    pub fn is_fresh(&self) -> bool {
+        self.cursor_row == 0 && self.cursor_col == 0 && self.history.is_empty()
     }
 
     pub fn cols(&self) -> usize {
@@ -158,7 +185,7 @@ impl TextGrid {
         while old_lines.last().is_some_and(|l| l.is_blank()) {
             old_lines.pop();
         }
-        let mut logical: Vec<Vec<Cell>> = Vec::new();
+        let mut logical: Vec<(u32, Vec<Cell>)> = Vec::new();
         let mut current: Vec<Cell> = Vec::new();
         for (i, line) in old_lines.iter().enumerate() {
             let take_len = if line.soft {
@@ -190,11 +217,12 @@ impl TextGrid {
                 current.push(Cell { ch: ' ', fg, bg });
             }
             if !line.soft || is_last {
-                logical.push(core::mem::take(&mut current));
+                logical.push((line.band, core::mem::take(&mut current)));
             }
         }
         let mut fresh = TextGrid::new(cols, rows, history_rows, self.default_fg, self.default_bg);
-        for (i, cells) in logical.iter().enumerate() {
+        for (i, (band, cells)) in logical.iter().enumerate() {
+            fresh.set_band(*band);
             for cell in cells {
                 if cell.ch == CONT || cell.ch == '\0' {
                     continue;
@@ -205,6 +233,7 @@ impl TextGrid {
                 fresh.newline_hard();
             }
         }
+        fresh.band = self.band;
         fresh.cursor_visible = self.cursor_visible;
         fresh.scroll_offset = 0;
         *self = fresh;
@@ -224,7 +253,9 @@ impl TextGrid {
                 .fill(Cell::blank(self.default_fg, self.default_bg));
             line.soft = false;
             line.break_space = false;
+            line.band = self.default_bg;
         }
+        self.band = self.default_bg;
         self.history.clear();
         self.cursor_row = 0;
         self.cursor_col = 0;
@@ -281,6 +312,11 @@ impl TextGrid {
         self.cursor_col = 0;
         if self.cursor_row + 1 < self.rows {
             self.cursor_row += 1;
+            let (row, band) = (self.cursor_row, self.band);
+            if self.screen.get(row).is_some_and(|l| l.band != band) {
+                self.screen[row].band = band;
+                self.mark_row(row);
+            }
             if self.cursor_visible {
                 self.mark_row(old_row);
                 self.mark_row(self.cursor_row);
@@ -345,6 +381,9 @@ impl TextGrid {
         self.cursor_row = self.rows - 1;
         self.cursor_col = 0;
         self.scroll_offset = 0;
+        if let Some(line) = self.screen.back_mut() {
+            line.band = self.band;
+        }
         self.mark_all();
     }
 
@@ -651,7 +690,7 @@ impl TextGrid {
             // The row background is filled once, then only cells with a
             // non-default background paint their own cell background before
             // the foreground mask is blitted (avoids per-glyph fills).
-            canvas.fill_rect(row_rect, default_bg);
+            canvas.fill_rect(row_rect, self.row_band(r));
             let mut cursor_cell: Option<(u32, Cell)> = None;
             {
                 let line = self.source_line(r);

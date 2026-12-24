@@ -7,6 +7,7 @@ use crate::capabilities::{
 use crate::fallback::FallbackPolicy;
 use crate::graph::{validate_graph, GraphIo, GraphOp, OpGraph};
 use crate::sync::{FenceId, FenceState, Submission, Timeout};
+use crate::tq1::{Tq1Q8KMatmul, Tq1Q8KWeight};
 
 /// Description of one weight matrix to prepare into backend-owned memory.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,9 +41,7 @@ impl WeightRequest {
                 "quantized matrix cols must be a multiple of 32",
             ));
         }
-        if matches!(self.weight_ty, DType::Q4_K | DType::Q5_K | DType::Q6_K)
-            && !self.cols.is_multiple_of(256)
-        {
+        if self.weight_ty.is_q8_k_activated() && !self.cols.is_multiple_of(256) {
             return Err(BackendError::InvalidArgument(
                 "K-quant matrix cols must be a multiple of 256",
             ));
@@ -255,6 +254,47 @@ pub trait AcceleratorBackend {
         let _ = data;
         Err(BackendError::UnsupportedCapability(
             "region-prepared weights not supported",
+        ))
+    }
+
+    /// Declares that this backend computes `TQ1_0` weights against
+    /// already-rotated `Q8_K` activations (see [`crate::tq1`]). Only a backend
+    /// returning true is offered such work; it must then implement the three
+    /// methods below. The default declares nothing.
+    fn tq1_q8_k(&self) -> bool {
+        false
+    }
+
+    /// Exact upper bound on the bytes [`Self::prepare_tq1_q8_k_weight`] will
+    /// commit, computed without allocating.
+    fn tq1_q8_k_weight_bytes(&self, request: &Tq1Q8KWeight) -> Result<u64, BackendError> {
+        let _ = request;
+        Err(BackendError::UnsupportedCapability(
+            "TQ1_0 with Q8_K activations not supported",
+        ))
+    }
+
+    /// Prepares one `TQ1_0` matrix into backend-owned memory. The handle's
+    /// `len_bytes` equals the reported bound and is released by [`Self::free`].
+    fn prepare_tq1_q8_k_weight(
+        &mut self,
+        request: &Tq1Q8KWeight,
+        data: &[u8],
+    ) -> Result<TensorHandle, BackendError> {
+        let _ = (request, data);
+        Err(BackendError::UnsupportedCapability(
+            "TQ1_0 with Q8_K activations not supported",
+        ))
+    }
+
+    /// Submits one ternary matmul. As for [`Self::submit_op`], an error means
+    /// nothing was accepted; otherwise the output is valid once the returned
+    /// fence completes, and the report must claim one backend op and no
+    /// fallback or numerical change.
+    fn submit_tq1_q8_k(&mut self, op: &Tq1Q8KMatmul<'_>) -> Result<Submission, BackendError> {
+        let _ = op;
+        Err(BackendError::UnsupportedCapability(
+            "TQ1_0 with Q8_K activations not supported",
         ))
     }
 

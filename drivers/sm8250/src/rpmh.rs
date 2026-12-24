@@ -157,6 +157,61 @@ pub fn cmd_db_entry(
     Err(RpmhError::NotFound)
 }
 
+/// Most levels one ARC resource has.
+pub const MAX_LEVELS: usize = 16;
+
+/// An ARC (power rail) resource: its address and its rising levels. The index
+/// of a level is what a vote carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ArcLevels {
+    pub addr: u32,
+    levels: [u16; MAX_LEVELS],
+    count: usize,
+}
+
+impl ArcLevels {
+    pub fn levels(&self) -> &[u16] {
+        &self.levels[..self.count]
+    }
+}
+
+/// Looks up an ARC resource (`"gfx.lvl"`, `"cx.lvl"`, `"mx.lvl"`). Its aux
+/// data is a list of 16-bit levels, starting at 0 (off) and padded with 0.
+pub fn cmd_db_levels(
+    size: usize,
+    mut read: impl FnMut(usize) -> u8,
+    name: &str,
+) -> Result<ArcLevels, RpmhError> {
+    let e = cmd_db_entry(size, &mut read, name)?;
+    if e.addr == 0
+        || e.aux_len < 4
+        || e.aux_len % 2 != 0
+        || e.aux_len > 2 * MAX_LEVELS
+        || e.aux_offset + e.aux_len > size
+    {
+        return Err(RpmhError::CmdDbInvalid);
+    }
+    let mut out = ArcLevels {
+        addr: e.addr,
+        levels: [0; MAX_LEVELS],
+        count: e.aux_len / 2,
+    };
+    for i in 0..out.count {
+        let at = e.aux_offset + 2 * i;
+        out.levels[i] = u16::from_le_bytes([read(at), read(at + 1)]);
+    }
+    let used = &out.levels[..out.count];
+    let last = used
+        .iter()
+        .rposition(|&l| l != 0)
+        .ok_or(RpmhError::CmdDbInvalid)?;
+    if used[0] != 0 || !used[..=last].is_sorted_by(|a, b| a < b) {
+        return Err(RpmhError::CmdDbInvalid);
+    }
+    out.count = last + 1;
+    Ok(out)
+}
+
 /// Register layout of one RSC hardware version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RscLayout {
@@ -376,6 +431,45 @@ mod tests {
         assert_eq!(
             cmd_db_lookup(only10.len(), |o| only10[o], "ldoc1"),
             Err(RpmhError::NotFound)
+        );
+    }
+
+    #[test]
+    fn cmd_db_levels_are_read_and_checked() {
+        // One entry whose aux data follows the entry table.
+        let build = |levels: &[u16]| {
+            let mut img = cmd_db_image(&[("cx.lvl", 0x30000)]);
+            let entry = HEADER_SIZE + 64;
+            let e = cmd_db_entry(img.len(), |o| img[o], "cx.lvl").unwrap();
+            let at = img.len().next_multiple_of(4);
+            img.resize(at, 0);
+            let base =
+                e.aux_offset - u16::from_le_bytes([img[entry + 22], img[entry + 23]]) as usize;
+            img[entry + 20..entry + 22].copy_from_slice(&(levels.len() as u16 * 2).to_le_bytes());
+            img[entry + 22..entry + 24].copy_from_slice(&((at - base) as u16).to_le_bytes());
+            img.extend(levels.iter().flat_map(|l| l.to_le_bytes()));
+            img
+        };
+        let get = |levels: &[u16]| {
+            let img = build(levels);
+            cmd_db_levels(img.len(), |o| img[o], "cx.lvl")
+        };
+        let l = get(&[0, 48, 64, 128, 0, 0]).unwrap();
+        assert_eq!((l.addr, l.levels()), (0x30000, &[0, 48, 64, 128][..]));
+        for bad in [
+            &[0, 0, 0][..],
+            &[16, 48],
+            &[0, 64, 48],
+            &[0, 48, 0, 64],
+            &[0],
+            &[0; 17],
+        ] {
+            assert_eq!(get(bad), Err(RpmhError::CmdDbInvalid), "{bad:?}");
+        }
+        let img = build(&[0, 48, 64]);
+        assert_eq!(
+            cmd_db_levels(img.len() - 1, |o| img[o], "cx.lvl"),
+            Err(RpmhError::CmdDbInvalid)
         );
     }
 

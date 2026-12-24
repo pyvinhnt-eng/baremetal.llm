@@ -1,0 +1,8 @@
+set -u; NDK=$HOME/Library/Android/sdk/ndk/28.2.13676358
+MK=$(xcrun -f make 2>/dev/null || echo $NDK/prebuilt/darwin-x86_64/bin/make)
+TC=(-G "Unix Makefiles" -DCMAKE_MAKE_PROGRAM=$MK -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 -DCMAKE_BUILD_TYPE=Release)
+R="-ffile-prefix-map=$PWD=. -ffile-prefix-map=$HOME=~"
+rm -rf icd-b b
+cmake -S icd -B icd-b "${TC[@]}" -DOPENCL_ICD_LOADER_HEADERS_DIR=$PWD/headers -DBUILD_TESTING=OFF >icd.log 2>&1 && cmake --build icd-b -j4 --target OpenCL >>icd.log 2>&1; ls icd-b/*.so || tail icd.log
+cmake -S src -B b "${TC[@]}" -DCMAKE_C_FLAGS="$R" -DCMAKE_CXX_FLAGS="$R" -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16 -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DGGML_OPENCL=ON -DGGML_OPENCL_TARGET_VERSION=200 -DGGML_OPENCL_EMBED_KERNELS=ON -DGGML_OPENCL_USE_ADRENO_KERNELS=ON -DOpenCL_INCLUDE_DIR=$PWD/headers -DOpenCL_LIBRARY=$PWD/icd-b/libOpenCL.so >cfg.log 2>&1; tail -3 cfg.log; grep -iE 'opencl|error|warn' cfg.log | head
+cmake --build b -j8 --target llama-bench >build.log 2>&1; echo "build rc=$?"; grep -E 'error|Error' build.log | head; ls -la b/bin

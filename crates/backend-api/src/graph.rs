@@ -288,7 +288,7 @@ fn validate_matrix(weight_ty: DType, rows: u32, cols: u32) -> Result<(), Backend
             "quantized matrix cols must be a multiple of 32",
         ));
     }
-    if matches!(weight_ty, DType::Q4_K | DType::Q5_K | DType::Q6_K) && !cols.is_multiple_of(256) {
+    if weight_ty.is_q8_k_activated() && !cols.is_multiple_of(256) {
         return Err(BackendError::InvalidArgument(
             "K-quant matrix cols must be a multiple of 256",
         ));
@@ -306,16 +306,11 @@ pub fn validate_graph(graph: &OpGraph<'_>) -> Result<(), BackendError> {
         op.validate()?;
         match *op {
             GraphOp::MatVec { weight_ty, q8, .. } | GraphOp::MatMul { weight_ty, q8, .. } => {
-                if matches!(
+                if (matches!(
                     weight_ty,
-                    DType::Q4_0
-                        | DType::Q8_0
-                        | DType::Q4_0x4
-                        | DType::Q8_0x4
-                        | DType::Q4_K
-                        | DType::Q5_K
-                        | DType::Q6_K
-                ) && q8.is_none()
+                    DType::Q4_0 | DType::Q8_0 | DType::Q4_0x4 | DType::Q8_0x4
+                ) || weight_ty.is_q8_k_activated())
+                    && q8.is_none()
                 {
                     return Err(BackendError::InvalidArgument(
                         "quantized matmul requires q8 activations",

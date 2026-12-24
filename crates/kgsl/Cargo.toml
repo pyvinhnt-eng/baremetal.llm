@@ -1,0 +1,15 @@
+[package]
+name = "kgsl"
+description = "The A650 through Android's KGSL driver: one submission at a time."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+adreno = { path = "../../drivers/adreno" }
+gpu-runner = { path = "../gpu-runner", features = ["std"] }
+
+[lints]
+workspace = true

@@ -121,7 +121,7 @@ pub fn repack_q4_0x4(
 
 /// Retags `w` as Q4_0x4 if it is a repacked tensor; errors if it is an
 /// eligible Q4_0 matrix that the proof does not cover.
-fn adopt(w: &mut WeightMatrix<'_>, proof: &Q4x4Repacked) -> Result<(), InferenceError> {
+pub(crate) fn adopt(w: &mut WeightMatrix<'_>, proof: &Q4x4Repacked) -> Result<(), InferenceError> {
     if w.ty() != GgmlType::Q4_0 || w.rows() < 4 {
         return Ok(());
     }

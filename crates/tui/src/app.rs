@@ -4,7 +4,7 @@
 use crate::commands::{self, Command};
 use crate::engine::{
     BenchRequest, BenchRunner, BenchStatus, CancelOutcome, Engine, EngineConfig, EngineError,
-    EngineStats, EngineStep, EngineStep::*, ReconfigError, ReconfigOutcome,
+    EngineStats, EngineStep, EngineStep::*, ReconfigError, ReconfigOutcome, StepSignal,
 };
 use crate::input::{
     ConfirmGesture, ConfirmOutcome, Gesture, KeyCap, PhysicalKeyboardState, UiAction,
@@ -18,6 +18,11 @@ use crate::model_host::{
 use crate::render::{intersect, Canvas, TextGrid, Theme, ThemeId};
 use crate::screens::{self, Layout, LayoutOptions};
 use crate::storage::{self, StorageSnapshot, StoreHost};
+mod history;
+mod web;
+
+pub(crate) use history::Resume;
+
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::format;
@@ -36,8 +41,12 @@ use telemetry::{
 };
 
 const LOG_CAPACITY: usize = 128;
+const TITLE_CHARS: usize = 64;
 const TRANSCRIPT_CAPACITY: usize = 1024;
 const HISTORY_ROWS: usize = 512;
+/// A touch that began this soon after Send is not a Stop: the two share a
+/// button.
+const STOP_GUARD_NS: u64 = 400_000_000;
 
 /// Top-level persistent navigation tabs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,10 +55,18 @@ pub enum Screen {
     Benchmark,
     System,
     Config,
+    /// The saved chats, opened from Chat.
+    History,
 }
 
 impl Screen {
-    pub const ALL: [Self; 4] = [Self::Chat, Self::Benchmark, Self::System, Self::Config];
+    pub const ALL: [Self; 5] = [
+        Self::Chat,
+        Self::Benchmark,
+        Self::System,
+        Self::Config,
+        Self::History,
+    ];
 
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -57,6 +74,7 @@ impl Screen {
             Self::Benchmark => "benchmark",
             Self::System => "system",
             Self::Config => "config",
+            Self::History => "history",
         }
     }
 }
@@ -491,6 +509,10 @@ pub(crate) enum HitAction {
     ChatClear,
     ChatFocusPrompt,
     ChatToggleTelemetry,
+    ChatMenu,
+    ChatLatest,
+    HistoryOpen(u32),
+    HistoryDelete(u32),
     ConfigSelect(usize),
     ConfigAdjust { index: usize, delta: i32 },
     Reboot,
@@ -523,6 +545,10 @@ impl HitAction {
             Self::ChatClear => String::from("chat_clear"),
             Self::ChatFocusPrompt => String::from("chat_prompt"),
             Self::ChatToggleTelemetry => String::from("chat_telem"),
+            Self::ChatMenu => String::from("chat_menu"),
+            Self::ChatLatest => String::from("chat_latest"),
+            Self::HistoryOpen(id) => format!("history_open_{id}"),
+            Self::HistoryDelete(id) => format!("history_delete_{id}"),
             Self::ConfigSelect(i) => format!("config_select_{i}"),
             Self::ConfigAdjust { index, delta } => format!("config_adjust_{index}_{delta}"),
             Self::Reboot => String::from("reboot"),
@@ -553,7 +579,45 @@ pub(crate) struct Hit {
     pub action: HitAction,
 }
 
+/// The text above the buttons, and how much of the prompt is read.
+type WaitLine = (String, Option<(usize, usize)>);
+
 /// Coordinating application state.
+/// A list still moving after a flick.
+#[derive(Clone, Copy, Debug)]
+struct Glide {
+    x: u32,
+    y: u32,
+    /// Pixels per second.
+    velocity: i64,
+    last_ns: u64,
+}
+
+const GLIDE_FRAME_NS: u64 = 33_000_000;
+const GLIDE_BUSY_FRAME_NS: u64 = 150_000_000;
+/// The speed falls by about two thirds in this time.
+const GLIDE_DECAY_NS: i64 = 400_000_000;
+/// Only a deliberate flick glides; an ordinary drag stops with the finger.
+const GLIDE_START_PX_S: i64 = 2_000;
+const GLIDE_STOP_PX_S: i64 = 80;
+const GLIDE_MAX_PX_S: i64 = 6_000;
+
+/// Quiet time after the last tap before the engine is reconfigured.
+const CONFIG_APPLY_DELAY_NS: u64 = 500_000_000;
+
+/// Buttons whose tap rules stay strict.
+fn is_destructive(action: HitAction) -> bool {
+    matches!(
+        action,
+        HitAction::ChatClear
+            | HitAction::HistoryDelete(_)
+            | HitAction::Reboot
+            | HitAction::ModelSelect
+            | HitAction::StorageClearHistory
+            | HitAction::StorageClearLogs
+    )
+}
+
 pub struct App {
     pub(crate) cfg: AppConfig,
     pub(crate) screen: Screen,
@@ -585,6 +649,37 @@ pub struct App {
     pub(crate) bench_notice: Option<String>,
     pub(crate) log: VecDeque<String>,
     pub(crate) system_scroll: usize,
+    /// Touch slot holding a key of the on-screen keyboard.
+    key_slot: Option<u8>,
+    /// What the System page showed at the last redraw.
+    system_shown: Option<String>,
+    /// Settings before the first unapplied tap, and when to apply.
+    apply_due: Option<(Settings, u64)>,
+    wait_shown: Option<WaitLine>,
+    /// The toolbar shows Clear and Details.
+    pub(crate) chat_menu: bool,
+    latest_shown: bool,
+    /// When the prompt was sent, and when a finger last went down.
+    sent_ns: u64,
+    touched_ns: Option<u64>,
+    /// The web page's address and code, for the System page.
+    pub(crate) web_line: Option<String>,
+    /// Goes with the next message.
+    media: Option<crate::engine::Media>,
+    /// The steps are those of a speech, not of a reply.
+    speaking: bool,
+    /// The last speech as a WAV file, and how many there were.
+    said: Option<Vec<u8>>,
+    said_count: u32,
+    chats: Vec<persist::ConversationInfo>,
+    history_notice: Option<String>,
+    pub(crate) history_scroll: usize,
+    /// Set while the model does not hold the open chat.
+    resume: Option<Resume>,
+    last_stamp: u64,
+    /// The prompt progress a frame has been left for.
+    announced: Option<(usize, usize)>,
+    glide: Option<Glide>,
     pub(crate) telemetry_expanded: bool,
     pub(crate) keycaps: Vec<KeyCap>,
     keyboard: Option<VirtualKeyboard>,
@@ -641,6 +736,21 @@ impl fmt::Debug for App {
             .field("bench_status", &self.bench_status)
             .finish_non_exhaustive()
     }
+}
+
+/// Begins a chat line: a message gets its own background, and an empty row
+/// before it.
+fn begin_block(grid: &mut TextGrid, role: ChatRole, theme: &Theme) {
+    let band = match role {
+        ChatRole::User => theme.user_band(),
+        ChatRole::Assistant => theme.reply_band(),
+        ChatRole::Meta | ChatRole::Warning | ChatRole::Error => theme.background,
+    };
+    if band != theme.background && !grid.is_fresh() {
+        grid.set_band(theme.background);
+        grid.write_styled("\n", theme.text, theme.background);
+    }
+    grid.set_band(band);
 }
 
 fn union_rect(a: Rect, b: Rect) -> Rect {
@@ -771,6 +881,26 @@ impl App {
             bench_notice: None,
             log,
             system_scroll: 0,
+            key_slot: None,
+            system_shown: None,
+            apply_due: None,
+            wait_shown: None,
+            chat_menu: false,
+            latest_shown: false,
+            sent_ns: 0,
+            touched_ns: None,
+            web_line: None,
+            media: None,
+            speaking: false,
+            said: None,
+            said_count: 0,
+            chats: Vec::new(),
+            history_notice: None,
+            history_scroll: 0,
+            resume: None,
+            last_stamp: 0,
+            announced: None,
+            glide: None,
             telemetry_expanded: false,
             keycaps: Vec::new(),
             keyboard: None,
@@ -841,6 +971,11 @@ impl App {
     /// Number of dirty rectangles presented by the most recent `render` call.
     pub fn last_present_count(&self) -> usize {
         self.last_present_count
+    }
+
+    /// The text of the conversation's lines, for tests.
+    pub fn debug_chat_lines(&self) -> impl Iterator<Item = &str> {
+        self.chat.lines.iter().map(|line| line.text.as_str())
     }
 
     /// Debug dump of current hit rectangles for scripted QEMU scenarios.
@@ -1278,7 +1413,7 @@ impl App {
         self.chat.grid.clear();
         self.chat.prompt.clear();
         self.chat.cursor = 0;
-        self.current_conversation = None;
+        self.set_current_chat(None);
         self.thermal_prompt_queued = false;
         self.command_clear_until = None;
         self.confirm.cancel();
@@ -1423,23 +1558,32 @@ impl App {
     }
 
     fn persist_current_conversation(&mut self) {
-        let Some(record) = self.current_conversation.clone() else {
+        self.sync_chat_tokens();
+        // Without a number it would replace another chat.
+        let Some(record) = self.current_conversation.clone().filter(|r| r.id != 0) else {
             return;
         };
         self.persist_record("conversation", move |store| {
-            storage::save_conversation(store, &record)
+            storage::save_conversation(store, &record, None)
         });
     }
 
     fn begin_persisted_turn(&mut self, prompt: &str) {
         if self.current_conversation.is_none() {
-            let id = self.allocate_conversation_id().unwrap_or(1);
+            let id = match self.cfg.store_host {
+                Some(_) => self.allocate_conversation_id().unwrap_or(0),
+                None => 1,
+            };
             let template = match self.model_chat_template() {
                 "chatml" => ChatTemplate::ChatMl,
                 "zephyr" => ChatTemplate::Zephyr,
                 _ => ChatTemplate::Raw,
             };
-            let title: String = prompt.chars().take(48).collect();
+            let title: String = prompt
+                .chars()
+                .map(|ch| if ch.is_control() { ' ' } else { ch })
+                .take(TITLE_CHARS)
+                .collect();
             self.current_conversation = Some(persist::ConversationRecord::new_chat(
                 id,
                 title,
@@ -1449,9 +1593,10 @@ impl App {
                 self.now_ns,
             ));
         }
+        let stamp = self.next_stamp();
         if let Some(record) = self.current_conversation.as_mut() {
             record.model_id = self.selected_model_id.clone();
-            record.updated = self.now_ns;
+            record.updated = stamp;
             record.messages.push(persist::Message {
                 role: persist::Role::User,
                 text: String::from(prompt),
@@ -1473,7 +1618,6 @@ impl App {
             if let Some(last) = record.messages.last_mut() {
                 last.text.push_str(text);
             }
-            record.updated = self.now_ns;
         }
     }
 
@@ -1504,7 +1648,7 @@ impl App {
             record.id,
             record.messages.len()
         ));
-        self.current_conversation = Some(record);
+        self.set_current_chat(Some(record));
     }
 
     /// Restores settings/theme, model selection and the most recently updated
@@ -1527,6 +1671,8 @@ impl App {
         };
         self.restored_from_storage = true;
         self.restored_conversation_count = restored.conversations.len();
+        let stamps = restored.conversations.iter().map(|record| record.updated);
+        self.last_stamp = stamps.max().unwrap_or(0);
         for issue in restored.issues {
             self.push_log(&format!("persist: {}", issue));
         }
@@ -1876,6 +2022,11 @@ impl App {
         self.mark_prompt();
     }
 
+    /// Adds a line under the reply saying why it ended.
+    pub fn note_reply_end(&mut self, line: &str) {
+        self.append_line(ChatRole::Warning, line);
+    }
+
     /// Takes the pending platform request (reboot) raised by an on-screen
     /// control; the kernel loop carries it out.
     pub fn take_system_request(&mut self) -> Option<crate::input::SystemRequest> {
@@ -1916,19 +2067,81 @@ impl App {
         }
     }
 
+    /// The line above the composer while a prompt waits to be sent or is being
+    /// read. It says
+    /// "cooling down" only with a real sensor reading, like the notice.
+    fn wait_line_now(&self) -> Option<WaitLine> {
+        let remaining = self.thermal_cooldown_remaining_ns(self.now_ns);
+        if !self.thermal_prompt_queued || remaining == 0 {
+            if let Some((read, total)) = self.prompt_progress() {
+                let text = format!("Reading your message {read}/{total}");
+                return Some((text, Some((read, total))));
+            }
+            let why = self.read_only_reason()?;
+            return Some((format!("Read only: {why}"), None));
+        }
+        let secs = remaining.saturating_add(999_999_999) / 1_000_000_000;
+        let why = if self.cfg.thermal.is_some() && self.temp_mc.is_some() {
+            "Cooling down"
+        } else {
+            "Waiting between answers"
+        };
+        Some((format!("{why}, sends in {secs} s"), None))
+    }
+
+    pub(crate) fn wait_line(&self) -> Option<(&str, Option<(usize, usize)>)> {
+        self.wait_shown
+            .as_ref()
+            .map(|(text, progress)| (text.as_str(), *progress))
+    }
+
+    pub(crate) fn prompt_progress(&self) -> Option<(usize, usize)> {
+        self.cfg.engine()?.prompt_progress()
+    }
+
+    pub(crate) fn latest_shown(&self) -> bool {
+        self.latest_shown
+    }
+
+    pub(crate) fn keyboard_shown(&self) -> bool {
+        !self.keyboard_hidden && !self.physical_keyboard
+    }
+
+    pub(crate) fn history_notice(&self) -> Option<&str> {
+        self.history_notice.as_deref()
+    }
+
+    /// Whether the chats are lost at a restart.
+    pub(crate) fn chats_are_volatile(&self) -> bool {
+        self.cfg
+            .store_host
+            .as_ref()
+            .is_some_and(|h| h.is_volatile())
+    }
+
     pub fn thermal_prompt_queued(&self) -> bool {
         self.thermal_prompt_queued
     }
 
     pub fn navigate(&mut self, screen: Screen) {
         if self.screen != screen {
+            self.flush_config();
             let msg = format!("ui: open {}", screen.as_str());
             self.screen = screen;
             self.drag_accum = 0;
+            self.key_slot = None;
+            self.glide = None;
+            if let Some(kb) = self.keyboard.as_mut() {
+                kb.press_cancel();
+            }
             self.confirm.cancel();
             self.dirty_full = true;
             if screen == Screen::System {
                 self.system_scroll = 0;
+            }
+            if screen == Screen::History {
+                self.history_scroll = 0;
+                self.refresh_history();
             }
             self.push_log(&msg);
         }
@@ -2017,8 +2230,7 @@ impl App {
     fn mark_prompt(&mut self) {
         if self.screen == Screen::Chat {
             if let Some(layout) = self.last_layout {
-                let r = layout.plan.composer;
-                self.mark_rect(r);
+                self.mark_rect(layout.plan.composer);
             } else {
                 self.dirty_full = true;
             }
@@ -2065,8 +2277,16 @@ impl App {
     }
 
     fn refresh_stats(&mut self) {
+        let mut backend = None;
         if let Some(engine) = self.cfg.engine() {
             self.stats = engine.stats();
+            backend = engine.active_backend_name();
+        }
+        if let Some(name) = backend {
+            if name != self.active_backend_name {
+                self.active_backend_name = String::from(name);
+                self.mark_status();
+            }
         }
     }
 
@@ -2240,13 +2460,24 @@ impl App {
         }
     }
 
+    /// Marks the System page only if it would look different.
+    fn mark_system_if_changed(&mut self) {
+        let same = self.last_layout.is_some_and(|layout| {
+            screens::system::shown_text(self, &layout)
+                .is_some_and(|text| Some(text) == self.system_shown)
+        });
+        if !same {
+            self.mark_content_or_full();
+        }
+    }
+
     fn mark_telemetry_regions(&mut self) {
         if self.last_layout.is_none() {
             self.dirty_full = true;
             return;
         }
         match self.screen {
-            Screen::System => self.mark_content_or_full(),
+            Screen::System => self.mark_system_if_changed(),
             Screen::Chat => {
                 self.mark_chat_metrics();
                 if let Some(layout) = self.last_layout {
@@ -2283,6 +2514,7 @@ impl App {
             text: String::from(text),
             struck: false,
         });
+        self.begin_line(role);
         let theme = self.theme();
         let fg = role.color(&theme);
         let bg = theme.background;
@@ -2291,13 +2523,26 @@ impl App {
         self.mark_chat_grid();
     }
 
+    /// [`begin_block`] on the shown grid, for a line of `role`.
+    fn begin_line(&mut self, role: ChatRole) {
+        let theme = self.theme();
+        let offset = self.chat.grid.scroll_offset();
+        let before = self.chat.grid.history_len();
+        begin_block(&mut self.chat.grid, role, &theme);
+        if offset > 0 {
+            let added = self.chat.grid.history_len().saturating_sub(before);
+            self.chat.grid.scroll_up(offset.saturating_add(added));
+        }
+    }
+
     fn rebuild_chat_grid(&mut self) {
         let theme = self.theme();
         let (cols, rows) = self
             .last_layout
             .map(|l| {
+                let text = screens::chat::text_rect(l.plan.conversation, l.font_w);
                 (
-                    (l.plan.conversation.w / l.font_w.max(1)).max(1) as usize,
+                    (text.w / l.font_w.max(1)).max(1) as usize,
                     (l.plan.conversation.h / l.font_h.max(1)).max(1) as usize,
                 )
             })
@@ -2315,6 +2560,10 @@ impl App {
             } else {
                 theme.background
             };
+            if line.text.is_empty() && line.role == ChatRole::Assistant && i + 1 < n {
+                continue;
+            }
+            begin_block(&mut grid, line.role, &theme);
             if !line.text.is_empty() {
                 grid.write_styled(&line.text, fg, bg);
             }
@@ -2354,7 +2603,7 @@ impl App {
         self.chat.cursor = 0;
         self.chat.streaming = false;
         self.chat.grid.set_cursor_visible(false);
-        self.current_conversation = None;
+        self.set_current_chat(None);
         self.confirm.cancel();
         self.command_clear_until = None;
         self.mark_chat_grid();
@@ -2376,7 +2625,7 @@ impl App {
         self.chat.cursor = 0;
         self.chat.streaming = false;
         self.chat.grid.set_cursor_visible(false);
-        self.current_conversation = None;
+        self.set_current_chat(None);
         self.thermal_prompt_queued = false;
         self.command_clear_until = None;
         self.confirm.cancel();
@@ -2395,6 +2644,8 @@ impl App {
     }
 
     fn submit_prompt(&mut self) {
+        // A prompt never runs with a setting that is shown but not applied.
+        self.flush_config();
         if self.chat.prompt.is_empty() {
             return;
         }
@@ -2420,6 +2671,10 @@ impl App {
             self.handle_command_line(trimmed);
             return;
         }
+        if let Some(why) = self.read_only_reason() {
+            self.say_read_only(&why);
+            return;
+        }
         if self.thermal_cooldown_remaining_ns(self.now_ns) > 0 {
             if !self.thermal_prompt_queued {
                 self.thermal_prompt_queued = true;
@@ -2437,7 +2692,13 @@ impl App {
             self.chat.lines.remove(0);
         }
         let theme = self.theme();
-        let user_line = format!("> {}", prompt);
+        let media = self.media.take();
+        let shown = match &media {
+            Some(crate::engine::Media::Picture(_)) => "[picture] ",
+            Some(crate::engine::Media::Sound(_)) => "[sound] ",
+            None => "",
+        };
+        let user_line = format!("> {shown}{prompt}");
         self.append_line(ChatRole::User, &user_line);
         // Begin an assistant line (no newline yet); streaming tokens append.
         if self.chat.lines.len() >= TRANSCRIPT_CAPACITY {
@@ -2451,16 +2712,24 @@ impl App {
         // The engine may have been replaced by a model switch since the
         // setting changed; apply it to every turn.
         let policy = self.history_policy();
+        let restored = self.restore_to_engine();
         let started = match self.cfg.engine_mut() {
+            Some(_) if restored.is_err() => restored,
             Some(engine) => {
                 engine.set_thinking(self.settings.thinking);
                 engine.set_thinking_history(policy);
-                engine.start(&prompt, self.now_ns)
+                match media {
+                    Some(media) => engine.start_with(media, &prompt, self.now_ns),
+                    None => engine.start(&prompt, self.now_ns),
+                }
             }
             None => Err(EngineError::LoadFailed("no model ready")),
         };
         match started {
             Ok(()) => {
+                self.resume = None;
+                self.sent_ns = self.now_ns;
+                self.begin_line(ChatRole::Assistant);
                 self.engine_active = true;
                 self.chat.streaming = true;
                 self.chat.grid.set_cursor_visible(true);
@@ -2476,6 +2745,12 @@ impl App {
                 self.chat.lines.pop();
                 let line = format!("error: {}", err.message());
                 self.append_line(ChatRole::Error, &line);
+                if err == EngineError::ContextExhausted {
+                    self.append_line(
+                        ChatRole::Meta,
+                        "(not sent: the context is full; /new starts a new chat)",
+                    );
+                }
                 let msg = format!("chat: start failed: {}", err.message());
                 self.push_log(&msg);
                 self.chat.streaming = false;
@@ -2495,6 +2770,11 @@ impl App {
             engine.cancel();
         }
         self.engine_active = false;
+        if core::mem::take(&mut self.speaking) {
+            self.push_log("speech: cancelled");
+            self.mark_prompt();
+            return;
+        }
         self.chat.grid.set_cursor_visible(false);
         self.chat.streaming = false;
         self.finish_cancelled_turn();
@@ -2506,8 +2786,8 @@ impl App {
             {
                 record.messages.pop();
             }
-            record.updated = self.now_ns;
         }
+        self.drop_unsent_message();
         self.persist_current_conversation();
         self.refresh_stats();
         self.sampler.reset();
@@ -2642,6 +2922,7 @@ impl App {
                     .or(self.active_config.map(|c| c.max_new_tokens))
                     .unwrap_or(0);
                 let label = if limit > 0 && generated >= limit {
+                    self.note_reply_end("(reply limit reached)");
                     format!("[end: limit {}]", limit)
                 } else {
                     String::from("[end: EOS]")
@@ -2659,11 +2940,17 @@ impl App {
                 self.chat.grid.set_cursor_visible(false);
                 if err == EngineError::Cancelled {
                     self.finish_cancelled_turn();
+                    self.drop_unsent_message();
                 } else {
                     let fg = theme.error;
                     self.write_grid_keep_scroll("\n", fg, bg);
                     let line = format!("error: {}", err.message());
                     self.append_line(ChatRole::Error, &line);
+                    if err == EngineError::ContextExhausted {
+                        self.note_reply_end(
+                            "(reply stopped: the context is full; /new starts a new chat)",
+                        );
+                    }
                     let msg = format!("chat: engine error: {}", err.message());
                     self.push_log(&msg);
                 }
@@ -2906,7 +3193,20 @@ impl App {
         }
     }
 
-    fn try_reconfigure(&mut self, previous: Settings) -> bool {
+    fn try_reconfigure(&mut self, mut previous: Settings) -> bool {
+        // Settings that were still waiting are applied with these: a rejection
+        // goes back to the last values the engine accepted.
+        if let Some((before, _)) = self.apply_due.take() {
+            previous = self.settings.clone();
+            previous.context_len = before.context_len;
+            previous.max_new_tokens = before.max_new_tokens;
+            previous.workers = before.workers;
+            previous.backend = before.backend;
+            previous.temperature = before.temperature;
+            previous.top_k = before.top_k;
+            previous.top_p = before.top_p;
+            previous.seed = before.seed;
+        }
         self.reconfig_epoch = self.reconfig_epoch.wrapping_add(1);
         let next = self.engine_config_from_settings();
         let outcome = match self.cfg.engine_mut() {
@@ -2968,6 +3268,9 @@ impl App {
             Err(err) => {
                 let msg = err.message();
                 self.settings = previous;
+                if let Some(config) = self.cfg.engine().and_then(|engine| engine.config()) {
+                    self.active_config = Some(config);
+                }
                 self.reconfig_status = Some(ReconfigStatus {
                     message: format!("change rejected: {} (previous config kept)", msg),
                     error: true,
@@ -2979,7 +3282,34 @@ impl App {
         }
     }
 
+    /// Changes a setting and applies it at once.
+    #[cfg(test)]
     pub(crate) fn adjust_setting(&mut self, setting: Setting, delta: i32) -> bool {
+        self.change_setting(setting, delta, false)
+    }
+
+    /// A tap or key on a control: the value changes at once, the engine is
+    /// reconfigured once the taps stop. Rebuilding a session takes long, and
+    /// taps made meanwhile are queued, not lost.
+    fn adjust_setting_later(&mut self, setting: Setting, delta: i32) -> bool {
+        // While answering, the engine refuses at once, as before.
+        self.change_setting(setting, delta, !self.engine_active)
+    }
+
+    /// Applies settings that are still waiting. Called after a pause in the
+    /// taps, on leaving the page, and before anything uses the engine.
+    fn flush_config(&mut self) {
+        if self.apply_due.is_none() {
+            return;
+        }
+        let current = self.settings.clone();
+        // Takes `apply_due`, which holds what to go back to on a rejection.
+        self.try_reconfigure(current);
+        self.persist_settings();
+        self.sync_reconfig_notice();
+    }
+
+    fn change_setting(&mut self, setting: Setting, delta: i32, later: bool) -> bool {
         if delta == 0 {
             return false;
         }
@@ -3140,7 +3470,19 @@ impl App {
                 }
             }
         }
-        if engine_changed {
+        if engine_changed && later {
+            let before = self
+                .apply_due
+                .take()
+                .map_or_else(|| previous.clone(), |(before, _)| before);
+            self.apply_due = Some((before, self.now_ns.saturating_add(CONFIG_APPLY_DELAY_NS)));
+            self.reconfig_status = Some(ReconfigStatus {
+                message: String::from("applying..."),
+                error: false,
+                pending: false,
+            });
+            self.dirty_full = true;
+        } else if engine_changed {
             let ok = self.try_reconfigure(previous.clone());
             if !ok {
                 // try_reconfigure already restored previous on rejection and
@@ -3153,6 +3495,7 @@ impl App {
                 self.dirty_full = true;
             }
             if self.settings != previous
+                && !(engine_changed && later)
                 && !matches!(
                     setting,
                     Setting::Theme | Setting::Thinking | Setting::ThinkingHistory
@@ -3169,6 +3512,7 @@ impl App {
     // ------------------------------------------------------------ benchmark
 
     fn start_bench(&mut self) {
+        self.flush_config();
         if matches!(self.bench_status, BenchStatus::Running { .. }) || self.engine_active {
             return;
         }
@@ -3204,6 +3548,8 @@ impl App {
             ui_enabled: self.settings.ui_enabled,
             sampler: self.settings.sampler_config(),
         };
+        // The benchmark's session is made in its first step.
+        self.lend_engine_memory(true);
         let started = match self.cfg.bench_mut() {
             Some(bench) => bench.start(&request),
             None => Err(String::from("N/A (no benchmark runner configured)")),
@@ -3222,12 +3568,19 @@ impl App {
                 self.push_log("bench: started");
             }
             Err(msg) => {
+                self.lend_engine_memory(false);
                 let line = format!("bench: failed: {}", msg);
                 self.push_log(&line);
                 self.bench_status = BenchStatus::Failed(msg);
             }
         }
         self.dirty_full = true;
+    }
+
+    fn lend_engine_memory(&mut self, lend: bool) {
+        if let Some(engine) = self.cfg.engine_mut() {
+            engine.lend_memory(lend);
+        }
     }
 
     fn cancel_bench(&mut self) {
@@ -3237,18 +3590,22 @@ impl App {
         if let Some(bench) = self.cfg.bench_mut() {
             bench.cancel();
         }
+        self.lend_engine_memory(false);
         self.bench_status = BenchStatus::Cancelled;
         self.push_log("bench: cancelled");
         self.dirty_full = true;
     }
 
-    fn step_bench(&mut self, now_ns: u64) {
+    fn step_bench(&mut self, now_ns: u64, cancel: &mut dyn FnMut() -> bool) {
         let old = self.bench_status.clone();
         let next = match self.cfg.bench_mut() {
-            Some(bench) => bench.step(now_ns),
+            Some(bench) => bench.step_polled(now_ns, cancel),
             None => BenchStatus::Failed(String::from("N/A (no benchmark runner configured)")),
         };
         if next != old {
+            if !matches!(next, BenchStatus::Running { .. }) {
+                self.lend_engine_memory(false);
+            }
             match &next {
                 BenchStatus::Finished(_) => self.push_log("bench: complete"),
                 BenchStatus::Failed(msg) => {
@@ -3304,7 +3661,10 @@ impl App {
                 }
             }
             HitAction::ChatStop => {
-                if self.screen == Screen::Chat {
+                // The second tap of a double tap on Send.
+                let guard = self.sent_ns.saturating_add(STOP_GUARD_NS);
+                let too_soon = self.engine_active && self.touched_ns.is_some_and(|t| t < guard);
+                if self.screen == Screen::Chat && !too_soon {
                     self.on_action(UiAction::Cancel);
                 }
             }
@@ -3333,7 +3693,7 @@ impl App {
                         ConfirmOutcome::Armed | ConfirmOutcome::ExpiredAndArmed => {
                             let msg = "clear: tap Clear again to confirm";
                             self.push_log(msg);
-                            self.mark_prompt();
+                            self.mark_rect(clear_rect);
                         }
                         _ => {}
                     }
@@ -3354,6 +3714,23 @@ impl App {
                     self.dirty_full = true;
                 }
             }
+            HitAction::ChatMenu => {
+                self.chat_menu = !self.chat_menu;
+                self.confirm.cancel();
+                self.dirty_full = true;
+            }
+            HitAction::ChatLatest => {
+                self.stop_glide();
+                self.chat.grid.scroll_to_bottom();
+                self.dirty_full = true;
+            }
+            HitAction::HistoryOpen(id) => self.open_chat(id),
+            HitAction::HistoryDelete(id) => {
+                let button = self.hits.iter().rev().find(|h| h.action == action);
+                if let Some(button) = button.map(|h| h.rect) {
+                    self.tap_delete_chat(id, button);
+                }
+            }
             HitAction::ConfigSelect(index) => {
                 if self.screen == Screen::Config {
                     self.config_selected = index;
@@ -3364,7 +3741,7 @@ impl App {
                 if self.screen == Screen::Config {
                     self.config_selected = index;
                     if let Some(setting) = screens::config::row_setting(index) {
-                        self.adjust_setting(setting, delta);
+                        self.adjust_setting_later(setting, delta);
                     }
                 }
             }
@@ -3393,7 +3770,7 @@ impl App {
                 if self.screen == Screen::Benchmark {
                     self.bench_selected = index;
                     if let Some(setting) = screens::benchmark::row_setting(index) {
-                        self.adjust_setting(setting, delta);
+                        self.adjust_setting_later(setting, delta);
                     }
                 }
             }
@@ -3498,6 +3875,219 @@ impl App {
         }
     }
 
+    /// Records the Send button, which is Stop during a reply. The other
+    /// buttons change only with a full redraw.
+    pub(crate) fn set_send_button(&mut self, rect: Rect, action: HitAction) {
+        let send = |a| matches!(a, HitAction::ChatSend | HitAction::ChatStop);
+        match self.hits.iter_mut().find(|h| send(h.action)) {
+            Some(hit) if hit.action != action => {
+                *hit = Hit { rect, action };
+                self.hits_epoch = self.hits_epoch.wrapping_add(1);
+            }
+            Some(_) => {}
+            None => self.hit(rect, action),
+        }
+    }
+
+    /// Copies the keyboard's key state for drawing and marks it dirty.
+    fn keyboard_changed(&mut self) {
+        if let Some(kb) = self.keyboard.as_ref() {
+            if !self.keycaps_external {
+                self.keycaps.clear();
+                self.keycaps.extend_from_slice(kb.keycaps());
+            }
+        }
+        self.mark_chat_keyboard_or_full();
+    }
+
+    /// A finger went down at `(x, y)`. Returns true if it is on the on-screen
+    /// keyboard, which then owns that finger: the key lights up now and is
+    /// entered on release. A key still held by the other finger is entered
+    /// first (rollover).
+    pub fn key_touch_down(&mut self, slot: u8, x: u32, y: u32, t_ns: u64) -> bool {
+        let on_keyboard = self.screen == Screen::Chat
+            && !self.keyboard_hidden
+            && self
+                .keyboard
+                .as_ref()
+                .is_some_and(|kb| screens::contains(kb.rect(), x, y) && kb.rect().h > 0);
+        if !on_keyboard {
+            return false;
+        }
+        self.cancel_touch_confirmation();
+        self.command_clear_until = None;
+        if self.key_slot.take().is_some() {
+            if let Some(action) = self.keyboard.as_mut().and_then(|kb| kb.press_commit(t_ns)) {
+                self.on_action(action);
+            }
+        }
+        if let Some(kb) = self.keyboard.as_mut() {
+            if kb.press_start(x, y, t_ns) {
+                self.key_slot = Some(slot);
+            }
+        }
+        self.keyboard_changed();
+        true
+    }
+
+    /// The finger in `slot` moved; only the one holding a key matters.
+    pub fn key_touch_move(&mut self, slot: u8, x: u32, y: u32) {
+        if self.key_slot != Some(slot) {
+            return;
+        }
+        if !self.keyboard.as_mut().is_some_and(|kb| kb.press_move(x, y)) {
+            self.key_slot = None;
+            self.keyboard_changed();
+        }
+    }
+
+    /// The finger in `slot` lifted.
+    pub fn key_touch_up(&mut self, slot: u8, x: u32, y: u32, t_ns: u64) {
+        if self.key_slot != Some(slot) {
+            return;
+        }
+        self.key_slot = None;
+        let action = self
+            .keyboard
+            .as_mut()
+            .and_then(|kb| kb.press_end(x, y, t_ns));
+        self.keyboard_changed();
+        if let Some(action) = action {
+            self.on_action(action);
+        }
+    }
+
+    /// True if a tap at `(x, y)` would hit a button that destroys something.
+    pub fn is_destructive_at(&self, x: u32, y: u32) -> bool {
+        self.hits
+            .iter()
+            .rev()
+            .find(|hit| screens::contains(hit.rect, x, y))
+            .is_some_and(|hit| is_destructive(hit.action))
+    }
+
+    /// Scrolls the list under `(x, y)` by a vertical finger movement, in
+    /// whole text lines; the remainder is carried over.
+    fn scroll_drag(&mut self, x: u32, y: u32, dy: i32) {
+        let Some(layout) = self.last_layout else {
+            return;
+        };
+        let fh = layout.font_h.max(1) as i32;
+        match self.screen {
+            Screen::Chat => {
+                if screens::contains(layout.plan.conversation, x, y) && dy != 0 {
+                    self.drag_accum = self.drag_accum.saturating_add(dy);
+                    let mut changed = false;
+                    while self.drag_accum >= fh {
+                        self.drag_accum -= fh;
+                        self.chat.grid.scroll_up(1);
+                        changed = true;
+                    }
+                    while self.drag_accum <= -fh {
+                        self.drag_accum += fh;
+                        self.chat.grid.scroll_down(1);
+                        changed = true;
+                    }
+                    if changed {
+                        let conv = layout.plan.conversation;
+                        self.mark_rect(conv);
+                    }
+                }
+            }
+            Screen::System => {
+                // Swipe up (dy negative) reveals later content, swipe
+                // down returns towards the top.
+                self.drag_accum = self.drag_accum.saturating_add(dy);
+                while self.drag_accum >= fh {
+                    self.drag_accum -= fh;
+                    self.system_scroll = self.system_scroll.saturating_sub(1);
+                    self.dirty_full = true;
+                }
+                while self.drag_accum <= -fh {
+                    self.drag_accum += fh;
+                    self.system_scroll = self.system_scroll.saturating_add(1);
+                    self.dirty_full = true;
+                }
+            }
+            Screen::Benchmark => {
+                if self.bench_show_results && dy != 0 {
+                    self.drag_accum = self.drag_accum.saturating_add(dy);
+                    while self.drag_accum >= fh {
+                        self.drag_accum -= fh;
+                        self.bench_scroll = self.bench_scroll.saturating_add(1);
+                        self.dirty_full = true;
+                    }
+                    while self.drag_accum <= -fh {
+                        self.drag_accum += fh;
+                        self.bench_scroll = self.bench_scroll.saturating_sub(1);
+                        self.dirty_full = true;
+                    }
+                }
+            }
+            Screen::History => {
+                let max = screens::history::max_scroll(&layout, self.chats.len());
+                self.drag_accum = self.drag_accum.saturating_add(dy);
+                let rows = self.drag_accum / (3 * fh);
+                self.drag_accum -= rows * 3 * fh;
+                let old = self.history_scroll;
+                self.history_scroll = old.saturating_add_signed(-rows as isize).min(max);
+                self.dirty_full |= old != self.history_scroll;
+            }
+            Screen::Config => {}
+        }
+    }
+
+    /// Lets the list under `(x, y)` carry on scrolling after a flick at
+    /// `velocity` pixels per second (positive is downwards).
+    pub fn start_glide(&mut self, x: u32, y: u32, velocity: i64, now_ns: u64) {
+        let velocity = velocity.clamp(-GLIDE_MAX_PX_S, GLIDE_MAX_PX_S);
+        self.glide = (velocity.abs() >= GLIDE_START_PX_S).then_some(Glide {
+            x,
+            y,
+            velocity,
+            last_ns: now_ns,
+        });
+    }
+
+    /// A finger went down.
+    pub fn touch_down(&mut self, t_ns: u64) {
+        self.touched_ns = Some(t_ns);
+        self.stop_glide();
+    }
+
+    /// Any glide ends where it is.
+    pub fn stop_glide(&mut self) {
+        self.glide = None;
+    }
+
+    pub fn is_gliding(&self) -> bool {
+        self.glide.is_some()
+    }
+
+    /// Advances the glide, losing speed steadily. While the model is answering
+    /// it redraws less often, so that it does not take time from the tokens.
+    fn tick_glide(&mut self, now_ns: u64) {
+        let Some(mut glide) = self.glide else {
+            return;
+        };
+        let interval = if self.engine_active {
+            GLIDE_BUSY_FRAME_NS
+        } else {
+            GLIDE_FRAME_NS
+        };
+        let elapsed = now_ns.saturating_sub(glide.last_ns);
+        if elapsed < interval {
+            return;
+        }
+        // A long step must not turn into one long jump.
+        let dt = elapsed.min(GLIDE_BUSY_FRAME_NS) as i64;
+        let distance = glide.velocity * dt / 1_000_000_000;
+        glide.velocity -= glide.velocity * dt / GLIDE_DECAY_NS;
+        glide.last_ns = now_ns;
+        self.glide = (glide.velocity.abs() >= GLIDE_STOP_PX_S).then_some(glide);
+        self.scroll_drag(glide.x, glide.y, distance as i32);
+    }
+
     /// Handles a recognized gesture from Agent C's recognizer.
     pub fn on_gesture(&mut self, gesture: Gesture) {
         match gesture {
@@ -3531,16 +4121,7 @@ impl App {
                     .rev()
                     .find(|hit| screens::contains(hit.rect, x, y))
                     .map(|hit| hit.action);
-                if !matches!(
-                    action,
-                    Some(
-                        HitAction::ChatClear
-                            | HitAction::Reboot
-                            | HitAction::ModelSelect
-                            | HitAction::StorageClearHistory
-                            | HitAction::StorageClearLogs
-                    )
-                ) {
+                if !action.is_some_and(is_destructive) {
                     self.cancel_touch_confirmation();
                     self.command_clear_until = None;
                 }
@@ -3550,63 +4131,7 @@ impl App {
             }
             Gesture::Drag { x, y, dx: _, dy } => {
                 self.cancel_touch_confirmation();
-                let Some(layout) = self.last_layout else {
-                    return;
-                };
-                let fh = layout.font_h.max(1) as i32;
-                match self.screen {
-                    Screen::Chat => {
-                        if screens::contains(layout.plan.conversation, x, y) && dy != 0 {
-                            self.drag_accum = self.drag_accum.saturating_add(dy);
-                            let mut changed = false;
-                            while self.drag_accum >= fh {
-                                self.drag_accum -= fh;
-                                self.chat.grid.scroll_up(1);
-                                changed = true;
-                            }
-                            while self.drag_accum <= -fh {
-                                self.drag_accum += fh;
-                                self.chat.grid.scroll_down(1);
-                                changed = true;
-                            }
-                            if changed {
-                                let conv = layout.plan.conversation;
-                                self.mark_rect(conv);
-                            }
-                        }
-                    }
-                    Screen::System => {
-                        // Swipe up (dy negative) reveals later content, swipe
-                        // down returns towards the top.
-                        self.drag_accum = self.drag_accum.saturating_add(dy);
-                        while self.drag_accum >= fh {
-                            self.drag_accum -= fh;
-                            self.system_scroll = self.system_scroll.saturating_sub(1);
-                            self.dirty_full = true;
-                        }
-                        while self.drag_accum <= -fh {
-                            self.drag_accum += fh;
-                            self.system_scroll = self.system_scroll.saturating_add(1);
-                            self.dirty_full = true;
-                        }
-                    }
-                    Screen::Benchmark => {
-                        if self.bench_show_results && dy != 0 {
-                            self.drag_accum = self.drag_accum.saturating_add(dy);
-                            while self.drag_accum >= fh {
-                                self.drag_accum -= fh;
-                                self.bench_scroll = self.bench_scroll.saturating_add(1);
-                                self.dirty_full = true;
-                            }
-                            while self.drag_accum <= -fh {
-                                self.drag_accum += fh;
-                                self.bench_scroll = self.bench_scroll.saturating_sub(1);
-                                self.dirty_full = true;
-                            }
-                        }
-                    }
-                    Screen::Config => {}
-                }
+                self.scroll_drag(x, y, dy);
             }
             Gesture::DragEnd => {
                 self.drag_accum = 0;
@@ -3741,6 +4266,21 @@ impl App {
                 }
                 _ => {}
             },
+            Screen::History => {
+                if let Some(layout) = self.last_layout {
+                    let max = screens::history::max_scroll(&layout, self.chats.len());
+                    match action {
+                        UiAction::ScrollUp => {
+                            self.history_scroll = self.history_scroll.saturating_sub(3);
+                        }
+                        UiAction::ScrollDown => {
+                            self.history_scroll = (self.history_scroll + 3).min(max);
+                        }
+                        _ => return,
+                    }
+                    self.dirty_full = true;
+                }
+            }
             Screen::Benchmark => match action {
                 UiAction::Submit => self.start_bench(),
                 UiAction::ScrollUp => {
@@ -3758,13 +4298,13 @@ impl App {
                 UiAction::CursorLeft => {
                     let idx = self.bench_selected;
                     if let Some(setting) = screens::benchmark::row_setting(idx) {
-                        self.adjust_setting(setting, -1);
+                        self.adjust_setting_later(setting, -1);
                     }
                 }
                 UiAction::CursorRight => {
                     let idx = self.bench_selected;
                     if let Some(setting) = screens::benchmark::row_setting(idx) {
-                        self.adjust_setting(setting, 1);
+                        self.adjust_setting_later(setting, 1);
                     }
                 }
                 _ => {}
@@ -3816,13 +4356,13 @@ impl App {
                 UiAction::CursorLeft => {
                     let idx = self.config_selected;
                     if let Some(setting) = screens::config::row_setting(idx) {
-                        self.adjust_setting(setting, -1);
+                        self.adjust_setting_later(setting, -1);
                     }
                 }
                 UiAction::CursorRight | UiAction::Submit => {
                     let idx = self.config_selected;
                     if let Some(setting) = screens::config::row_setting(idx) {
-                        self.adjust_setting(setting, 1);
+                        self.adjust_setting_later(setting, 1);
                     }
                 }
                 UiAction::CursorHome => {
@@ -3853,6 +4393,50 @@ impl App {
     /// Lets the platform admit or cancel a turn before the next inference
     /// step, including a turn just released from the cooldown queue.
     pub fn tick_with_chat_guard(&mut self, now_ns: u64, before_step: impl FnOnce(&mut Self)) {
+        self.tick_with_stop_probe(now_ns, before_step, &mut |_| false);
+    }
+
+    /// [`App::tick_with_chat_guard`] that lets the engine step ask, between
+    /// model layers, whether a tap on Stop is waiting. `stop_tapped` gets the
+    /// Stop button's rectangle and must answer true only for a tap that will
+    /// be dispatched before the next tick.
+    pub fn tick_with_stop_probe(
+        &mut self,
+        now_ns: u64,
+        before_step: impl FnOnce(&mut Self),
+        stop_tapped: &mut dyn FnMut(Rect) -> bool,
+    ) {
+        self.tick_gated(
+            now_ns,
+            &mut (),
+            |_, app| before_step(app),
+            &mut |_, stop| {
+                if stop.is_some_and(&mut *stop_tapped) {
+                    StepSignal::Stop
+                } else {
+                    StepSignal::Go
+                }
+            },
+        );
+    }
+
+    /// See [`Engine::set_clock_mhz`].
+    pub fn set_engine_clock_mhz(&mut self, mhz: u32) {
+        if let Some(engine) = self.cfg.engine_mut() {
+            engine.set_clock_mhz(mhz);
+        }
+    }
+
+    /// [`Self::tick_with_chat_guard`] for a guard that must also be heard
+    /// inside a long step. `between_layers` gets the Stop control's rectangle,
+    /// when it is on screen, and says whether to go on.
+    pub fn tick_gated<G>(
+        &mut self,
+        now_ns: u64,
+        gate: &mut G,
+        before_step: impl FnOnce(&mut G, &mut Self),
+        between_layers: &mut dyn FnMut(&mut G, Option<Rect>) -> StepSignal,
+    ) {
         self.now_ns = now_ns;
         let sec = now_ns / 1_000_000_000;
         if sec != self.last_clock_sec {
@@ -3916,26 +4500,54 @@ impl App {
                 self.mark_telemetry_regions();
             }
         }
+        self.tick_glide(now_ns);
+        if self
+            .apply_due
+            .as_ref()
+            .is_some_and(|(_, due)| now_ns >= *due)
+        {
+            self.flush_config();
+        }
         let before_stats = self.stats;
         let was_active = self.engine_active;
         if was_active {
-            before_step(self);
+            before_step(gate, self);
         }
-        if self.engine_active {
-            if let Some(step) = self.cfg.engine_mut().map(|engine| engine.step(now_ns)) {
-                self.handle_engine_step(step);
+        // A prompt step can take seconds: it is not started before the line
+        // saying how far the prompt is has had a frame.
+        let progress = self.cfg.engine().and_then(|e| e.prompt_progress());
+        if self.engine_active && progress.is_some() && progress != self.announced {
+            self.announced = progress;
+        } else if self.engine_active {
+            let stop = self
+                .hits
+                .iter()
+                .rev()
+                .find(|h| h.action == HitAction::ChatStop)
+                .map(|h| h.rect)
+                .filter(|_| self.screen == Screen::Chat)
+                .filter(|_| now_ns >= self.sent_ns.saturating_add(STOP_GUARD_NS));
+            if let Some(step) = self
+                .cfg
+                .engine_mut()
+                .map(|engine| engine.step_signalled(now_ns, &mut || between_layers(gate, stop)))
+            {
+                match self.speaking {
+                    true => self.handle_speech_step(step),
+                    false => self.handle_engine_step(step),
+                }
             } else {
                 self.engine_active = false;
             }
         } else if matches!(self.bench_status, BenchStatus::Running { .. }) {
-            self.step_bench(now_ns);
+            self.step_bench(now_ns, &mut || between_layers(gate, None) != StepSignal::Go);
         }
         self.refresh_stats();
         if self.stats != before_stats {
             self.mark_chat_metrics();
             self.mark_status();
             if self.screen == Screen::System && self.system_view == SystemView::Diagnostics {
-                self.mark_content_or_full();
+                self.mark_system_if_changed();
             }
         }
         let just_finished = was_active && !self.engine_active;
@@ -3951,7 +4563,8 @@ impl App {
     }
 
     fn sync_chat_layout(&mut self, layout: &Layout) {
-        let cols = (layout.plan.conversation.w / layout.font_w.max(1)).max(1) as usize;
+        let text = screens::chat::text_rect(layout.plan.conversation, layout.font_w);
+        let cols = (text.w / layout.font_w.max(1)).max(1) as usize;
         let rows = (layout.plan.conversation.h / layout.font_h.max(1)).max(1) as usize;
         if self.chat.grid.cols() != cols || self.chat.grid.rows() != rows {
             let theme = self.theme();
@@ -3995,7 +4608,8 @@ impl App {
         let info = fb.info();
         let theme = self.theme();
         let is_chat = self.screen == Screen::Chat;
-        let opts = LayoutOptions {
+        let mut opts = LayoutOptions {
+            composer_rows: 1,
             telemetry_expanded: is_chat && self.telemetry_expanded,
             split_pane: is_chat && self.settings.split_pane,
             keyboard_visible: is_chat && !self.keyboard_hidden,
@@ -4003,13 +4617,31 @@ impl App {
             min_touch_target_px: None,
             dpi: self.cfg.dpi,
         };
-        let layout = Layout::build(info, self.settings.font, theme, &opts);
+        let mut layout = Layout::build(info, self.settings.font, theme, &opts);
+        if is_chat {
+            opts.composer_rows = screens::chat::prompt_rows(self, &layout);
+            if opts.composer_rows > 1 {
+                layout = Layout::build(info, self.settings.font, theme, &opts);
+            }
+        }
+        let latest = is_chat && self.chat.grid.scroll_offset() > 0;
+        self.dirty_full |= latest != self.latest_shown;
+        self.latest_shown = latest;
         let layout_changed = self.last_layout != Some(layout);
         if layout_changed {
             self.sync_chat_layout(&layout);
             self.last_layout = Some(layout);
             self.dirty_full = true;
             self.drag_accum = 0;
+        }
+
+        // Only the waiting line is redrawn as it counts down.
+        let wait = self.wait_line_now();
+        if wait != self.wait_shown {
+            self.wait_shown = wait;
+            if is_chat {
+                self.mark_rect(screens::chat::wait_line_rect(&layout));
+            }
         }
 
         if info.width == 0 || info.height == 0 {
@@ -4079,6 +4711,9 @@ impl App {
             presented += 1;
         }
         self.last_present_count = presented;
+        self.system_shown = (self.screen == Screen::System)
+            .then(|| screens::system::shown_text(self, &layout))
+            .flatten();
         if full {
             self.hits_epoch = self.hits_epoch.wrapping_add(1);
         }
@@ -4107,11 +4742,11 @@ fn map_theme(id: commands::ThemeId) -> ThemeId {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::BenchResult;
+    use crate::engine::{BenchResult, ChatTokens};
     use crate::input::UiAction;
     use alloc::rc::Rc;
     use alloc::vec;
-    use core::cell::RefCell;
+    use core::cell::{Cell, RefCell};
     use core::ops::{Deref, DerefMut};
     use platform_api::{
         BootEnvironment, CpuFeatures, Framebuffer, FramebufferInfo, PixelFormat, WorkerStat,
@@ -4165,7 +4800,15 @@ mod tests {
         metrics_override: Option<InferenceMetrics>,
         error_after: Option<(usize, EngineError)>,
         cancel_outcome: CancelOutcome,
+        start_error: Option<EngineError>,
+        computing_on: Option<&'static str>,
         committed_ctx: usize,
+        /// A step of several layer groups that each take this long on this
+        /// clock, with the between-layers question after each.
+        slow: Option<(Rc<Cell<u64>>, u32, u64)>,
+        reading: Rc<Cell<Option<(usize, usize)>>>,
+        /// One entry per finished turn, then its reply's length.
+        chat: Vec<u32>,
     }
 
     impl FakeEngine {
@@ -4196,14 +4839,43 @@ mod tests {
                 fail_next: None,
                 metrics_override: None,
                 error_after: None,
+                start_error: None,
+                computing_on: None,
                 cancel_outcome: CancelOutcome::RolledBack,
+                slow: None,
+                reading: Rc::default(),
+                chat: Vec::new(),
                 committed_ctx: 0,
             }
         }
     }
 
     impl Engine for FakeEngine {
+        fn chat_tokens(&self) -> Option<ChatTokens> {
+            Some(ChatTokens {
+                generated: self.chat.clone(),
+                template: Vec::new(),
+            })
+        }
+
+        fn check_chat(&self, tokens: &ChatTokens) -> Result<(), EngineError> {
+            if tokens.generated.len() >= self.stats.context_limit {
+                return Err(EngineError::ContextExhausted);
+            }
+            Ok(())
+        }
+
+        fn restore_chat(&mut self, tokens: &ChatTokens) -> Result<(), EngineError> {
+            self.check_chat(tokens)?;
+            self.reset();
+            self.chat = tokens.generated.clone();
+            Ok(())
+        }
+
         fn start(&mut self, prompt: &str, _now_ns: u64) -> Result<(), EngineError> {
+            if let Some(error) = self.start_error {
+                return Err(error);
+            }
             if self.active {
                 return Err(EngineError::Busy);
             }
@@ -4235,6 +4907,7 @@ mod tests {
             if self.index >= self.tokens.len() {
                 self.active = false;
                 self.committed_ctx = self.stats.context_used;
+                self.chat.push(self.stats.generated_tokens as u32);
                 self.history_tokens += self.stats.context_used + self.stats.generated_tokens;
                 return EngineStep::Done;
             }
@@ -4244,6 +4917,26 @@ mod tests {
             self.stats.context_used += 1;
             self.stats.decode_tok_s = Some(10.0 + self.index as f32);
             EngineStep::Token(text)
+        }
+
+        fn prompt_progress(&self) -> Option<(usize, usize)> {
+            self.reading.get()
+        }
+
+        fn step_signalled(
+            &mut self,
+            now_ns: u64,
+            signal: &mut dyn FnMut() -> StepSignal,
+        ) -> EngineStep {
+            if let Some((clock, groups, group_ns)) = self.slow.clone() {
+                for _ in 0..groups {
+                    clock.set(clock.get() + group_ns);
+                    if signal() != StepSignal::Go {
+                        return EngineStep::Progress;
+                    }
+                }
+            }
+            self.step(now_ns)
         }
 
         fn cancel(&mut self) {
@@ -4266,6 +4959,7 @@ mod tests {
 
         fn reset(&mut self) {
             self.counts.borrow_mut().reset += 1;
+            self.chat.clear();
             self.active = false;
             self.index = 0;
             self.history_tokens = 0;
@@ -4283,6 +4977,10 @@ mod tests {
 
         fn backends(&self) -> &[&'static str] {
             &self.backends
+        }
+
+        fn active_backend_name(&self) -> Option<&'static str> {
+            self.computing_on
         }
 
         fn config(&self) -> Option<EngineConfig> {
@@ -4777,6 +5475,61 @@ mod tests {
     }
 
     #[test]
+    fn a_reply_says_when_the_limit_or_a_full_context_ended_it() {
+        let mut limited = make_app(FakeEngine::new(&["a", "b"]));
+        limited.active_config = Some(EngineConfig {
+            context_len: 512,
+            max_new_tokens: 2,
+            workers: 4,
+            backend: 0,
+            sampler: SamplerConfig::GREEDY,
+        });
+        let mut full = FakeEngine::new(&["a", "b"]);
+        full.error_after = Some((1, EngineError::ContextExhausted));
+        for (mut app, want) in [
+            (limited, "(reply limit reached)"),
+            (make_app(full), "context is full"),
+        ] {
+            app.tick(1_000_000_000);
+            app.navigate(Screen::Chat);
+            type_line(&mut app, "go");
+            for i in 0..4 {
+                app.tick(1_100_000_000 + i * 100_000_000);
+            }
+            assert!(
+                app.chat.lines.iter().any(|l| l.text.contains(want)),
+                "{want}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_prompt_refused_by_a_full_context_says_what_to_do() {
+        let mut engine = FakeEngine::new(&["a"]);
+        engine.start_error = Some(EngineError::ContextExhausted);
+        let mut app = make_app(engine);
+        app.tick(1_000_000_000);
+        app.navigate(Screen::Chat);
+        type_line(&mut app, "go");
+        assert!(app
+            .chat
+            .lines
+            .iter()
+            .any(|l| l.text.contains("/new starts a new chat")));
+        type_line(&mut app, "/new");
+        assert!(app.chat.lines.is_empty());
+    }
+
+    #[test]
+    fn the_backend_shown_is_the_one_computing() {
+        let mut engine = FakeEngine::new(&["a"]);
+        engine.computing_on = Some("cpu-after-the-gpu-stopped");
+        let mut app = make_app(engine);
+        app.tick(1_000_000_000);
+        assert_eq!(app.backend_name(), "cpu-after-the-gpu-stopped");
+    }
+
+    #[test]
     fn reconfigure_failures_are_displayed_and_previous_config_kept() {
         // WouldDiscardHistory: pending value, active unchanged, needs New
         // Conversation confirmation.
@@ -5168,6 +5921,8 @@ mod tests {
         app.render(&mut fb);
         assert!(!app.chat.lines.is_empty());
         let resets = app.counts.borrow().reset;
+        assert!(tap_hit(&mut app, HitAction::ChatMenu));
+        app.render(&mut fb);
         // First tap arms; second tap within timeout clears.
         assert!(tap_hit(&mut app, HitAction::ChatClear));
         assert_eq!(app.counts.borrow().reset, resets);
@@ -5710,7 +6465,7 @@ mod tests {
 
     // ----- Phase 16 Agent E: event-driven physical TUI ------------------
 
-    use crate::input::source::{ByteSource, InputBackend, InputItem, SerialInput};
+    use crate::input::source::{ByteSource, InputBackend, InputItem, InputOrigin, SerialInput};
     use crate::input::InputRouter;
     use alloc::collections::VecDeque;
 
@@ -5804,6 +6559,449 @@ mod tests {
             "worst presented rows {worst_rows} (font_h {fh})"
         );
         assert!(worst_rows > 0);
+    }
+
+    // ----- touch: two thumbs, slips and strict destructive buttons -------
+
+    fn prompt(app: &App) -> String {
+        app.chat.prompt.iter().collect()
+    }
+
+    fn finger(
+        router: &mut InputRouter,
+        app: &mut App,
+        slot: u8,
+        phase: platform_api::TouchPhase,
+        at: (u32, u32),
+        t_ms: u64,
+    ) {
+        let t_ns = t_ms * 1_000_000;
+        let item = InputItem::Event(platform_api::InputEvent::Touch {
+            slot,
+            phase,
+            x: at.0,
+            y: at.1,
+            t_ns,
+        });
+        router.dispatch(app, InputOrigin::Touchscreen, item, t_ns);
+    }
+
+    fn keyboard_app() -> (Harness, MemFb, InputRouter) {
+        keyboard_app_with(&[])
+    }
+
+    fn keyboard_app_with(tokens: &[&str]) -> (Harness, MemFb, InputRouter) {
+        let mut app = make_app(FakeEngine::new(tokens));
+        let mut fb = MemFb::new(1080, 2400);
+        app.tick(0);
+        app.navigate(Screen::Chat);
+        app.render(&mut fb);
+        (app, fb, InputRouter::for_screen(1080))
+    }
+
+    fn key_center(app: &App, label: &str) -> (u32, u32) {
+        let cap = app
+            .keycaps()
+            .iter()
+            .find(|c| c.label == label)
+            .expect(label);
+        (cap.rect.x + cap.rect.w / 2, cap.rect.y + cap.rect.h / 2)
+    }
+
+    fn lit(app: &App) -> Vec<&'static str> {
+        let keys = app.keycaps().iter();
+        keys.filter(|c| c.active).map(|c| c.label).collect()
+    }
+
+    fn scrollable_app() -> (Harness, MemFb, InputRouter, (u32, u32)) {
+        let (mut app, mut fb, router) = keyboard_app();
+        for i in 0..200 {
+            let line = format!("line {i}");
+            app.append_line(ChatRole::Warning, &line);
+        }
+        app.render(&mut fb);
+        let conv = app.last_layout.unwrap().plan.conversation;
+        (app, fb, router, (conv.x + conv.w / 2, conv.y + conv.h / 4))
+    }
+
+    /// A 300 px downward movement over 50 ms, lifting `rest_ms` later.
+    fn drag(router: &mut InputRouter, app: &mut App, from: (u32, u32), rest_ms: u64) {
+        use platform_api::TouchPhase::{Down, Move, Up};
+        finger(router, app, 0, Down, from, 1000);
+        for i in 1..=5 {
+            let at = (from.0, from.1 + 60 * i);
+            finger(router, app, 0, Move, at, 1000 + 10 * u64::from(i));
+        }
+        finger(router, app, 0, Up, (from.0, from.1 + 300), 1050 + rest_ms);
+    }
+
+    fn scrolled(app: &App) -> usize {
+        app.chat.grid.scroll_offset()
+    }
+
+    #[test]
+    fn a_flick_glides_to_a_stop_and_a_resting_finger_does_not() {
+        let (mut app, _fb, mut router, at) = scrollable_app();
+        drag(&mut router, &mut app, at, 300);
+        assert!(!app.is_gliding());
+
+        drag(&mut router, &mut app, at, 0);
+        assert!(app.is_gliding());
+        let released = scrolled(&app);
+        let mut now = 1_050_000_000;
+        for _ in 0..100 {
+            now += 40_000_000;
+            app.tick(now);
+        }
+        assert!(!app.is_gliding());
+        assert!(scrolled(&app) > released + 5);
+    }
+
+    #[test]
+    fn an_ordinary_drag_released_on_the_move_does_not_glide() {
+        use platform_api::TouchPhase::{Down, Move, Up};
+        let (mut app, _fb, mut router, at) = scrollable_app();
+        finger(&mut router, &mut app, 0, Down, at, 1000);
+        for i in 1..=10 {
+            let to = (at.0, at.1 + 30 * i);
+            finger(&mut router, &mut app, 0, Move, to, 1000 + 30 * u64::from(i));
+        }
+        finger(&mut router, &mut app, 0, Up, (at.0, at.1 + 300), 1310);
+        assert!(!app.is_gliding());
+    }
+
+    #[test]
+    fn a_new_touch_stops_the_glide() {
+        use platform_api::TouchPhase::Down;
+        let (mut app, _fb, mut router, at) = scrollable_app();
+        drag(&mut router, &mut app, at, 0);
+        app.tick(1_100_000_000);
+        finger(&mut router, &mut app, 0, Down, at, 1120);
+        assert!(!app.is_gliding());
+        let held = scrolled(&app);
+        app.tick(1_200_000_000);
+        assert_eq!(scrolled(&app), held);
+    }
+
+    #[test]
+    fn a_long_step_does_not_turn_the_glide_into_a_jump() {
+        let (mut app, _fb, mut router, at) = scrollable_app();
+        drag(&mut router, &mut app, at, 0);
+        let released = scrolled(&app);
+        app.tick(4_000_000_000);
+        let fh = app.last_layout.unwrap().font_h as usize;
+        // At most one busy frame at the top speed.
+        assert!(scrolled(&app) - released <= 6_000 * 150 / 1000 / fh + 1);
+    }
+
+    #[test]
+    fn an_idle_system_page_is_not_redrawn_again() {
+        let (mut app, mut fb, _router) = keyboard_app();
+        app.navigate(Screen::System);
+        app.render(&mut fb);
+        // The first samples fill in values; after that nothing changes.
+        for i in 1..=20u64 {
+            if i == 11 {
+                fb.presents.clear();
+            }
+            app.tick(i * 600_000_000);
+            app.render(&mut fb);
+        }
+        let status = app.last_layout.unwrap().plan.status;
+        assert!(fb.presents.iter().all(|r| r.y + r.h <= status.y + status.h));
+    }
+
+    #[test]
+    fn a_shadowed_app_shows_the_same_pixels_as_a_direct_one() {
+        let (mut app, mut direct, _router) = keyboard_app();
+        app.navigate(Screen::System);
+        app.render(&mut direct);
+        let (w, h) = (direct.info.width, direct.info.height);
+        let mut shadowed = crate::shadow::ShadowFramebuffer::new(
+            MemFb::new(w, h),
+            crate::shadow::ShadowBuffers::try_new(w as usize * 4, h as usize),
+        );
+        app.navigate(Screen::Chat);
+        app.render(&mut shadowed);
+        app.navigate(Screen::System);
+        app.render(&mut shadowed);
+        assert!(shadowed.inner().buf == direct.buf);
+    }
+
+    #[test]
+    fn two_thumb_rollover_types_both_letters_in_order() {
+        use platform_api::TouchPhase::{Down, Up};
+        let (mut app, _fb, mut router) = keyboard_app();
+        let (t, h) = (key_center(&app, "t"), key_center(&app, "h"));
+        finger(&mut router, &mut app, 0, Down, t, 100);
+        assert_eq!(lit(&app), ["t"], "a key lights up on touch");
+        assert_eq!(prompt(&app), "");
+        // The second thumb lands before the first lifts.
+        finger(&mut router, &mut app, 1, Down, h, 150);
+        assert_eq!(prompt(&app), "t");
+        assert_eq!(lit(&app), ["h"]);
+        finger(&mut router, &mut app, 0, Up, t, 200);
+        assert_eq!(prompt(&app), "t", "the first key is not entered twice");
+        finger(&mut router, &mut app, 1, Up, h, 250);
+        assert_eq!(prompt(&app), "th");
+        assert!(lit(&app).is_empty());
+        assert_eq!(router.taps(), 2);
+    }
+
+    #[test]
+    fn the_second_thumb_can_land_while_the_first_holds_in_either_release_order() {
+        use platform_api::TouchPhase::{Down, Up};
+        let (mut app, _fb, mut router) = keyboard_app();
+        let (a, b) = (key_center(&app, "a"), key_center(&app, "b"));
+        for (first_up, t) in [(0u8, 1000), (1, 2000)] {
+            finger(&mut router, &mut app, 0, Down, a, t);
+            finger(&mut router, &mut app, 1, Down, b, t + 50);
+            let at = [a, b];
+            for (n, slot) in [first_up, 1 - first_up].into_iter().enumerate() {
+                let t = t + 100 + 50 * n as u64;
+                finger(&mut router, &mut app, slot, Up, at[usize::from(slot)], t);
+            }
+        }
+        assert_eq!(prompt(&app), "abab");
+    }
+
+    #[test]
+    fn both_thumbs_in_one_report_type_both_letters() {
+        use platform_api::TouchPhase::{Down, Up};
+        let (mut app, _fb, mut router) = keyboard_app();
+        let (a, b) = (key_center(&app, "a"), key_center(&app, "b"));
+        finger(&mut router, &mut app, 0, Down, a, 1000);
+        finger(&mut router, &mut app, 1, Down, b, 1000);
+        finger(&mut router, &mut app, 0, Up, a, 1080);
+        finger(&mut router, &mut app, 1, Up, b, 1080);
+        assert_eq!(prompt(&app), "ab");
+    }
+
+    #[test]
+    fn a_resting_thumb_does_not_block_typing() {
+        use platform_api::TouchPhase::{Down, Up};
+        // Resting on the conversation, then on a key; either contact id rests.
+        for rest_slot in [0u8, 1] {
+            let other = 1 - rest_slot;
+            let (mut app, _fb, mut router) = keyboard_app();
+            let conv = app.last_layout.unwrap().plan.conversation;
+            let empty = (conv.x + conv.w / 2, conv.y + conv.h / 2);
+            for (rest, expected) in [(empty, "bcb"), (key_center(&app, "a"), "abcb")] {
+                app.chat.prompt.clear();
+                app.chat.cursor = 0;
+                finger(&mut router, &mut app, rest_slot, Down, rest, 1000);
+                for (n, ch) in ["b", "c", "b"].into_iter().enumerate() {
+                    let (at, t) = (key_center(&app, ch), 1500 + 200 * n as u64);
+                    finger(&mut router, &mut app, other, Down, at, t);
+                    finger(&mut router, &mut app, other, Up, at, t + 80);
+                }
+                finger(&mut router, &mut app, rest_slot, Up, rest, 2500);
+                assert_eq!(prompt(&app), expected, "resting contact {rest_slot}");
+            }
+        }
+    }
+
+    #[test]
+    fn contact_zero_lifting_leaves_contact_one_working() {
+        use platform_api::TouchPhase::{Down, Move, Up};
+        let (mut app, _fb, mut router) = keyboard_app();
+        let (a, b) = (key_center(&app, "a"), key_center(&app, "b"));
+        finger(&mut router, &mut app, 0, Down, a, 1000);
+        finger(&mut router, &mut app, 1, Down, b, 1050);
+        finger(&mut router, &mut app, 0, Up, a, 1100);
+        finger(&mut router, &mut app, 1, Move, (b.0 + 1, b.1), 1150);
+        finger(&mut router, &mut app, 0, Down, a, 1200);
+        finger(&mut router, &mut app, 0, Up, a, 1280);
+        finger(&mut router, &mut app, 1, Up, b, 1300);
+        assert_eq!(prompt(&app), "aba");
+    }
+
+    #[test]
+    fn debounce_is_per_contact_not_global() {
+        use platform_api::TouchPhase::{Down, Up};
+        let (mut app, _fb, mut router) = keyboard_app();
+        let a = key_center(&app, "a");
+        // Alternating thumbs on one key, 20 ms apart: every tap counts.
+        for n in 0..4u64 {
+            let slot = (n % 2) as u8;
+            finger(&mut router, &mut app, slot, Down, a, 1000 + 30 * n);
+            finger(&mut router, &mut app, slot, Up, a, 1010 + 30 * n);
+        }
+        assert_eq!(prompt(&app), "aaaa");
+        // The same contact again 10 ms later on the same spot is bounce.
+        finger(&mut router, &mut app, 1, Down, a, 1110);
+        finger(&mut router, &mut app, 1, Up, a, 1120);
+        assert_eq!(prompt(&app), "aaaa");
+    }
+
+    /// The Config page and the centre of its context-length `+` button.
+    fn config_context_plus() -> (Harness, MemFb, (u32, u32)) {
+        let mut app = make_app(FakeEngine::new(&["ok"]));
+        let mut fb = MemFb::new(1080, 2400);
+        app.navigate(Screen::Config);
+        app.tick(1_000_000_000);
+        app.render(&mut fb);
+        let want = crate::screens::config::ROWS
+            .iter()
+            .position(|s| *s == Setting::ContextLen)
+            .unwrap();
+        let hit = app
+            .hits
+            .iter()
+            .find(|h| {
+                matches!(h.action, HitAction::ConfigAdjust { index, delta }
+                    if index == want && delta > 0)
+            })
+            .expect("context + button");
+        let at = (hit.rect.x + hit.rect.w / 2, hit.rect.y + hit.rect.h / 2);
+        (app, fb, at)
+    }
+
+    fn tap(app: &mut App, at: (u32, u32)) {
+        app.on_gesture(Gesture::Tap { x: at.0, y: at.1 });
+    }
+
+    #[test]
+    fn eight_quick_taps_on_context_length_rebuild_once() {
+        let (mut app, mut fb, at) = config_context_plus();
+        app.settings.context_len = 128;
+        let (epoch, first) = (app.reconfig_epoch(), app.settings.context_len);
+        for i in 0..8u64 {
+            app.tick(1_000_000_000 + i * 50_000_000);
+            tap(&mut app, at);
+            app.render(&mut fb);
+        }
+        assert!(app.settings.context_len > first);
+        assert_eq!(app.reconfig_epoch(), epoch);
+        let status = app.reconfig_status.clone().unwrap();
+        assert_eq!(status.message, "applying...");
+        app.tick(1_800_000_000);
+        assert_eq!(app.reconfig_epoch(), epoch);
+        app.tick(1_850_000_000);
+        app.tick(9_000_000_000);
+        assert_eq!(app.reconfig_epoch(), epoch + 1);
+        assert_eq!(
+            app.active_config.unwrap().context_len,
+            app.settings.context_len
+        );
+    }
+
+    #[test]
+    fn leaving_config_or_sending_a_prompt_applies_the_waiting_setting() {
+        for leave_by_prompt in [false, true] {
+            let (mut app, _fb, at) = config_context_plus();
+            app.settings.context_len = 128;
+            tap(&mut app, at);
+            let epoch = app.reconfig_epoch();
+            if leave_by_prompt {
+                // Enter on the Config page changes a control, so this calls
+                // the send path itself.
+                app.chat.prompt = "hi".chars().collect();
+                app.submit_prompt();
+            } else {
+                app.navigate(Screen::Chat);
+            }
+            assert_eq!(app.reconfig_epoch(), epoch + 1, "{leave_by_prompt}");
+            assert_eq!(app.active_config.unwrap().context_len, 256);
+        }
+    }
+
+    #[test]
+    fn a_small_slip_stays_on_its_key_and_a_long_one_cancels() {
+        use platform_api::TouchPhase::{Down, Move, Up};
+        let (mut app, _fb, mut router) = keyboard_app();
+        let a = key_center(&app, "a");
+        let cap = *app.keycaps().iter().find(|c| c.label == "a").unwrap();
+        // Just over the key's right edge.
+        let slip = (cap.rect.x + cap.rect.w + cap.rect.h / 4, a.1);
+        finger(&mut router, &mut app, 0, Down, a, 0);
+        finger(&mut router, &mut app, 0, Move, slip, 50);
+        // 450 ms: between the old tap limit and the long press.
+        finger(&mut router, &mut app, 0, Up, slip, 450);
+        assert_eq!(prompt(&app), "a");
+        let far = (a.0 + 3 * cap.rect.w, a.1);
+        finger(&mut router, &mut app, 0, Down, a, 1000);
+        finger(&mut router, &mut app, 0, Move, far, 1050);
+        finger(&mut router, &mut app, 0, Up, far, 1100);
+        assert_eq!(prompt(&app), "a");
+    }
+
+    #[test]
+    fn a_held_backspace_repeats_and_its_release_adds_nothing() {
+        use platform_api::TouchPhase::{Down, Up};
+        let (mut app, _fb, mut router) = keyboard_app();
+        for ch in "abc".chars() {
+            app.on_action(UiAction::Insert(ch));
+        }
+        let del = key_center(&app, "DEL");
+        finger(&mut router, &mut app, 0, Down, del, 0);
+        app.tick(500_000_000);
+        router.tick(&mut app, 500_000_000);
+        assert_eq!(prompt(&app), "ab", "one repeat, not a long press too");
+        finger(&mut router, &mut app, 0, Up, del, 550);
+        assert_eq!(prompt(&app), "ab");
+    }
+
+    #[test]
+    fn a_destructive_button_ignores_a_tap_that_moved_more_than_before() {
+        use platform_api::TouchPhase::{Down, Up};
+        let (mut app, mut fb, mut router) = keyboard_app();
+        assert!(tap_hit(&mut app, HitAction::ChatMenu));
+        app.render(&mut fb);
+        let (clear, send) = (
+            hit_center(&app, HitAction::ChatClear),
+            hit_center(&app, HitAction::ChatSend),
+        );
+        // 16 px of movement: inside the new tolerance, outside the old one.
+        finger(&mut router, &mut app, 0, Down, (clear.0 - 16, clear.1), 0);
+        finger(&mut router, &mut app, 0, Up, clear, 50);
+        assert!(!app.confirm.is_armed());
+        finger(&mut router, &mut app, 0, Down, clear, 200);
+        finger(&mut router, &mut app, 0, Up, clear, 250);
+        assert!(app.confirm.is_armed());
+        // Other buttons accept the same slip.
+        let before = router.taps();
+        finger(&mut router, &mut app, 0, Down, (send.0 - 16, send.1), 400);
+        finger(&mut router, &mut app, 0, Up, send, 450);
+        assert_eq!(router.taps(), before + 1);
+    }
+
+    #[test]
+    fn a_tab_tapped_during_a_long_prompt_step_switches_page_and_the_answer_runs_on() {
+        use platform_api::{InputEvent, TouchPhase};
+        let toks: Vec<&str> = (0..40).map(|_| "tok ").collect();
+        let (mut app, mut fb, mut router) = keyboard_app_with(&toks);
+        type_line(&mut app, "hi");
+        app.render(&mut fb);
+        let tab = app
+            .last_layout
+            .unwrap()
+            .plan
+            .nav_item(crate::layout::NavTab::System);
+        let (x, y) = (tab.x + tab.w / 2, tab.y + tab.h / 2);
+        // Tapped while a 3 s step ran: queued with the times of the tap.
+        let queued = [(TouchPhase::Down, 1_000_000), (TouchPhase::Up, 1_080_000)].map(
+            |(phase, t_us): (TouchPhase, u64)| InputEvent::Touch {
+                slot: 0,
+                phase,
+                x,
+                y,
+                t_ns: t_us * 1_000,
+            },
+        );
+        // It is not a Stop tap, so it does not interrupt the step.
+        app.tick_with_stop_probe(1_000_000_000, |_| {}, &mut |stop| {
+            router.queued_tap_in(stop, queued).is_some()
+        });
+        for event in queued {
+            let item = InputItem::Event(event);
+            router.dispatch(&mut app, InputOrigin::Touchscreen, item, 3_000_000_000);
+        }
+        assert_eq!(app.screen, Screen::System);
+        assert!(app.is_generating());
+        let before = app.stats().generated_tokens;
+        app.tick(3_100_000_000);
+        assert!(app.stats().generated_tokens > before);
     }
 
     #[test]
@@ -5993,6 +7191,183 @@ mod tests {
             Some(crate::input::SystemRequest::Reboot)
         );
         assert_eq!(app.take_system_request(), None);
+    }
+
+    #[test]
+    fn a_queued_prompt_counts_down_above_the_composer_and_only_that_line_redraws() {
+        let mut app = make_app(FakeEngine::new(&["ok"]));
+        let mut fb = MemFb::new(1080, 2400);
+        let mut rig = SerialRig::new();
+        app.navigate(Screen::Chat);
+        app.tick(1_000_000_000);
+        app.set_thermal_cooldown(42_000_000_000);
+        rig.send(&mut app, "key hello", 1_000_000_000);
+        rig.send(&mut app, "enter", 1_000_000_000);
+        app.render(&mut fb);
+        assert_eq!(
+            app.wait_line(),
+            Some(("Waiting between answers, sends in 42 s", None))
+        );
+
+        fb.presents.clear();
+        app.tick(2_000_000_000);
+        app.render(&mut fb);
+        assert_eq!(
+            app.wait_line(),
+            Some(("Waiting between answers, sends in 41 s", None))
+        );
+        let layout = app.last_layout.unwrap();
+        let line = crate::screens::chat::wait_line_rect(&layout);
+        assert!(fb.presents.contains(&line), "{:?}", fb.presents);
+        // Not the conversation or the whole screen.
+        let conv = layout.plan.conversation;
+        assert!(fb.presents.iter().all(|r| r.h < conv.h / 2));
+
+        // Sent when the wait ends; the line goes away.
+        app.tick(44_000_000_000);
+        app.render(&mut fb);
+        assert_eq!(app.wait_line(), None);
+        assert!(app.is_generating());
+    }
+
+    #[test]
+    fn a_prompt_step_waits_for_its_progress_line() {
+        let engine = FakeEngine::new(&["a"]);
+        let reading = engine.reading.clone();
+        let counts = engine.counts.clone();
+        let mut app = make_app(engine);
+        app.navigate(Screen::Chat);
+        type_line(&mut app, "hi");
+        let steps = || counts.borrow().step;
+        reading.set(Some((0, 55)));
+        app.tick(1);
+        assert_eq!(steps(), 0);
+        app.tick(2);
+        assert_eq!(steps(), 1);
+        reading.set(Some((8, 55)));
+        app.tick(3);
+        assert_eq!(steps(), 1);
+        app.tick(4);
+        assert_eq!(steps(), 2);
+    }
+
+    #[test]
+    fn a_prompt_being_read_shows_how_far_it_is() {
+        let engine = FakeEngine::new(&["a"]);
+        let reading = engine.reading.clone();
+        let mut app = make_app(engine);
+        app.navigate(Screen::Chat);
+        let mut fb = MemFb::new(480, 800);
+        reading.set(Some((32, 55)));
+        app.render(&mut fb);
+        assert_eq!(
+            app.wait_line(),
+            Some(("Reading your message 32/55", Some((32, 55))))
+        );
+        reading.set(None);
+        app.render(&mut fb);
+        assert_eq!(app.wait_line(), None);
+    }
+
+    mod slow_step_brake {
+        extern crate std;
+        use super::*;
+        use benchmark::brake::{
+            BrakeEvent, BrakeEventKind, BrakeHooks, BrakeLimits, ClockReadback,
+        };
+        use benchmark::thermal_guard::{ThermalGuard, ThermalPolicy, ThermalReason};
+        use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+        static CONFIRMED: AtomicU32 = AtomicU32::new(0);
+        static RECOVERING: AtomicU32 = AtomicU32::new(0);
+        static NEVER_LOW: AtomicBool = AtomicBool::new(false);
+        /// The hooks are plain functions: one test at a time.
+        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+        struct Clock(Rc<Cell<u64>>);
+        impl platform_api::Clock for Clock {
+            fn now_ns(&self) -> u64 {
+                self.0.get()
+            }
+        }
+        struct Sensor(Cell<i32>);
+        impl ThermalSensor for Sensor {
+            fn read_millicelsius(&self) -> Option<i32> {
+                Some(self.0.get())
+            }
+        }
+
+        /// One long step: the temperature jumps in its second layer group,
+        /// and each group takes 2.5 s, longer than the brake's 2 s limit.
+        fn run_one_step(never_low: bool) -> (Option<ThermalReason>, u32) {
+            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+            CONFIRMED.store(0, Ordering::SeqCst);
+            RECOVERING.store(0, Ordering::SeqCst);
+            NEVER_LOW.store(never_low, Ordering::SeqCst);
+            let time = Rc::new(Cell::new(1_000_000_000));
+            let clock = Clock(time.clone());
+            let sensor = Sensor(Cell::new(40_000));
+            let mut guard = ThermalGuard::new(ThermalPolicy::default(), Some(&sensor), &clock);
+            guard.set_brake_hooks(BrakeHooks {
+                readback: || ClockReadback::Controlled {
+                    low: !NEVER_LOW.load(Ordering::SeqCst),
+                    top_row: 10,
+                },
+                set_row_cap: |_| {},
+                event: |e: BrakeEvent| match e.kind {
+                    BrakeEventKind::Confirmed => {
+                        CONFIRMED.fetch_add(1, Ordering::SeqCst);
+                    }
+                    BrakeEventKind::Recovering => {
+                        RECOVERING.fetch_add(1, Ordering::SeqCst);
+                    }
+                    _ => {}
+                },
+                limits: BrakeLimits::FAST,
+            });
+            let mut engine = FakeEngine::new(&["a", "b"]);
+            engine.slow = Some((time.clone(), 8, 2_500_000_000));
+            let mut app = make_app(engine);
+            app.navigate(Screen::Chat);
+            type_line(&mut app, "hi");
+            let mut groups = 0;
+            app.tick_gated(
+                time.get(),
+                &mut guard,
+                |guard, _| guard.begin_now(64, 0).expect("admitted"),
+                &mut |guard, _| {
+                    groups += 1;
+                    sensor.0.set(match groups {
+                        1 => 40_000,
+                        2 => 48_000,
+                        _ => 44_000,
+                    });
+                    if guard.check_now() {
+                        StepSignal::Go
+                    } else {
+                        StepSignal::Abort
+                    }
+                },
+            );
+            (guard.stop_reason(), groups)
+        }
+
+        #[test]
+        fn a_brake_inside_a_long_step_is_confirmed_and_recovers_within_it() {
+            let (stopped, groups) = run_one_step(false);
+            assert_eq!(stopped, None);
+            assert_eq!(groups, 8);
+            assert_eq!(CONFIRMED.load(Ordering::SeqCst), 1);
+            assert_eq!(RECOVERING.load(Ordering::SeqCst), 1);
+        }
+
+        #[test]
+        fn a_brake_that_never_reads_back_low_stops_inside_the_step() {
+            let (stopped, groups) = run_one_step(true);
+            assert_eq!(stopped, Some(ThermalReason::BrakeUnconfirmed));
+            assert_eq!(CONFIRMED.load(Ordering::SeqCst), 0);
+            assert!(groups < 8, "the step is abandoned: {groups}");
+        }
     }
 
     #[test]
@@ -6842,7 +8217,8 @@ mod tests {
         let mut fb2 = MemFb::new(1024, 768);
         reboot.render(&mut fb2);
         assert!(reboot.chat.grid.row_text(0).contains("hello persistence"));
-        assert!(reboot.chat.grid.row_text(1).contains("disk reply"));
+        assert_eq!(reboot.chat.grid.row_text(1), "", "between messages");
+        assert!(reboot.chat.grid.row_text(2).contains("disk reply"));
         assert_eq!(reboot.persist_error(), None);
 
         // An explicit boot model (e.g. bmllm.model=) overrides the persisted
@@ -7114,5 +8490,434 @@ mod tests {
         let drops = state.borrow().owner_drops.clone();
         drop(app);
         assert_eq!(drops.get(), switches);
+    }
+
+    // ------------------------------------------------------- saved chats
+
+    fn history_app(tokens: &[&str]) -> (Harness, MemFb) {
+        let mut app = make_app_with(FakeEngine::new(tokens), |cfg| {
+            cfg.store_host = Some(Box::new(storage::RamHost::new()));
+        });
+        let mut fb = MemFb::new(1080, 2400);
+        app.tick(1_000_000_000);
+        app.navigate(Screen::Chat);
+        app.render(&mut fb);
+        (app, fb)
+    }
+
+    fn say(app: &mut App, text: &str) {
+        type_line(app, text);
+        for _ in 0..20 {
+            let now = app.now_ns + 1_000_000_000;
+            app.tick(now);
+        }
+        assert!(!app.is_generating());
+    }
+
+    fn shown_lines(app: &App) -> Vec<String> {
+        app.debug_chat_lines().map(String::from).collect()
+    }
+
+    /// One field of the page's JSON, as text.
+    fn field<'j>(json: &'j str, name: &str) -> &'j str {
+        let at = json.find(&format!("\"{name}\":")).expect(name) + name.len() + 3;
+        let rest = json[at..].trim_start_matches('"');
+        &rest[..rest.find(['"', ',', '}']).unwrap()]
+    }
+
+    #[test]
+    fn a_page_gets_the_chat_and_then_only_what_is_new() {
+        let (mut app, _fb) = history_app(&["one \"quoted\"\n", "\u{1}two\\"]);
+        let number = |json: &str, name| field(json, name).parse::<u64>().unwrap();
+        let empty = app.web_version();
+        for ch in "typed on the phone".chars() {
+            app.on_action(UiAction::Insert(ch));
+        }
+        assert_eq!(app.web_send("  from the page ", None), Ok(()));
+        assert!(app.is_generating());
+        assert_ne!(app.web_version(), empty);
+        assert_eq!(
+            app.web_send("again", None),
+            Err("The model is answering. Stop it first.")
+        );
+        assert!(app.web_new().is_err() && app.web_open(1).is_err());
+        let first = app.web_chat(1, 0, 0);
+        assert_eq!(
+            (field(&first, "from"), field(&first, "busy")),
+            ("0", "true")
+        );
+        assert!(first.contains(r#"{"role":"user","struck":false,"text":"from the page"}"#));
+        for _ in 0..20 {
+            let now = app.now_ns + 1_000_000_000;
+            app.tick(now);
+        }
+        // What was typed on the phone is still there.
+        assert_eq!(
+            app.chat.prompt.iter().collect::<String>(),
+            "typed on the phone"
+        );
+        let (have, keep) = (number(&first, "have") as usize, number(&first, "keep"));
+        let next = app.web_chat(2, have, keep);
+        assert_eq!(
+            (number(&next, "from") as usize, field(&next, "busy")),
+            (have, "false")
+        );
+        assert!(!next.contains("from the page"));
+        assert!(next.contains(r#"one \"quoted\"\n\u0001two\\"#), "{next}");
+        // Another chat, or a wrong number of lines: all of it again.
+        for (have, keep) in [(have, keep ^ 1), (have + 1, keep), (usize::MAX, keep)] {
+            assert_eq!(number(&app.web_chat(2, have, keep), "from"), 0);
+        }
+        assert_eq!(app.web_new(), Ok(()));
+        assert_eq!(number(&app.web_chat(3, have, keep), "from"), 0);
+        // The saved chat is listed, and opens.
+        let chats = app.web_chats();
+        assert!(
+            chats.contains(r#""open":false,"title":"from the page""#),
+            "{chats}"
+        );
+        let id = number(&chats, "id") as u32;
+        assert_eq!(app.web_open(id + 7), Err("That chat could not be read."));
+        assert_eq!(app.web_open(id), Ok(()));
+        assert!(app.web_chat(4, 0, 0).contains("from the page"));
+        assert_eq!(
+            app.web_send("/clear", None),
+            Err("Commands work on the phone only.")
+        );
+    }
+
+    #[test]
+    fn a_saved_chat_opens_at_once_and_reaches_the_model_with_the_next_message() {
+        let (mut app, mut fb) = history_app(&["one ", "two"]);
+        say(&mut app, "first question");
+        say(&mut app, "more on it");
+        let first = shown_lines(&app);
+        assert!(tap_hit(&mut app, HitAction::ChatNew));
+        say(&mut app, "second question");
+        // Newest first, both kept.
+        app.render(&mut fb);
+        assert!(tap_hit(&mut app, HitAction::Navigate(Screen::History)));
+        app.render(&mut fb);
+        let titles: Vec<&str> = app.chats().iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(titles, ["second question", "first question"]);
+        assert_eq!(app.chats()[1].messages, 4);
+
+        let starts = app.counts.borrow().start;
+        assert!(tap_hit(&mut app, HitAction::HistoryOpen(1)));
+        assert_eq!(app.screen, Screen::Chat);
+        let shown = shown_lines(&app);
+        assert!(first
+            .iter()
+            .filter(|l| !l.starts_with('['))
+            .eq(shown.iter()));
+        let held = |app: &App| app.cfg.engine().unwrap().chat_tokens().unwrap().generated;
+        assert!(held(&app).is_empty(), "opening does not involve the model");
+        assert_eq!(app.counts.borrow().start, starts);
+        assert_eq!(app.read_only_reason(), None);
+
+        say(&mut app, "third");
+        assert_eq!(held(&app), [2, 2, 2], "two old turns and the new one");
+        app.navigate(Screen::History);
+        assert_eq!(app.chats()[0].id, 1, "changed last");
+        assert_eq!(app.chats()[0].messages, 6);
+    }
+
+    #[test]
+    fn deleting_a_chat_takes_two_taps_and_the_open_one_ends() {
+        let (mut app, mut fb) = history_app(&["one"]);
+        say(&mut app, "keep");
+        app.new_conversation();
+        say(&mut app, "drop");
+        app.navigate(Screen::History);
+        app.render(&mut fb);
+        assert!(tap_hit(&mut app, HitAction::HistoryDelete(2)));
+        assert_eq!(app.chats().len(), 2);
+        // Another row's button starts its own confirmation.
+        app.render(&mut fb);
+        assert!(tap_hit(&mut app, HitAction::HistoryDelete(1)));
+        assert_eq!(app.chats().len(), 2);
+        app.render(&mut fb);
+        assert!(tap_hit(&mut app, HitAction::HistoryDelete(2)));
+        app.render(&mut fb);
+        assert!(tap_hit(&mut app, HitAction::HistoryDelete(2)));
+        assert_eq!(app.chats().len(), 1);
+        assert_eq!(app.chats()[0].title, "keep");
+        assert_eq!(app.current_conversation_id(), None);
+        assert_eq!(app.debug_chat_lines().count(), 0);
+        // During a reply too: it is stopped and does not come back.
+        app.navigate(Screen::Chat);
+        type_line(&mut app, "again");
+        let id = app.current_conversation_id().unwrap();
+        app.navigate(Screen::History);
+        for _ in 0..2 {
+            app.render(&mut fb);
+            assert!(tap_hit(&mut app, HitAction::HistoryDelete(id)));
+        }
+        assert!(!app.is_generating());
+        assert_eq!(app.chats().len(), 1);
+    }
+
+    #[test]
+    fn a_chat_that_cannot_go_on_is_read_only_and_says_why() {
+        let (mut app, mut fb) = history_app(&["one"]);
+        say(&mut app, "question");
+        let mut foreign = app.export_chats().unwrap().remove(0);
+        foreign.model_id = String::from("other.gguf");
+        let mut long = foreign.clone();
+        long.model_id = app.selected_model_id.clone();
+        long.set_token_history(vec![1; 512], Vec::new());
+        let mut old = foreign.clone();
+        old.model_id = app.selected_model_id.clone();
+        old.title = String::from("old");
+        old.tokens_saved = false;
+        for (record, why) in [
+            (foreign, "this chat is from other.gguf"),
+            (long, "too long for the context length"),
+            (old, "saved by an older version"),
+        ] {
+            let id = app.import_chat(record).unwrap();
+            app.open_chat(id);
+            app.render(&mut fb);
+            let line = format!("Read only: {why}");
+            assert_eq!(app.wait_line(), Some((line.as_str(), None)));
+            let starts = app.counts.borrow().start;
+            type_line(&mut app, "hi");
+            assert!(!app.is_generating());
+            assert_eq!(app.counts.borrow().start, starts);
+            assert_eq!(prompt(&app), "hi", "not lost");
+            let said = shown_lines(&app).pop().unwrap();
+            assert!(said.contains(why), "{said}");
+            app.new_conversation();
+            app.render(&mut fb);
+            assert_eq!(app.wait_line(), None);
+        }
+        say(&mut app, "works again");
+    }
+
+    #[test]
+    fn a_message_stopped_before_its_answer_is_not_saved() {
+        let (mut app, _fb) = history_app(&["one"]);
+        type_line(&mut app, "never read");
+        app.on_action(UiAction::Cancel);
+        assert_eq!(app.export_chats().unwrap(), []);
+        assert_eq!(app.current_conversation_id(), None);
+        say(&mut app, "kept");
+        type_line(&mut app, "never read");
+        app.on_action(UiAction::Cancel);
+        let chats = app.export_chats().unwrap();
+        assert_eq!(chats.len(), 1);
+        assert_eq!(chats[0].messages.len(), 2);
+        assert_eq!(chats[0].token_history(), [1]);
+    }
+
+    #[test]
+    fn imported_chats_keep_their_order_and_replace_nothing() {
+        let (mut app, _fb) = history_app(&["one"]);
+        for text in ["a", "b", "c"] {
+            app.new_conversation();
+            say(&mut app, text);
+        }
+        let saved = app.export_chats().unwrap();
+        // Another start: the clock is back at zero.
+        let (mut app, _fb) = history_app(&["one"]);
+        say(&mut app, "here first");
+        for record in saved {
+            app.import_chat(record).unwrap();
+        }
+        let titles =
+            |app: &App| -> Vec<String> { app.chats().iter().map(|c| c.title.clone()).collect() };
+        assert_eq!(titles(&app), ["c", "b", "a", "here first"]);
+        say(&mut app, "more");
+        app.refresh_history();
+        assert_eq!(titles(&app), ["here first", "c", "b", "a"]);
+        // The limit takes the oldest, not the open one.
+        let record = app.export_chats().unwrap().remove(0);
+        let same = app.import_chat(record.clone()).unwrap();
+        assert_eq!((same, app.chats().len()), (record.id, 4), "once is enough");
+        for i in 0..60 {
+            let mut record = record.clone();
+            record.title = format!("copy {i}");
+            app.import_chat(record).unwrap();
+        }
+        assert_eq!(app.chats().len(), 50);
+        assert!(titles(&app).contains(&String::from("here first")));
+    }
+
+    #[test]
+    fn chats_go_to_a_computer_and_back_through_the_serial_line() {
+        use crate::transfer::{Transfer, IN_BYTES};
+        fn run(app: &mut App, link: &mut Transfer, lines: &[String]) -> Vec<String> {
+            let mut rig = SerialRig::new();
+            let mut out = Vec::new();
+            for line in lines {
+                let now = app.now_ns;
+                rig.send(app, line, now);
+                while let Some(command) = rig.serial.take_transfer() {
+                    link.handle(command, app, &mut |l| out.push(String::from(l)));
+                }
+            }
+            for _ in 0..100 {
+                link.pump(&mut |l| out.push(String::from(l)));
+            }
+            assert_eq!(rig.serial.rejected(), 0);
+            out
+        }
+        let (mut app, _fb) = history_app(&["un ", "deux \u{4E16}"]);
+        for text in ["first", "second"] {
+            app.new_conversation();
+            say(&mut app, text);
+        }
+        let saved = app.export_chats().unwrap();
+        let mut link = Transfer::default();
+        let out = run(&mut app, &mut link, &[String::from("chats save")]);
+        assert_eq!(out.first().unwrap(), "CHATS BEGIN 2");
+        assert_eq!(out.last().unwrap(), "CHATS END");
+        // Put the lines together as the script does.
+        let mut files = vec![String::new(); 2];
+        for line in &out {
+            let words: Vec<&str> = line.split(' ').collect();
+            if let ["DATA", index, offset, hex] = words[..] {
+                let file = &mut files[index.parse::<usize>().unwrap()];
+                assert_eq!(file.len(), 2 * offset.parse::<usize>().unwrap());
+                file.push_str(hex);
+            }
+        }
+        let load = |file: &str| -> Vec<String> {
+            let mut lines = vec![format!("chat begin {}", file.len() / 2)];
+            for (i, hex) in file.as_bytes().chunks(2 * IN_BYTES).enumerate() {
+                let hex = core::str::from_utf8(hex).unwrap();
+                lines.push(format!("chat data {} {hex}", i * IN_BYTES));
+            }
+            lines.push(String::from("chat end"));
+            lines
+        };
+        // A device that was restarted.
+        let (mut app, _fb) = history_app(&["un ", "deux \u{4E16}"]);
+        for (i, file) in files.iter().enumerate() {
+            let out = run(&mut app, &mut link, &load(file));
+            assert_eq!(out, ["CHAT READY".into(), format!("CHAT LOADED {}", i + 1)]);
+        }
+        let mut loaded = app.export_chats().unwrap();
+        for (chat, saved) in loaded.iter_mut().zip(&saved) {
+            chat.updated = saved.updated;
+        }
+        assert_eq!(loaded, saved);
+
+        // A lost line, a damaged one, a cut one, and nonsense: refused, and
+        // nothing is added.
+        let good = load(&files[0]);
+        let mut lost = good.clone();
+        lost.remove(1);
+        let mut damaged = good.clone();
+        let at = damaged[1].len() - 1;
+        let digit = if damaged[1].ends_with('0') { "1" } else { "0" };
+        damaged[1].replace_range(at.., digit);
+        let mut cut = good.clone();
+        cut.remove(good.len() - 2);
+        let huge = vec![String::from("chat begin 999999999")];
+        for lines in [lost, damaged, cut, huge, vec![String::from("chat end")]] {
+            let out = run(&mut app, &mut link, &lines);
+            assert!(out.iter().any(|l| l.starts_with("CHAT ERROR")), "{out:?}");
+            assert!(!out.iter().any(|l| l.starts_with("CHAT LOADED")));
+        }
+        assert_eq!(app.export_chats().unwrap().len(), 2);
+
+        // Not during a reply.
+        type_line(&mut app, "busy");
+        let out = run(&mut app, &mut link, &[String::from("chats save")]);
+        assert!(out.len() == 1 && out[0].starts_with("CHAT ERROR busy"));
+    }
+
+    #[test]
+    fn a_console_line_cut_by_a_pulled_cable_is_forgotten() {
+        let (mut app, _fb) = history_app(&["x"]);
+        let mut rig = SerialRig::new();
+        let now = app.now_ns;
+        rig.send(&mut app, "reboot\u{18}key hi", now);
+        assert_eq!((rig.serial.accepted(), rig.serial.rejected()), (1, 0));
+        assert!(app.take_system_request().is_none());
+        assert_eq!(app.chat.prompt, ['h', 'i']);
+    }
+
+    #[test]
+    fn a_double_tap_on_send_does_not_stop_the_reply() {
+        let (mut app, mut fb, mut router) = keyboard_app_with(&["a", "b", "c", "d"]);
+        for ch in "hi".chars() {
+            app.on_action(UiAction::Insert(ch));
+        }
+        app.render(&mut fb);
+        let at = hit_center(&app, HitAction::ChatSend);
+        let start = app.now_ns / 1_000_000 + 1000;
+        let mut touch = |app: &mut Harness, ms: u64| {
+            app.now_ns = ms * 1_000_000;
+            finger(&mut router, app, 0, platform_api::TouchPhase::Down, at, ms);
+            finger(
+                &mut router,
+                app,
+                0,
+                platform_api::TouchPhase::Up,
+                at,
+                ms + 60,
+            );
+        };
+        touch(&mut app, start);
+        assert!(app.is_generating());
+        app.render(&mut fb);
+        assert_eq!(hit_center(&app, HitAction::ChatStop), at, "one button");
+        touch(&mut app, start + 200);
+        assert!(app.is_generating());
+        touch(&mut app, start + 900);
+        assert!(!app.is_generating());
+    }
+
+    #[test]
+    fn latest_returns_to_the_newest_line_and_is_there_only_when_scrolled() {
+        let (mut app, mut fb, ..) = scrollable_app();
+        assert!(!tap_hit(&mut app, HitAction::ChatLatest));
+        app.on_action(UiAction::ScrollUp);
+        app.render(&mut fb);
+        assert!(tap_hit(&mut app, HitAction::ChatLatest));
+        assert_eq!(scrolled(&app), 0);
+        app.render(&mut fb);
+        assert!(!tap_hit(&mut app, HitAction::ChatLatest));
+    }
+
+    #[test]
+    fn a_long_prompt_grows_the_box_to_four_lines_and_no_further() {
+        let (mut app, mut fb, ..) = keyboard_app();
+        let height = |app: &App| app.last_layout.unwrap().plan.composer.h;
+        app.render(&mut fb);
+        let one = height(&app);
+        for _ in 0..1000 {
+            app.on_action(UiAction::Insert('x'));
+        }
+        app.render(&mut fb);
+        let layout = app.last_layout.unwrap();
+        assert!(height(&app) > one);
+        assert!(height(&app) < layout.font_h * 5);
+        app.chat.prompt.clear();
+        app.chat.cursor = 0;
+        app.render(&mut fb);
+        assert_eq!(height(&app), one);
+    }
+
+    #[test]
+    fn messages_have_their_own_background_also_after_a_resize() {
+        let (mut app, mut fb) = history_app(&["a reply"]);
+        say(&mut app, "question");
+        let theme = app.theme();
+        let want = [theme.user_band(), theme.background, theme.reply_band()];
+        for size in [(1080, 2400), (2400, 1080), (1080, 2400)] {
+            fb = MemFb::new(size.0, size.1);
+            app.render(&mut fb);
+            let bands: Vec<u32> = (0..3).map(|row| app.chat.grid.row_band(row)).collect();
+            assert_eq!(bands, want);
+        }
+        // Drawn as it streams is drawn as a whole.
+        let streamed: Vec<_> = (0..6).map(|r| app.chat.grid.row_text(r)).collect();
+        app.rebuild_chat_grid();
+        let rebuilt: Vec<_> = (0..6).map(|r| app.chat.grid.row_text(r)).collect();
+        assert_eq!(streamed, rebuilt);
+        app.render(&mut fb);
     }
 }

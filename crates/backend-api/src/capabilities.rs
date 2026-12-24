@@ -122,10 +122,17 @@ pub enum DType {
     /// `Q8_K` activation super-block (not a GGML weight type; activation-only
     /// dtype used by graph tensor specs and capability masks).
     Q8_K,
+    /// K-quant 2-bit affine super-block; pairs with `Q8_K` activations.
+    /// Declared after `Q8_K` so existing [`Self::bit`] values do not move.
+    Q2_K,
+    /// K-quant 3-bit signed-scale super-block; pairs with `Q8_K` activations.
+    Q3_K,
+    /// Ternary super-block; pairs with `Q8_K` activations.
+    TQ1_0,
 }
 
 impl DType {
-    pub const ALL: [DType; 9] = [
+    pub const ALL: [DType; 12] = [
         Self::F32,
         Self::F16,
         Self::Q4_0,
@@ -135,7 +142,15 @@ impl DType {
         Self::Q4_K,
         Self::Q5_K,
         Self::Q6_K,
+        Self::Q2_K,
+        Self::Q3_K,
+        Self::TQ1_0,
     ];
+
+    /// Whether this is a weight dtype consumed with `Q8_K` activations.
+    pub const fn is_q8_k_activated(self) -> bool {
+        !matches!(self, Self::Q8_K) && self.to_ggml().is_q8_k_activated()
+    }
 
     /// Single-bit mask for use in [`Capabilities::weight_dtypes`] and
     /// [`Capabilities::activation_dtypes`].
@@ -155,6 +170,9 @@ impl DType {
             Self::Q5_K => "Q5_K",
             Self::Q6_K => "Q6_K",
             Self::Q8_K => "Q8_K",
+            Self::Q2_K => "Q2_K",
+            Self::Q3_K => "Q3_K",
+            Self::TQ1_0 => "TQ1_0",
         }
     }
 
@@ -170,6 +188,9 @@ impl DType {
             Self::Q5_K => GgmlType::Q5_K,
             Self::Q6_K => GgmlType::Q6_K,
             Self::Q8_K => panic!("Q8_K is an activation type, not a GGML weight type"),
+            Self::Q2_K => GgmlType::Q2_K,
+            Self::Q3_K => GgmlType::Q3_K,
+            Self::TQ1_0 => GgmlType::TQ1_0,
         }
     }
 
@@ -184,6 +205,9 @@ impl DType {
             GgmlType::Q4_K => Self::Q4_K,
             GgmlType::Q5_K => Self::Q5_K,
             GgmlType::Q6_K => Self::Q6_K,
+            GgmlType::Q2_K => Self::Q2_K,
+            GgmlType::Q3_K => Self::Q3_K,
+            GgmlType::TQ1_0 => Self::TQ1_0,
         }
     }
 }
@@ -200,7 +224,7 @@ pub enum MatMulActivation {
     /// integer block dot.
     Q8_0Quantized,
     /// K-quant contract: raw Q8_K super-block activations paired with
-    /// `Q4_K`/`Q5_K`/`Q6_K` weights.
+    /// K-family weights ([`DType::is_q8_k_activated`]).
     Q8_KQuantized,
 }
 
@@ -236,13 +260,22 @@ pub const fn validate_matmul_contract(
         (DType::F32 | DType::F16, MatMulActivation::Q8_0Quantized) => Err(
             BackendError::InvalidArgument("quantized activation requires quantized weights"),
         ),
-        (DType::Q4_K | DType::Q5_K | DType::Q6_K, MatMulActivation::Q8_KQuantized) => Ok(()),
-        (DType::Q4_K | DType::Q5_K | DType::Q6_K, MatMulActivation::F32) => Err(
-            BackendError::InvalidArgument("K-quant matmul requires Q8_K activation, not f32"),
-        ),
-        (DType::Q4_K | DType::Q5_K | DType::Q6_K, MatMulActivation::Q8_0Quantized) => Err(
-            BackendError::InvalidArgument("K-quant matmul requires Q8_K activation, not Q8_0"),
-        ),
+        (
+            DType::Q4_K | DType::Q5_K | DType::Q6_K | DType::Q2_K | DType::Q3_K | DType::TQ1_0,
+            MatMulActivation::Q8_KQuantized,
+        ) => Ok(()),
+        (
+            DType::Q4_K | DType::Q5_K | DType::Q6_K | DType::Q2_K | DType::Q3_K | DType::TQ1_0,
+            MatMulActivation::F32,
+        ) => Err(BackendError::InvalidArgument(
+            "K-quant matmul requires Q8_K activation, not f32",
+        )),
+        (
+            DType::Q4_K | DType::Q5_K | DType::Q6_K | DType::Q2_K | DType::Q3_K | DType::TQ1_0,
+            MatMulActivation::Q8_0Quantized,
+        ) => Err(BackendError::InvalidArgument(
+            "K-quant matmul requires Q8_K activation, not Q8_0",
+        )),
         (
             DType::F32 | DType::F16 | DType::Q4_0 | DType::Q8_0 | DType::Q4_0x4 | DType::Q8_0x4,
             MatMulActivation::Q8_KQuantized,

@@ -1,0 +1,13 @@
+gpu: 211 matrices, 84049920 bytes of GPU weights; activations and outputs cached, I/O coherent
+[28, 260, 905, 436, 253, 1035, 896, 1379, 30, 1385, 592, 787, 5989, 28, 787, 13444, 28, 787, 13444, 28, 787, 13444, 28, 787, 13444, 28, 787, 13444, 28, 787, 13444, 28]
+backend: a650-kgsl+cpu
+workers: 6
+kv_type: f32
+prefill: 118.37 tok/s (4 tokens in 33.791 ms)
+decode: 66.22 tok/s (31 tokens in 468.161 ms)
+ttft: 33.866 ms
+memory: kv_cache=188743680 B scratch=2576944 B session_total=191320624 B weights=75785472 B
+memory_ledger: weights=75785472 B tokenizer=3002955 B kv-cache=188743680 B scratch=2576944 B live=270109051 B peak=270109051 B
+generated_tokens: 32
+gpu: calls=6752 cpu_calls=0 submissions=3872 gpu_ms=459.8 checked_words=0 off=false
+gpu-time: repack_ms=1.1 write_ms=1.8 submit_ms=459.8 read_ms=4.2 sibling_ms=1.2 heat_ms=0.3 other_ms=15.3 between_calls_ms=20.4 gpu_busy_ms=404.7

@@ -31,7 +31,7 @@ use alloc::vec::Vec;
 use backend_api::{
     AcceleratorBackend, BackendError, BufferRequest, Capabilities, CpuExecutor, DeviceClass,
     FallbackPolicy, GraphIo, GraphOp, MatMulActivation, OpCounters, OpCounts, OpDisposition,
-    OpKind, TensorHandle, Timeout, WeightRequest,
+    OpKind, TensorHandle, Timeout, Tq1Q8KMatmul, Tq1Q8KWeight, WeightRequest,
 };
 use compute::{Backend, GgmlType, WeightMatrix, Q8_0_BLOCK_BYTES, Q8_K_BLOCK_BYTES, QK, QK_K};
 use core::ops::{Deref, DerefMut, Range};
@@ -50,10 +50,12 @@ use platform_api::WorkerPool;
 pub use backend_api::{FallbackCounts, FallbackReason};
 pub use exec_graph::{BackendCosts, OpTimingSample, ScheduleStatsSnapshot, ThermalSnapshot};
 
+pub mod audio;
 pub mod chat;
 pub mod checkpoint;
 pub mod conversation;
 pub mod kbench;
+mod lfm3;
 mod math;
 pub mod memory;
 pub mod moe;
@@ -70,6 +72,8 @@ pub use weights::WeightRef;
 pub mod repack;
 pub use repack::{repack_q4_0x4, repack_q8_0x4, Q4x4Repacked, Q8x4Repacked};
 pub mod sampler;
+pub mod speech;
+pub mod vision;
 pub use sampler::{Sampler, SamplerConfig};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,6 +208,7 @@ enum Arch<'a> {
     Llama(LlamaWeights<'a>),
     Qwen35(Box<qwen35::Qwen35Weights<'a>>),
     GraniteMoe(Box<GraniteMoeWeights<'a>>),
+    Lfm3(Box<lfm3::Lfm3Weights<'a>>),
 }
 
 /// Model weights viewed zero-copy from a GGUF buffer.
@@ -444,13 +449,19 @@ fn layer_expert_stack<'a>(
 impl<'a> Model<'a> {
     /// Validates architecture, tensor presence, shapes and types.
     pub fn load(g: &Gguf<'a>) -> Result<Self, InferenceError> {
-        let model = match ModelArch::detect(g)? {
+        let arch = ModelArch::detect(g)?;
+        if arch != ModelArch::Qwen35 {
+            // Refuses any `prism.hadamard.*` metadata on these architectures.
+            model_format::hadamard::from_gguf(g)?;
+        }
+        let model = match arch {
             ModelArch::Llama => Self::load_llama(g),
             ModelArch::Qwen35 => {
                 let cfg = Qwen35Config::from_gguf(g)?;
                 Self::load_qwen35_with_config(g, cfg)
             }
             ModelArch::GraniteMoe => Self::load_granite_moe(g),
+            ModelArch::Lfm3 => Self::load_lfm3(g),
         }?;
         model.check_activation_mix()?;
         Ok(model)
@@ -492,6 +503,7 @@ impl<'a> Model<'a> {
                 visit(&mut w.output, f)
             }
             Arch::Qwen35(w) => w.for_each_matrix_mut(f),
+            Arch::Lfm3(w) => w.matrices_mut().try_for_each(f),
             Arch::GraniteMoe(w) => {
                 // Dense matrices repack/adopt like Llama. The 3-D expert
                 // stacks in `moe` are deliberately not visited:
@@ -554,6 +566,7 @@ impl<'a> Model<'a> {
                 visit(&w.output, f)
             }
             Arch::Qwen35(w) => w.for_each_matrix(f),
+            Arch::Lfm3(w) => w.all_matrices().try_for_each(f),
             Arch::GraniteMoe(w) => {
                 visit(&w.token_embd, f)?;
                 visit(&w.output, f)?;
@@ -573,10 +586,33 @@ impl<'a> Model<'a> {
         }
     }
 
+    /// Visits each set of resident layer matrices that multiply the same
+    /// input, so an accelerator can compute them in one submission. A hint:
+    /// a matrix that is missing here is only computed by itself.
+    pub fn for_each_shared_input(&self, f: &mut dyn FnMut(&[&WeightMatrix<'a>])) {
+        if let Arch::Lfm3(w) = &self.arch {
+            return w.for_each_shared_input(f);
+        }
+        let mut set = |weights: &[&WeightRef<'a>]| {
+            let found: Vec<&WeightMatrix<'a>> =
+                weights.iter().filter_map(|w| w.resident()).collect();
+            if found.len() > 1 {
+                f(&found);
+            }
+        };
+        for l in &self.layers {
+            set(&[&l.attn_q, &l.attn_k, &l.attn_v]);
+            set(&[&l.ffn_gate, &l.ffn_up]);
+        }
+        if let Arch::Qwen35(w) = &self.arch {
+            w.for_each_shared_input(&mut set);
+        }
+    }
+
     /// Visits resident projection matrices eligible to be prepared weights:
     /// every layer projection plus the output head, excluding the token
     /// embedding lookup (first-slice accelerator set).
-    fn for_each_projection_matrix(
+    pub fn for_each_projection_matrix(
         &self,
         f: &mut dyn FnMut(&WeightMatrix<'a>) -> Result<(), InferenceError>,
     ) -> Result<(), InferenceError> {
@@ -607,6 +643,7 @@ impl<'a> Model<'a> {
         match &self.arch {
             Arch::Llama(w) => visit(&w.output, f),
             Arch::Qwen35(w) => w.for_each_projection_matrix(f),
+            Arch::Lfm3(w) => w.matrices().try_for_each(f),
             Arch::GraniteMoe(w) => {
                 visit(&w.output, f)?;
                 for layer in &w.layers {
@@ -622,6 +659,27 @@ impl<'a> Model<'a> {
                 }
                 Ok(())
             }
+        }
+    }
+
+    /// [`Self::for_each_projection_matrix`] and a `Q3_K` output head, for the
+    /// GPU offload: a rotated model leaves the head out of the accelerator
+    /// set, but it is computed from whatever activation the caller passes.
+    /// A head may be visited twice.
+    pub fn for_each_offload_matrix(
+        &self,
+        f: &mut dyn FnMut(&WeightMatrix<'a>) -> Result<(), InferenceError>,
+    ) -> Result<(), InferenceError> {
+        self.for_each_projection_matrix(f)?;
+        let head = match &self.arch {
+            Arch::Llama(w) => w.output.resident(),
+            Arch::Qwen35(w) => w.output_head(),
+            Arch::Lfm3(w) => Some(w.output_head()),
+            Arch::GraniteMoe(w) => w.output.resident(),
+        };
+        match head.filter(|m| m.ty() == GgmlType::Q3_K) {
+            Some(m) => f(m),
+            None => Ok(()),
         }
     }
 
@@ -645,6 +703,7 @@ impl<'a> Model<'a> {
         match &self.arch {
             Arch::Llama(w) => f(w.output.rows(), w.output.cols(), w.output.ty()),
             Arch::Qwen35(w) => w.for_each_projection_shape(f),
+            Arch::Lfm3(w) => w.matrices().for_each(|m| f(m.rows(), m.cols(), m.ty())),
             Arch::GraniteMoe(w) => {
                 f(w.output.rows(), w.output.cols(), w.output.ty());
                 for layer in &w.layers {
@@ -696,9 +755,9 @@ impl<'a> Model<'a> {
             .try_reserve_exact(config.n_layers)
             .map_err(|_| InferenceError::AllocFailed)?;
         let mut weight_bytes = 0u64;
-        weight_bytes = weight_bytes.saturating_add(token_embd.data().len() as u64);
+        weight_bytes = weight_bytes.saturating_add(token_embd.held_data().len() as u64);
         if !config.tied_embeddings {
-            weight_bytes = weight_bytes.saturating_add(output.data().len() as u64);
+            weight_bytes = weight_bytes.saturating_add(output.held_data().len() as u64);
         }
         weight_bytes = weight_bytes.saturating_add((dim as u64).saturating_mul(4));
 
@@ -722,7 +781,7 @@ impl<'a> Model<'a> {
                 &ffn_up,
                 &ffn_down,
             ] {
-                weight_bytes = weight_bytes.saturating_add(w.data().len() as u64);
+                weight_bytes = weight_bytes.saturating_add(w.held_data().len() as u64);
             }
             weight_bytes =
                 weight_bytes.saturating_add(((dim as u64).saturating_mul(4)).saturating_mul(2));
@@ -798,9 +857,9 @@ impl<'a> Model<'a> {
         layers
             .try_reserve_exact(cfg.n_layers)
             .map_err(|_| InferenceError::AllocFailed)?;
-        let mut weight_bytes = token_embd.data().len() as u64;
+        let mut weight_bytes = token_embd.held_data().len() as u64;
         if !cfg.tied_embeddings {
-            weight_bytes = weight_bytes.saturating_add(output.data().len() as u64);
+            weight_bytes = weight_bytes.saturating_add(output.held_data().len() as u64);
         }
         weight_bytes = weight_bytes.saturating_add((dim as u64).saturating_mul(4));
 
@@ -823,9 +882,9 @@ impl<'a> Model<'a> {
                 let up = layer_matrix(g, i, "ffn_up_shexp.weight", cfg.n_ff_shexp, dim)?;
                 let down = layer_matrix(g, i, "ffn_down_shexp.weight", dim, cfg.n_ff_shexp)?;
                 weight_bytes = weight_bytes
-                    .saturating_add(gate.data().len() as u64)
-                    .saturating_add(up.data().len() as u64)
-                    .saturating_add(down.data().len() as u64);
+                    .saturating_add(gate.held_data().len() as u64)
+                    .saturating_add(up.held_data().len() as u64)
+                    .saturating_add(down.held_data().len() as u64);
                 Some(moe::SharedExpertWeights {
                     gate,
                     up,
@@ -836,7 +895,7 @@ impl<'a> Model<'a> {
                 None
             };
             for w in [&attn_q, &attn_k, &attn_v, &attn_output] {
-                weight_bytes = weight_bytes.saturating_add(w.data().len() as u64);
+                weight_bytes = weight_bytes.saturating_add(w.held_data().len() as u64);
             }
             weight_bytes = weight_bytes
                 .saturating_add((router.len() as u64).saturating_mul(4))
@@ -919,6 +978,33 @@ impl<'a> Model<'a> {
             paged_frame_bytes: None,
         })
     }
+    fn load_lfm3(g: &Gguf<'a>) -> Result<Self, InferenceError> {
+        let (weights, weight_bytes) = lfm3::Lfm3Weights::load(g)?;
+        let cfg = weights.cfg;
+        Ok(Self {
+            config: LlamaConfig {
+                vocab_size: cfg.vocab_size,
+                dim: cfg.dim,
+                hidden_dim: cfg.hidden_dim,
+                n_layers: cfg.n_layers,
+                n_heads: cfg.n_heads,
+                n_kv_heads: cfg.n_kv_heads,
+                head_dim: cfg.head_dim,
+                max_seq_len: cfg.max_seq_len,
+                rope_theta: cfg.rope_theta,
+                rms_eps: cfg.rms_eps,
+                tied_embeddings: cfg.tied_embeddings,
+            },
+            layers: Vec::new(),
+            arch: Arch::Lfm3(Box::new(weights)),
+            weight_bytes,
+            paged_frame_bytes: None,
+        })
+    }
+    /// True for LFM3 (`general.architecture` `lfm3`).
+    pub fn is_lfm3(&self) -> bool {
+        matches!(self.arch, Arch::Lfm3(_))
+    }
     /// True for the Qwen3.5 hybrid architecture (`general.architecture`
     /// `qwen35`), whatever the chat template metadata says.
     pub fn is_qwen35(&self) -> bool {
@@ -929,7 +1015,7 @@ impl<'a> Model<'a> {
     pub fn mtp_weights(&self) -> Option<&crate::mtp::MtpWeights<'a>> {
         match &self.arch {
             Arch::Qwen35(w) => w.mtp.as_ref(),
-            Arch::Llama(_) | Arch::GraniteMoe(_) => None,
+            Arch::Llama(_) | Arch::GraniteMoe(_) | Arch::Lfm3(_) => None,
         }
     }
     /// Bytes of weight data referenced by this model.
@@ -943,7 +1029,7 @@ impl<'a> Model<'a> {
         self.paged_frame_bytes
     }
 
-    /// True when the model contains any K-quant weight (`Q4_K`/`Q5_K`/`Q6_K`)
+    /// True when the model contains any Q8_K-activated weight
     /// in the trunk matrices that participate in inference. Used to allocate
     /// Q8_K scratch only for K-quant models.
     pub(crate) fn has_k_quant(&self) -> bool {
@@ -977,6 +1063,7 @@ impl<'a> Model<'a> {
                 note(w.output.ty());
             }
             Arch::Qwen35(w) => return w.activation_flags(),
+            Arch::Lfm3(w) => w.matrices().for_each(|m| note(m.ty())),
             Arch::GraniteMoe(w) => {
                 note(w.token_embd.ty());
                 note(w.output.ty());
@@ -1004,6 +1091,10 @@ impl<'a> Model<'a> {
     }
 
     fn check_activation_mix(&self) -> Result<(), InferenceError> {
+        if self.is_lfm3() {
+            // Each input is quantized to what its own matrices need.
+            return Ok(());
+        }
         let (q8, q8_k) = self.activation_flags();
         if q8 && q8_k {
             return Err(InferenceError::Model(GgufError::InvalidConfig(
@@ -1018,6 +1109,7 @@ impl<'a> Model<'a> {
         match &self.arch {
             Arch::Llama(w) => w.token_embd.is_paged(),
             Arch::Qwen35(w) => w.is_paged(),
+            Arch::Lfm3(_) => false,
             Arch::GraniteMoe(w) => w.token_embd.is_paged(),
         }
     }
@@ -1188,6 +1280,12 @@ impl Model<'static> {
         provider: &mut paged_weights::PagedWeights<'_>,
     ) -> Result<Self, InferenceError> {
         let frame_bytes = provider.max_frame_bytes();
+        if provider.header().architecture() != Some("qwen35") {
+            provider
+                .header()
+                .hadamard()
+                .map_err(weights::map_paged_error)?;
+        }
         let mut model = match provider.header().architecture() {
             Some("llama") => Self::load_paged_llama(provider),
             Some("granitemoe") => Self::load_paged_granite_moe(provider),
@@ -1526,6 +1624,25 @@ impl KvStorage {
                 Ok(Self::Q8_0(alloc_u8(len)?))
             }
         }
+    }
+
+    /// Makes the empty cache hold `to` of its `from` positions. The old block
+    /// is freed before the new one is asked for; if that is refused, the old
+    /// size is allocated again (`Ok(false)`). An error leaves no cache at all.
+    pub(crate) fn resize_empty(&mut self, from: usize, to: usize) -> Result<bool, InferenceError> {
+        let (ty, elems) = match self {
+            Self::F32(v) => (KvType::F32, v.len()),
+            Self::F16(v) => (KvType::F16, v.len()),
+            Self::Q8_0(v) => (KvType::Q8_0, v.len() / Q8_0_BLOCK_BYTES * QK),
+        };
+        let wanted = elems / from.max(1) * to;
+        *self = Self::F32(Vec::new());
+        if let Ok(kv) = Self::alloc(ty, wanted) {
+            *self = kv;
+            return Ok(true);
+        }
+        *self = Self::alloc(ty, elems)?;
+        Ok(false)
     }
 
     /// Bytes currently allocated for KV storage.
@@ -1918,6 +2035,13 @@ impl SessionPlan {
 /// Backend profile id used for an attached accelerator (CPU executor is `0`).
 const ACCELERATOR_BACKEND_ID: BackendId = 1;
 
+/// What a step returns when [`Backend::lost`] says its results are not to be
+/// used.
+pub const BACKEND_LOST: InferenceError = InferenceError::Accelerator(AcceleratorFailure {
+    backend_id: ACCELERATOR_BACKEND_ID,
+    reason: AcceleratorFailureReason::Poisoned,
+});
+
 /// Opt-in accelerator configuration. `Default` disables every upload/contract,
 /// so attaching with the default performs no backend allocations and leaves
 /// inference on the existing CPU path.
@@ -1932,6 +2056,11 @@ pub struct AcceleratorConfig {
     pub allow_q8_0_f32_matmul: bool,
     /// Explicit C21-5 opt-in for accelerator float differences.
     pub allow_numeric_change: bool,
+    /// Allow a Qwen3.5 model's `TQ1_0` projections to run on a backend that
+    /// declares [`AcceleratorBackend::tq1_q8_k`]. The engine passes the `Q8_K`
+    /// rows it quantized (after any rotation); the result is bit-exact, so this
+    /// needs no `allow_numeric_change`. Resident models only.
+    pub allow_tq1_q8_k: bool,
     /// Fallback policy carried for the later routed execution steps.
     pub fallback: FallbackPolicy,
     /// Bounded wait budget in accelerator clock ticks (later routed steps).
@@ -1950,6 +2079,7 @@ impl Default for AcceleratorConfig {
             allow_f32_matmul: false,
             allow_q8_0_f32_matmul: false,
             allow_numeric_change: false,
+            allow_tq1_q8_k: false,
             fallback: FallbackPolicy::DISABLED,
             max_wait_ticks: 0,
             device_buffer_alignment: Alignment::BYTE,
@@ -2947,7 +3077,10 @@ fn eligible_weight_request(
         | GgmlType::Q8_0x4
         | GgmlType::Q4_K
         | GgmlType::Q5_K
-        | GgmlType::Q6_K => return None,
+        | GgmlType::Q6_K
+        | GgmlType::Q2_K
+        | GgmlType::Q3_K
+        | GgmlType::TQ1_0 => return None,
     };
     if !caps.supports_weight(weight_ty) || !caps.supports_activation(DType::F32) {
         return None;
@@ -2966,7 +3099,85 @@ fn eligible_weight_request(
     })
 }
 
+/// Whether `TQ1_0` projections may be prepared for this model and backend.
+fn tq1_allowed(
+    model: &Model<'_>,
+    backend: &dyn AcceleratorBackend,
+    config: &AcceleratorConfig,
+) -> bool {
+    config.allow_tq1_q8_k
+        && matches!(model.arch, Arch::Qwen35(_))
+        && !model.is_paged()
+        && backend.tq1_q8_k()
+}
+
+/// One weight the backend may take, under either contract.
+#[derive(Clone, Copy)]
+enum EligibleWeight {
+    Matmul(WeightRequest),
+    Tq1(Tq1Q8KWeight),
+}
+
+impl EligibleWeight {
+    fn new(
+        caps: &Capabilities,
+        config: &AcceleratorConfig,
+        tq1: bool,
+        weight: &WeightMatrix<'_>,
+    ) -> Option<Self> {
+        if weight.ty() != GgmlType::TQ1_0 {
+            return eligible_weight_request(caps, config, weight).map(Self::Matmul);
+        }
+        if !(tq1 && caps.supports_op(OpKind::MatMul) && caps.supports_device_buffers) {
+            return None;
+        }
+        let request = Tq1Q8KWeight {
+            rows: u32::try_from(weight.rows()).ok()?,
+            cols: u32::try_from(weight.cols()).ok()?,
+            source_len_bytes: weight.data().len() as u64,
+        };
+        request.validate_for(caps).ok()?;
+        Some(Self::Tq1(request))
+    }
+
+    fn rows_cols(&self) -> (u32, u32) {
+        match self {
+            Self::Matmul(r) => (r.rows, r.cols),
+            Self::Tq1(r) => (r.rows, r.cols),
+        }
+    }
+
+    /// The slot's recorded contract. `activation` is unused for `TQ1_0`,
+    /// which always takes `Q8_K` rows.
+    fn contract(&self) -> (DType, MatMulActivation) {
+        match self {
+            Self::Matmul(r) => (r.weight_ty, r.activation),
+            Self::Tq1(_) => (DType::TQ1_0, MatMulActivation::F32),
+        }
+    }
+
+    fn prepared_bytes(&self, backend: &dyn AcceleratorBackend) -> Result<u64, BackendError> {
+        match self {
+            Self::Matmul(r) => backend.prepared_weight_bytes(r),
+            Self::Tq1(r) => backend.tq1_q8_k_weight_bytes(r),
+        }
+    }
+
+    fn prepare(
+        &self,
+        backend: &mut dyn AcceleratorBackend,
+        data: &[u8],
+    ) -> Result<backend_api::TensorHandle, BackendError> {
+        match self {
+            Self::Matmul(r) => backend.prepare_weight(r, data),
+            Self::Tq1(r) => backend.prepare_tq1_q8_k_weight(r, data),
+        }
+    }
+}
+
 struct AccelSummary {
+    /// True when any counted weight uses the `TQ1_0` contract.
+    tq1: bool,
     count: usize,
     max_cols: u32,
     max_rows: u32,
@@ -2998,7 +3209,9 @@ fn summarize_eligible(
     if !caps.supports_op(OpKind::MatMul) {
         return Err(accelerator_invalid("accelerator backend lacks MatMul"));
     }
+    let tq1 = tq1_allowed(model, backend, config);
     let mut summary = AccelSummary {
+        tq1: false,
         count: 0,
         max_cols: 0,
         max_rows: 0,
@@ -3011,10 +3224,10 @@ fn summarize_eligible(
             return Ok(());
         }
         prev = Some(key);
-        let Some(request) = eligible_weight_request(caps, config, weight) else {
+        let Some(request) = EligibleWeight::new(caps, config, tq1, weight) else {
             return Ok(());
         };
-        let Ok(bound) = backend.prepared_weight_bytes(&request) else {
+        let Ok(bound) = request.prepared_bytes(backend) else {
             return Ok(());
         };
         if bound == 0 {
@@ -3023,9 +3236,11 @@ fn summarize_eligible(
         if summary.count >= ACCELERATOR_MAX_WEIGHTS {
             return Err(InferenceError::AllocFailed);
         }
+        let (rows, cols) = request.rows_cols();
         summary.count += 1;
-        summary.max_cols = summary.max_cols.max(request.cols);
-        summary.max_rows = summary.max_rows.max(request.rows);
+        summary.tq1 |= matches!(request, EligibleWeight::Tq1(_));
+        summary.max_cols = summary.max_cols.max(cols);
+        summary.max_rows = summary.max_rows.max(rows);
         Ok(())
     })?;
     Ok(summary)
@@ -3291,6 +3506,7 @@ fn build_accelerator_plan(
     plan.prepared_table_bytes = sizing.table_bytes;
     let mut prev: Option<(*const u8, usize)> = None;
     let mut prepared_count = 0usize;
+    let tq1 = tq1_allowed(model, backend, config);
     model.for_each_projection_matrix(&mut |weight| {
         let data = weight.data();
         let key = (data.as_ptr(), data.len());
@@ -3298,10 +3514,10 @@ fn build_accelerator_plan(
             return Ok(());
         }
         prev = Some(key);
-        let Some(request) = eligible_weight_request(&caps, config, weight) else {
+        let Some(request) = EligibleWeight::new(&caps, config, tq1, weight) else {
             return Ok(());
         };
-        let Ok(bound) = backend.prepared_weight_bytes(&request) else {
+        let Ok(bound) = request.prepared_bytes(backend) else {
             return Ok(());
         };
         if bound == 0 {
@@ -3393,6 +3609,7 @@ impl AcceleratorState {
 
             let mut prev: Option<(*const u8, usize)> = None;
             let mut index = 0usize;
+            let tq1 = tq1_allowed(model, &*self.backend, config);
             model.for_each_projection_matrix(&mut |weight| {
                 let data = weight.data();
                 let key = (data.as_ptr(), data.len());
@@ -3400,10 +3617,10 @@ impl AcceleratorState {
                     return Ok(());
                 }
                 prev = Some(key);
-                let Some(request) = eligible_weight_request(caps, config, weight) else {
+                let Some(request) = EligibleWeight::new(caps, config, tq1, weight) else {
                     return Ok(());
                 };
-                let Ok(bound) = self.backend.prepared_weight_bytes(&request) else {
+                let Ok(bound) = request.prepared_bytes(&*self.backend) else {
                     return Ok(());
                 };
                 if bound == 0 {
@@ -3418,7 +3635,7 @@ impl AcceleratorState {
                     return Err(InferenceError::OutOfMemoryBudget { requested: bound });
                 }
                 self.prepared[index].bound_bytes = bound;
-                let handle = match self.backend.prepare_weight(&request, data) {
+                let handle = match request.prepare(&mut *self.backend, data) {
                     Ok(handle) => handle,
                     Err(err) => {
                         self.release_charge(self.prepared_class, bound);
@@ -3437,12 +3654,14 @@ impl AcceleratorState {
                         "prepared weight handle length does not match bound",
                     ));
                 }
+                let (weight_ty, activation) = request.contract();
+                let (rows, cols) = request.rows_cols();
                 self.prepared[index] = PreparedWeightSlot {
                     identity: (key.0 as usize, key.1),
-                    weight_ty: request.weight_ty,
-                    activation: request.activation,
-                    rows: request.rows,
-                    cols: request.cols,
+                    weight_ty,
+                    activation,
+                    rows,
+                    cols,
                     handle: Some(handle),
                     bound_bytes: bound,
                 };
@@ -3563,6 +3782,7 @@ impl AcceleratorState {
         tokens: usize,
         cols: usize,
         input: &[f32],
+        q8_k: &[u8],
         out: &mut [f32],
     ) -> Result<(), BackendRunError> {
         if self.poisoned {
@@ -3595,6 +3815,17 @@ impl AcceleratorState {
             return Err(BackendRunError::UnsupportedDType);
         };
         let slot = self.prepared[slot_index];
+        // `TQ1_0` takes the caller's `Q8_K` rows instead of the f32 input.
+        let tq1 = slot.weight_ty == DType::TQ1_0;
+        let q8_k = if tq1 {
+            let len = tokens
+                .checked_mul(cols / compute::QK_K)
+                .and_then(|blocks| blocks.checked_mul(compute::Q8_K_BLOCK_BYTES));
+            len.and_then(|len| q8_k.get(..len))
+                .ok_or(BackendRunError::SubmissionRejected)?
+        } else {
+            &[]
+        };
         if slot.activation != MatMulActivation::F32 {
             return Err(BackendRunError::UnsupportedDType);
         }
@@ -3635,32 +3866,34 @@ impl AcceleratorState {
         if !self.inflight_table.has_free_slot() {
             return Err(BackendRunError::AdmissionRefused);
         }
-        for (dst, &value) in self.host_input_staging[..input_len]
-            .chunks_exact_mut(4)
-            .zip(&input[..expected_len])
-        {
-            dst.copy_from_slice(&value.to_le_bytes());
-        }
         let handle_error = |poisoned: &mut bool, err: BackendError| -> BackendRunError {
             if matches!(err, BackendError::Poisoned | BackendError::Timeout { .. }) {
                 *poisoned = true;
             }
             backend_error_to_run_error(err)
         };
-        let staging_in = core::mem::take(&mut self.host_input_staging);
-        let write_result = self
-            .backend
-            .write(input_handle, 0, &staging_in[..input_len]);
-        self.host_input_staging = staging_in;
-        if let Err(err) = write_result {
-            return Err(handle_error(&mut self.poisoned, err));
+        if !tq1 {
+            for (dst, &value) in self.host_input_staging[..input_len]
+                .chunks_exact_mut(4)
+                .zip(&input[..expected_len])
+            {
+                dst.copy_from_slice(&value.to_le_bytes());
+            }
+            let staging_in = core::mem::take(&mut self.host_input_staging);
+            let write_result = self
+                .backend
+                .write(input_handle, 0, &staging_in[..input_len]);
+            self.host_input_staging = staging_in;
+            if let Err(err) = write_result {
+                return Err(handle_error(&mut self.poisoned, err));
+            }
         }
         let Ok(tokens_u32) = u32::try_from(tokens) else {
             return Err(BackendRunError::ExceedsLimit);
         };
         let handles = [
             Some(weight_handle),
-            Some(input_handle),
+            (!tq1).then_some(input_handle),
             Some(output_handle),
             None,
         ];
@@ -3669,7 +3902,7 @@ impl AcceleratorState {
             slot_index as u32,
             &handles,
             slot.bound_bytes,
-            input_bytes,
+            if tq1 { 0 } else { input_bytes },
             out_bytes,
             0,
             0,
@@ -3677,24 +3910,33 @@ impl AcceleratorState {
         ) else {
             return Err(BackendRunError::AdmissionRefused);
         };
-        let op = GraphOp::MatMulPrepared {
-            weight: weight_handle,
-            weight_ty: slot.weight_ty,
-            activation: slot.activation,
-            rows: slot.rows,
-            cols: slot.cols,
-            row_start: 0,
-            row_end: slot.rows,
-            tokens: tokens_u32,
-            x: input_handle,
-            q8: None,
-            out: output_handle,
+        let submitted = if tq1 {
+            self.backend.submit_tq1_q8_k(&Tq1Q8KMatmul {
+                weight: weight_handle,
+                rows: slot.rows,
+                cols: slot.cols,
+                tokens: tokens_u32,
+                activations: q8_k,
+                out: output_handle,
+            })
+        } else {
+            let op = GraphOp::MatMulPrepared {
+                weight: weight_handle,
+                weight_ty: slot.weight_ty,
+                activation: slot.activation,
+                rows: slot.rows,
+                cols: slot.cols,
+                row_start: 0,
+                row_end: slot.rows,
+                tokens: tokens_u32,
+                x: input_handle,
+                q8: None,
+                out: output_handle,
+            };
+            self.backend
+                .submit_op(&op, &mut EmptyGraphIo, FallbackPolicy::DISABLED)
         };
-        let mut io = EmptyGraphIo;
-        let submission = match self
-            .backend
-            .submit_op(&op, &mut io, FallbackPolicy::DISABLED)
-        {
+        let submission = match submitted {
             Ok(submission) => submission,
             Err(err) => {
                 // Submit errors are guaranteed to happen before acceptance, so
@@ -3927,6 +4169,7 @@ fn attach_accelerator_state(
 ) -> Result<AcceleratorState, InferenceError> {
     let caps = backend.capabilities();
     let prepared_class = memory::BackendBufferClass::prepared_for(backend.device_class());
+    let mut tq1_total = 0u64;
     let (paged_summary, sizing) = if model.is_paged() {
         let summary = summarize_paged(model, &*backend, &caps, &config)?;
         let sizing = accelerator_sizing_paged(&caps, &summary)?;
@@ -3934,6 +4177,11 @@ fn attach_accelerator_state(
     } else {
         let summary = summarize_eligible(model, &*backend, &caps, &config)?;
         let sizing = accelerator_sizing(&caps, &summary)?;
+        tq1_total = if summary.tq1 && populate_weights {
+            build_accelerator_plan(model, &*backend, &config)?.total_bytes()
+        } else {
+            0
+        };
         (None, sizing)
     };
     let inflight_table = memory::InflightSubmissionTable::new(in_flight_capacity)?;
@@ -3989,6 +4237,17 @@ fn attach_accelerator_state(
                 return Err(err);
             }
         }
+    }
+    // Copied ternary weights double the model's packed bytes: refuse the whole
+    // set before the first backend allocation, not after filling the budget.
+    // Each buffer is still charged individually by `populate`.
+    if tq1_total > 0 {
+        if !state.memory.admit_and_charge(tq1_total) {
+            return Err(InferenceError::OutOfMemoryBudget {
+                requested: tq1_total,
+            });
+        }
+        state.memory.release(tq1_total);
     }
     match state.populate(model, &caps, &config, &sizing) {
         Ok(()) => Ok(state),
@@ -5101,7 +5360,10 @@ fn weight_contract_reason(
         | GgmlType::Q8_0x4
         | GgmlType::Q4_K
         | GgmlType::Q5_K
-        | GgmlType::Q6_K => return Err(FallbackReason::UnsupportedDType),
+        | GgmlType::Q6_K
+        | GgmlType::Q2_K
+        | GgmlType::Q3_K
+        | GgmlType::TQ1_0 => return Err(FallbackReason::UnsupportedDType),
     }
     Ok(())
 }
@@ -6557,9 +6819,9 @@ impl AcceleratedNodeExecutor for LlamaLayerExecutor<'_, '_> {
                     return Err(BackendRunError::SubmissionRejected);
                 }
                 let input = &self.xb[..cols];
-                accel.execute_prepared_matmul(mats[0], 1, cols, input, &mut self.q[..r0])?;
-                accel.execute_prepared_matmul(mats[1], 1, cols, input, &mut self.k[..r1])?;
-                accel.execute_prepared_matmul(mats[2], 1, cols, input, &mut self.v[..r2])?;
+                accel.execute_prepared_matmul(mats[0], 1, cols, input, &[], &mut self.q[..r0])?;
+                accel.execute_prepared_matmul(mats[1], 1, cols, input, &[], &mut self.k[..r1])?;
+                accel.execute_prepared_matmul(mats[2], 1, cols, input, &[], &mut self.v[..r2])?;
             }
             (MatMulMode::MatMulPooled, 3, LXB, Some(LQ), Some(LK))
                 if node.outputs[2] == Some(LV) =>
@@ -6578,9 +6840,30 @@ impl AcceleratedNodeExecutor for LlamaLayerExecutor<'_, '_> {
                     return Err(BackendRunError::SubmissionRejected);
                 }
                 let input = &self.xb[..x_len];
-                accel.execute_prepared_matmul(mats[0], tokens, cols, input, &mut self.q[..len0])?;
-                accel.execute_prepared_matmul(mats[1], tokens, cols, input, &mut self.k[..len1])?;
-                accel.execute_prepared_matmul(mats[2], tokens, cols, input, &mut self.v[..len2])?;
+                accel.execute_prepared_matmul(
+                    mats[0],
+                    tokens,
+                    cols,
+                    input,
+                    &[],
+                    &mut self.q[..len0],
+                )?;
+                accel.execute_prepared_matmul(
+                    mats[1],
+                    tokens,
+                    cols,
+                    input,
+                    &[],
+                    &mut self.k[..len1],
+                )?;
+                accel.execute_prepared_matmul(
+                    mats[2],
+                    tokens,
+                    cols,
+                    input,
+                    &[],
+                    &mut self.v[..len2],
+                )?;
             }
             (MatMulMode::MatVecFused, 1, LQ, Some(LXB), _) => {
                 if tokens != 1 {
@@ -6591,7 +6874,14 @@ impl AcceleratedNodeExecutor for LlamaLayerExecutor<'_, '_> {
                     return Err(BackendRunError::SubmissionRejected);
                 }
                 let input = &self.q[..cols];
-                accel.execute_prepared_matmul(mats[0], 1, cols, input, &mut self.xb[..rows])?;
+                accel.execute_prepared_matmul(
+                    mats[0],
+                    1,
+                    cols,
+                    input,
+                    &[],
+                    &mut self.xb[..rows],
+                )?;
             }
             (MatMulMode::MatMulPooled, 1, LQ, Some(LXB), _) => {
                 let x_len = tokens.saturating_mul(cols);
@@ -6606,6 +6896,7 @@ impl AcceleratedNodeExecutor for LlamaLayerExecutor<'_, '_> {
                     tokens,
                     cols,
                     input,
+                    &[],
                     &mut self.xb[..out_len],
                 )?;
             }
@@ -6621,8 +6912,8 @@ impl AcceleratedNodeExecutor for LlamaLayerExecutor<'_, '_> {
                 }
                 let input = &self.xb[..cols];
                 let (gate_part, up_part) = self.gate[..total].split_at_mut(r0);
-                accel.execute_prepared_matmul(mats[0], 1, cols, input, gate_part)?;
-                accel.execute_prepared_matmul(mats[1], 1, cols, input, up_part)?;
+                accel.execute_prepared_matmul(mats[0], 1, cols, input, &[], gate_part)?;
+                accel.execute_prepared_matmul(mats[1], 1, cols, input, &[], up_part)?;
             }
             (MatMulMode::MatMulPooled, 2, LXB, Some(LGATE), Some(LUP)) => {
                 let x_len = tokens.saturating_mul(cols);
@@ -6642,6 +6933,7 @@ impl AcceleratedNodeExecutor for LlamaLayerExecutor<'_, '_> {
                     tokens,
                     cols,
                     input,
+                    &[],
                     &mut self.gate[..len0],
                 )?;
                 accel.execute_prepared_matmul(
@@ -6649,6 +6941,7 @@ impl AcceleratedNodeExecutor for LlamaLayerExecutor<'_, '_> {
                     tokens,
                     cols,
                     input,
+                    &[],
                     &mut self.up[..len1],
                 )?;
             }
@@ -6661,7 +6954,14 @@ impl AcceleratedNodeExecutor for LlamaLayerExecutor<'_, '_> {
                     return Err(BackendRunError::SubmissionRejected);
                 }
                 let input = &self.gate[..cols];
-                accel.execute_prepared_matmul(mats[0], 1, cols, input, &mut self.xb[..rows])?;
+                accel.execute_prepared_matmul(
+                    mats[0],
+                    1,
+                    cols,
+                    input,
+                    &[],
+                    &mut self.xb[..rows],
+                )?;
             }
             (MatMulMode::MatMulPooled, 1, LGATE, Some(LXB), _) => {
                 let x_len = tokens.saturating_mul(cols);
@@ -6676,6 +6976,7 @@ impl AcceleratedNodeExecutor for LlamaLayerExecutor<'_, '_> {
                     tokens,
                     cols,
                     input,
+                    &[],
                     &mut self.xb[..out_len],
                 )?;
             }
@@ -6856,7 +7157,7 @@ impl AcceleratedNodeExecutor for LlamaHeadExecutor<'_, '_> {
         {
             return Err(BackendRunError::SubmissionRejected);
         }
-        accel.execute_prepared_matmul(w, 1, cols, &self.xb[..cols], self.logits)?;
+        accel.execute_prepared_matmul(w, 1, cols, &self.xb[..cols], &[], self.logits)?;
         CpuExecutor::new(self.backend, self.counters).record(OpKind::MatMul);
         Ok(())
     }
@@ -6879,6 +7180,7 @@ struct LlamaState {
 enum SessionState {
     Llama(LlamaState),
     Qwen35(qwen35::Qwen35State),
+    Lfm3(lfm3::Lfm3State),
 }
 
 /// Inference state: KV cache, scratch buffers, current position.
@@ -6898,6 +7200,10 @@ pub struct Session<'m, 'a> {
     quarantine_depot: Option<QuarantineDepot>,
     node_ops_per_backend: [u64; MAX_BACKENDS],
     matmul_ops_per_backend: [u64; MAX_BACKENDS],
+    /// The backend lost rows in the last step: there are no logits.
+    lost: bool,
+    /// Rows that stand for the tokens of a picture, and the first's position.
+    media: Option<(usize, Vec<f32>)>,
 }
 
 fn validate_prefill_batch(prefill_batch: usize) -> Result<(), InferenceError> {
@@ -7293,6 +7599,23 @@ fn matmul_pooled(
     }
     debug_assert_eq!(out.len(), tokens * rows);
     debug_assert!(tokens <= MAX_PREFILL_BATCH);
+    // A backend that runs `w` on an accelerator takes all rows at once.
+    if exec.kernel().takes_whole(w) {
+        exec.matmul(w, x, xq, xq_k, tokens, 0..rows, out);
+        return;
+    }
+    // Or part of them, computed while the pool computes the rest.
+    let first = exec.kernel().start_matmul(w, x, xq, xq_k, tokens);
+    if first > 0 {
+        // One logical matmul.
+        exec.record(OpKind::MatMul);
+        let kernel = exec.kernel();
+        split_rows(kernel, pool, w, x, xq, xq_k, tokens, rows, first..rows, out);
+        if !kernel.finish_matmul(w, x, xq, xq_k, tokens, out) {
+            split_rows(kernel, pool, w, x, xq, xq_k, tokens, rows, 0..first, out);
+        }
+        return;
+    }
     let workers = pool.workers().max(1);
     let threshold = pool.inline_work_threshold();
     let work = (tokens as u64)
@@ -7327,6 +7650,43 @@ fn matmul_pooled(
         });
         return;
     }
+    // One logical matmul over all rows: count once on the dispatch thread.
+    exec.record(OpKind::MatMul);
+    split_rows(
+        exec.kernel(),
+        pool,
+        w,
+        x,
+        xq,
+        xq_k,
+        tokens,
+        rows,
+        0..rows,
+        out,
+    );
+}
+
+/// Rows `range` of `w`, split over the pool and stored into `out`, which holds
+/// all `tokens * rows` results. `range.start` is a whole row group.
+#[allow(clippy::too_many_arguments)]
+fn split_rows(
+    kernel: &dyn Backend,
+    pool: &dyn WorkerPool,
+    w: &WeightMatrix<'_>,
+    x: &[f32],
+    xq: Option<&[u8]>,
+    xq_k: Option<&[u8]>,
+    tokens: usize,
+    rows: usize,
+    range: core::ops::Range<usize>,
+    out: &mut [f32],
+) {
+    if range.is_empty() {
+        return;
+    }
+    let (first, last) = (range.start, range.end);
+    let len = last - first;
+    let workers = pool.workers().max(1);
     // Oversubscribe: pools claim tasks dynamically, so several tasks per
     // worker let fast cores take more rows than slow ones. With one task per
     // worker, a worker on a little core (Kryo 585 A55 vs A77) owned an equal
@@ -7338,10 +7698,10 @@ fn matmul_pooled(
     // starting mid-group falls back to the slow per-row gather); the tail
     // rows of a matrix whose row count is not a multiple of ROW_GROUP go to
     // the last task.
-    let groups = (rows / ROW_GROUP).max(1);
+    let groups = (len / ROW_GROUP).max(1);
     let tasks = (workers * TASKS_PER_WORKER)
-        .min(rows.div_ceil(MIN_ROWS_PER_TASK))
-        .max(workers.min(rows))
+        .min(len.div_ceil(MIN_ROWS_PER_TASK))
+        .max(workers.min(len))
         .min(groups);
     let base = groups / tasks;
     let rem = groups % tasks;
@@ -7360,18 +7720,15 @@ fn matmul_pooled(
     } else {
         ROW_GROUP
     };
-    // One logical matmul over all rows: count once on the dispatch thread.
-    exec.record(OpKind::MatMul);
-    let kernel = exec.kernel();
     // Tasks store straight into `out`: no staging and no copy-back on the
     // calling thread, which was the largest serial part of a prefill chunk.
     let shared = as_atomic_bits(out);
     pool.run(tasks, &|ti| {
-        let start = (ti * base + ti.min(rem)) * ROW_GROUP;
+        let start = first + (ti * base + ti.min(rem)) * ROW_GROUP;
         let end = if ti + 1 == tasks {
-            rows
+            last
         } else {
-            (ti * base + ti.min(rem) + base + usize::from(ti < rem)) * ROW_GROUP
+            first + (ti * base + ti.min(rem) + base + usize::from(ti < rem)) * ROW_GROUP
         };
         let mut r = start;
         let mut buf = [0.0f32; MAX_PREFILL_BATCH * ROW_GROUP];
@@ -7433,7 +7790,12 @@ fn matvec_fused(
     let total: usize = rows[..n].iter().sum();
     debug_assert_eq!(out.len(), total);
     let workers = pool.workers().max(1);
-    if workers <= 1 {
+    // A shared matrix goes through `matmul_pooled`, which starts its part.
+    if mats[..n].iter().any(|w| exec.kernel().shares(w)) {
+        return false;
+    }
+    let whole = mats[..n].iter().any(|w| exec.kernel().takes_whole(w));
+    if workers <= 1 || whole {
         let mut off = 0;
         for w in &mats[..n] {
             exec.matmul(
@@ -7634,7 +7996,14 @@ impl<'m, 'a> Session<'m, 'a> {
     ) -> Result<SessionPlan, InferenceError> {
         validate_prefill_batch(prefill_batch)?;
         match &model.arch {
-            Arch::Qwen35(w) => qwen35::plan(&w.cfg, opts, prefill_batch, model.has_k_quant()),
+            Arch::Lfm3(w) => lfm3::plan(w, opts, prefill_batch),
+            Arch::Qwen35(w) => qwen35::plan(
+                &w.cfg,
+                opts,
+                prefill_batch,
+                model.has_k_quant(),
+                w.is_rotated(),
+            ),
             Arch::Llama(_) => {
                 let has_k = model.has_k_quant();
                 let templates =
@@ -7680,20 +8049,36 @@ impl<'m, 'a> Session<'m, 'a> {
         prefill_batch: usize,
     ) -> Result<Self, InferenceError> {
         validate_prefill_batch(prefill_batch)?;
-        if let Arch::Qwen35(w) = &model.arch {
-            let state = qwen35::Qwen35State::new(&w.cfg, opts, prefill_batch, model.has_k_quant())?;
+        let own = match &model.arch {
+            Arch::Qwen35(w) => Some(SessionState::Qwen35(qwen35::Qwen35State::new(
+                &w.cfg,
+                opts,
+                prefill_batch,
+                model.has_k_quant(),
+                w.is_rotated(),
+            )?)),
+            Arch::Lfm3(w) => Some(SessionState::Lfm3(lfm3::Lfm3State::new(
+                w,
+                &opts,
+                prefill_batch,
+            )?)),
+            Arch::Llama(_) | Arch::GraniteMoe(_) => None,
+        };
+        if let Some(state) = own {
             return Ok(Self {
                 model,
                 pos: 0,
                 context_len: opts.context_len,
                 prefill_batch,
-                state: SessionState::Qwen35(state),
+                state,
                 counters: OpCounters::new(),
                 schedule_stats: ScheduleStats::new(),
                 accelerator: None,
                 quarantine_depot: None,
                 node_ops_per_backend: [0; MAX_BACKENDS],
                 matmul_ops_per_backend: [0; MAX_BACKENDS],
+                lost: false,
+                media: None,
             });
         }
         let (moe_out_len, granite) = match &model.arch {
@@ -7763,6 +8148,8 @@ impl<'m, 'a> Session<'m, 'a> {
             quarantine_depot: None,
             node_ops_per_backend: [0; MAX_BACKENDS],
             matmul_ops_per_backend: [0; MAX_BACKENDS],
+            lost: false,
+            media: None,
         })
     }
 
@@ -8023,7 +8410,7 @@ impl<'m, 'a> Session<'m, 'a> {
                         }
                     }
                 }
-                Arch::GraniteMoe(_) => {}
+                Arch::GraniteMoe(_) | Arch::Lfm3(_) => {}
             }
         }
         let any_accelerator = if self.model.is_paged() {
@@ -8038,7 +8425,7 @@ impl<'m, 'a> Session<'m, 'a> {
                     &self.state,
                     SessionState::Qwen35(q) if q.plans_use_accelerator()
                 ),
-                Arch::GraniteMoe(_) => false,
+                Arch::GraniteMoe(_) | Arch::Lfm3(_) => false,
             }
         };
         if !any_accelerator {
@@ -8122,7 +8509,7 @@ impl<'m, 'a> Session<'m, 'a> {
                                 q.replan_cpu()?;
                             }
                         }
-                        Arch::GraniteMoe(_) => {}
+                        Arch::GraniteMoe(_) | Arch::Lfm3(_) => {}
                     }
                 }
                 self.accelerator = None;
@@ -8193,7 +8580,7 @@ impl<'m, 'a> Session<'m, 'a> {
                                 q.replan_cpu()?;
                             }
                         }
-                        Arch::GraniteMoe(_) => {}
+                        Arch::GraniteMoe(_) | Arch::Lfm3(_) => {}
                     }
                 }
                 self.accelerator = None;
@@ -8445,6 +8832,64 @@ impl<'m, 'a> Session<'m, 'a> {
     pub fn position(&self) -> usize {
         self.pos
     }
+    /// Another context length for a session that holds no tokens, without a
+    /// second session beside it: only the KV cache is replaced, the old one
+    /// freed first. On a refusal the session keeps its size. Should even that
+    /// fail, the context is 0 and every step reports it as exhausted.
+    pub fn resize_context(
+        &mut self,
+        context_len: usize,
+        max_bytes: u64,
+    ) -> Result<(), InferenceError> {
+        let from = self.context_len;
+        if self.pos != 0 || self.accelerator.is_some() || context_len == 0 {
+            return Err(InferenceError::Model(GgufError::InvalidConfig(
+                "context_len",
+            )));
+        }
+        let kv = match &mut self.state {
+            SessionState::Llama(s) => &mut s.kv,
+            SessionState::Qwen35(s) => s.kv_mut(),
+            SessionState::Lfm3(s) => s.kv_mut(),
+        };
+        let kv_type = match kv {
+            KvStorage::F32(_) => KvType::F32,
+            KvStorage::F16(_) => KvType::F16,
+            KvStorage::Q8_0(_) => KvType::Q8_0,
+        };
+        let opts = SessionOptions {
+            kv_type,
+            context_len,
+            max_bytes,
+        };
+        let plan = Self::plan_with_prefill_batch(self.model, &opts, self.prefill_batch)?;
+        let scores = plan
+            .buffers()
+            .iter()
+            .find(|b| b.name == "scratch.scores")
+            .map_or(0, |b| (b.bytes / 4) as usize);
+        let scores = alloc_f32(scores)?;
+        match kv.resize_empty(from, context_len) {
+            Ok(true) => {}
+            Ok(false) => return Err(InferenceError::AllocFailed),
+            Err(err) => {
+                self.context_len = 0;
+                return Err(err);
+            }
+        }
+        match &mut self.state {
+            SessionState::Llama(s) => {
+                s.scratch.scores = scores;
+                s.kv_cache_bytes = plan.kv_cache_bytes();
+                s.scratch_bytes = plan.scratch_bytes();
+            }
+            SessionState::Qwen35(s) => s.set_context(context_len, scores, &plan),
+            SessionState::Lfm3(s) => s.set_context(scores, &plan),
+        }
+        self.context_len = context_len;
+        Ok(())
+    }
+
     pub fn context_len(&self) -> usize {
         self.context_len
     }
@@ -8455,6 +8900,7 @@ impl<'m, 'a> Session<'m, 'a> {
                 scratch_bytes: ls.scratch_bytes,
             },
             SessionState::Qwen35(q) => q.memory(),
+            SessionState::Lfm3(s) => s.memory(),
         }
     }
     /// Logical backend operations executed since the last
@@ -8492,8 +8938,11 @@ impl<'m, 'a> Session<'m, 'a> {
     /// state are zeroed because they are not position-overwritten.
     pub fn reset(&mut self) {
         self.pos = 0;
-        if let SessionState::Qwen35(q) = &mut self.state {
-            q.reset();
+        self.media = None;
+        match &mut self.state {
+            SessionState::Qwen35(q) => q.reset(),
+            SessionState::Lfm3(s) => s.reset(),
+            SessionState::Llama(_) => {}
         }
     }
     /// Rolls the KV-cache position back to `pos` (must be `<= position()`).
@@ -8502,7 +8951,7 @@ impl<'m, 'a> Session<'m, 'a> {
     /// needed. Returns `false` and leaves the position unchanged when
     /// `pos > position()`.
     pub fn truncate(&mut self, pos: usize) -> bool {
-        if matches!(self.state, SessionState::Qwen35(_)) {
+        if self.has_recurrent_state() {
             return false;
         }
         if pos > self.pos {
@@ -8518,7 +8967,7 @@ impl<'m, 'a> Session<'m, 'a> {
     pub fn copy_qwen35_recurrent_state(&self, rec_out: &mut [f32], conv_out: &mut [f32]) -> bool {
         match &self.state {
             SessionState::Qwen35(q) => q.snapshot_recurrent(rec_out, conv_out),
-            SessionState::Llama(_) => false,
+            SessionState::Llama(_) | SessionState::Lfm3(_) => false,
         }
     }
 
@@ -8547,6 +8996,7 @@ impl<'m, 'a> Session<'m, 'a> {
         pool: &dyn WorkerPool,
         hook: &mut dyn StepHook,
     ) -> Result<(), InferenceError> {
+        backend.begin_phase(compute::Phase::Prefill);
         if tokens.is_empty() {
             return Err(InferenceError::EmptyInput);
         }
@@ -8588,6 +9038,18 @@ impl<'m, 'a> Session<'m, 'a> {
         while done < tokens.len() {
             let chunk_len = core::cmp::min(self.prefill_batch, tokens.len() - done);
             let base_pos = self.pos;
+            if self.model.is_lfm3() {
+                self.forward_lfm3(
+                    &tokens[done..done + chunk_len],
+                    done + chunk_len == tokens.len(),
+                    backend,
+                    pool,
+                    &mut |layer| hook.between_layers(layer),
+                )?;
+                done += chunk_len;
+                self.pos += chunk_len;
+                continue;
+            }
             self.forward(
                 &tokens[done..done + chunk_len],
                 PlacementPhase::Prefill,
@@ -8610,6 +9072,7 @@ impl<'m, 'a> Session<'m, 'a> {
         pool: &dyn WorkerPool,
         hook: &mut dyn StepHook,
     ) -> Result<(), InferenceError> {
+        backend.begin_phase(compute::Phase::Decode);
         if token as usize >= self.model.config.vocab_size {
             return Err(InferenceError::TokenOutOfRange(token));
         }
@@ -8628,6 +9091,10 @@ impl<'m, 'a> Session<'m, 'a> {
                 &mut |layer| hook.between_layers(layer),
                 None,
             )?;
+        } else if self.model.is_lfm3() {
+            self.forward_lfm3(&[token], true, backend, pool, &mut |layer| {
+                hook.between_layers(layer)
+            })?;
         } else {
             self.forward(
                 &[token],
@@ -8658,6 +9125,7 @@ impl<'m, 'a> Session<'m, 'a> {
         h_nextn_out: &mut [f32],
         argmax_out: &mut [u32],
     ) -> Result<(), InferenceError> {
+        backend.begin_phase(compute::Phase::Prefill);
         let model = self.model;
         let Arch::Qwen35(w) = &model.arch else {
             return Err(InferenceError::Model(GgufError::InvalidConfig(
@@ -8713,6 +9181,11 @@ impl<'m, 'a> Session<'m, 'a> {
             matmul_ops,
             &mut |layer| hook.between_layers(layer),
         );
+        self.lost = backend.lost();
+        if self.lost {
+            self.reset();
+            return Err(BACKEND_LOST);
+        }
         if matches!(r, Err(InferenceError::Cancelled)) {
             self.reset();
             return r;
@@ -8736,6 +9209,7 @@ impl<'m, 'a> Session<'m, 'a> {
         h_nextn_out: &mut [f32],
         want_logits: bool,
     ) -> Result<(), InferenceError> {
+        backend.begin_phase(compute::Phase::Prefill);
         let model = self.model;
         let Arch::Qwen35(w) = &model.arch else {
             return Err(InferenceError::Model(GgufError::InvalidConfig(
@@ -8785,6 +9259,11 @@ impl<'m, 'a> Session<'m, 'a> {
             matmul_ops,
             &mut |layer| hook.between_layers(layer),
         );
+        self.lost = backend.lost();
+        if self.lost {
+            self.reset();
+            return Err(BACKEND_LOST);
+        }
         if matches!(r, Err(InferenceError::Cancelled)) {
             self.reset();
             return r;
@@ -8793,11 +9272,16 @@ impl<'m, 'a> Session<'m, 'a> {
         self.pos = pos + n;
         Ok(())
     }
-    /// Logits after the most recent prefill/decode (`vocab_size` entries).
+    /// Logits after the most recent prefill/decode (`vocab_size` entries);
+    /// empty after one that returned [`BACKEND_LOST`].
     pub fn logits(&self) -> &[f32] {
+        if self.lost {
+            return &[];
+        }
         match &self.state {
             SessionState::Llama(ls) => ls.scratch.logits.as_slice(),
             SessionState::Qwen35(q) => q.logits(),
+            SessionState::Lfm3(s) => s.logits(),
         }
     }
 
@@ -8840,6 +9324,12 @@ impl<'m, 'a> Session<'m, 'a> {
             matmul_ops,
             &mut |layer| hook_layer(layer),
         );
+        self.lost = backend.lost();
+        if self.lost {
+            // The recurrent state took in rows that are not there.
+            self.reset();
+            return Err(BACKEND_LOST);
+        }
         if matches!(r, Err(InferenceError::Cancelled)) {
             // Layers before the cancelling hook already advanced the
             // DeltaNet recurrent/conv state for this unit, and that state
@@ -8851,8 +9341,99 @@ impl<'m, 'a> Session<'m, 'a> {
         r
     }
 
+    /// The tokens at `at..` are not looked up: `rows` holds what to use for
+    /// them, one model width each. Replaces what was set before, which only
+    /// has to stay until those tokens have been run. LFM3 only.
+    pub fn set_media(&mut self, at: usize, rows: Vec<f32>) -> Result<(), InferenceError> {
+        let dim = self.model.config.dim;
+        let fits = at
+            .checked_add(rows.len() / dim)
+            .is_some_and(|end| end <= self.context_len);
+        if !self.model.is_lfm3() || !rows.len().is_multiple_of(dim) || !fits || at < self.pos {
+            return Err(InferenceError::Model(GgufError::InvalidConfig("media")));
+        }
+        self.media = Some((at, rows));
+        Ok(())
+    }
+
+    /// Whether steps end with [`Self::hidden`] instead of the logits. LFM3 only.
+    pub fn set_hidden_only(&mut self, on: bool) {
+        if let SessionState::Lfm3(s) = &mut self.state {
+            s.hidden_only = on;
+        }
+    }
+
+    /// What the last step's logits are, or would be, computed from.
+    pub fn hidden(&self) -> &[f32] {
+        match &self.state {
+            SessionState::Lfm3(s) if !self.lost => s.hidden(),
+            _ => &[],
+        }
+    }
+
+    pub fn clear_media(&mut self) {
+        self.media = None;
+    }
+
+    /// Runs `tokens` at the current position, which the caller then advances.
+    /// After an error the session is as it was.
+    fn forward_lfm3(
+        &mut self,
+        tokens: &[u32],
+        want_logits: bool,
+        backend: &dyn Backend,
+        pool: &dyn WorkerPool,
+        hook: &mut dyn FnMut(usize) -> bool,
+    ) -> Result<(), InferenceError> {
+        let model = self.model;
+        let (Arch::Lfm3(w), SessionState::Lfm3(s)) = (&model.arch, &mut self.state) else {
+            return Err(graph_error());
+        };
+        let exec = CpuExecutor::new(backend, &self.counters);
+        let r = s.forward(
+            w,
+            tokens,
+            self.pos,
+            self.context_len,
+            want_logits,
+            self.media.as_ref().map(|(at, rows)| (*at, &rows[..])),
+            &exec,
+            pool,
+            hook,
+        );
+        self.lost = backend.lost();
+        if self.lost {
+            // The new convolution state was made from rows that are not there.
+            self.reset();
+            return Err(BACKEND_LOST);
+        }
+        r
+    }
+
+    /// [`Self::forward_llama`], whose results are refused if rows were lost:
+    /// the position then stays, and the keys and values after it are rewritten
+    /// by the next step.
     #[allow(clippy::too_many_arguments)]
     fn forward(
+        &mut self,
+        tokens: &[u32],
+        phase: PlacementPhase,
+        base_pos: usize,
+        backend: &dyn Backend,
+        pool: &dyn WorkerPool,
+        hook_layer: impl FnMut(usize) -> bool,
+        paged: Option<&mut paged_weights::PagedWeights<'_>>,
+    ) -> Result<(), InferenceError> {
+        let r = self.forward_llama(tokens, phase, base_pos, backend, pool, hook_layer, paged);
+        self.lost = backend.lost();
+        if self.lost {
+            return Err(BACKEND_LOST);
+        }
+        r
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn forward_llama(
         &mut self,
         tokens: &[u32],
         phase: PlacementPhase,

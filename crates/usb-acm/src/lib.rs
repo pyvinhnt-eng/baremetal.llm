@@ -11,8 +11,11 @@
 //! * [`setup`]: USB setup-packet parsing and request classification.
 //! * [`control`]: the EP0 control-transfer state machine, standard and
 //!   CDC-ACM class requests, line-coding state and stall handling.
+//! * [`ether`]: Ethernet frames of the optional CDC-ECM network function.
 //! * [`event`]: decoding of DWC3 event-buffer entries (device + endpoint
 //!   events).
+//! * [`gate`]: when a console write may wait for the host.
+//! * [`link`]: printed text with positions, to resume after a disconnect.
 //! * [`ring`]: fixed-capacity TX/RX byte ring (overflow policies).
 //! * [`trb`]: DWC3 transfer request block encode/decode.
 //!
@@ -22,7 +25,10 @@
 
 pub mod control;
 pub mod descriptors;
+pub mod ether;
 pub mod event;
+pub mod gate;
+pub mod link;
 pub mod ring;
 pub mod setup;
 pub mod trb;

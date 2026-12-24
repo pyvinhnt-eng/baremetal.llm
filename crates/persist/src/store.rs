@@ -42,7 +42,7 @@ impl Default for Quotas {
             settings_bytes: 4 * 1024,
             prefs_bytes: 4 * 1024,
             model_bytes: 1024,
-            conversation_files: 64,
+            conversation_files: 50,
             conversation_bytes: 256 * 1024,
             conversations_total_bytes: 4 * 1024 * 1024,
             benchmark_files: 128,
@@ -97,6 +97,7 @@ pub struct ConversationInfo {
     pub id: u32,
     pub title: String,
     pub model_id: String,
+    pub messages: usize,
     pub updated: u64,
 }
 
@@ -456,6 +457,7 @@ impl<'a> Store<'a> {
                     id,
                     title: record.title,
                     model_id: record.model_id,
+                    messages: record.messages.len(),
                     updated: record.updated,
                 });
             }
@@ -463,23 +465,25 @@ impl<'a> Store<'a> {
         Ok(conversations)
     }
 
+    /// Saves one conversation. Over the limits, the ones changed longest ago
+    /// make way once it is written, never `record` itself.
     pub fn save_conversation(&mut self, record: &ConversationRecord) -> Result<(), PersistError> {
+        self.save_conversation_keeping(record, None)
+    }
+
+    /// [`Self::save_conversation`] that does not remove `keep` either.
+    pub fn save_conversation_keeping(
+        &mut self,
+        record: &ConversationRecord,
+        keep: Option<u32>,
+    ) -> Result<(), PersistError> {
         let bytes = record.encode()?;
-        let entries = self.entries(Series::Conversation)?;
-        let replacing = entries.iter().any(|(id, _)| *id == record.id);
-        let other_bytes = total_bytes(
-            entries
-                .iter()
-                .filter(|(id, _)| *id != record.id)
-                .map(|(_, n)| *n),
-        );
-        if bytes.len() > self.quotas.conversation_bytes
-            || entries.len() + usize::from(!replacing) > self.quotas.conversation_files
-            || other_bytes.saturating_add(bytes.len() as u64)
-                > self.quotas.conversations_total_bytes as u64
-        {
+        if bytes.len() > self.quotas.conversation_bytes {
             return quota();
         }
+        let mut others = self.entries(Series::Conversation)?;
+        others.retain(|(id, _)| *id != record.id);
+        let evict = self.plan_conversation_evictions(&others, bytes.len(), keep)?;
         self.check_write(bytes.len())?;
         let path = Series::Conversation.path(record.id);
         self.protect_existing(
@@ -487,7 +491,51 @@ impl<'a> Store<'a> {
             Kind::Conversation,
             ConversationRecord::CURRENT_VERSION,
         )?;
-        self.write(CONV_DIR, &path, &bytes)
+        self.write(CONV_DIR, &path, &bytes)?;
+        self.evict(Series::Conversation, &evict);
+        Ok(())
+    }
+
+    /// The conversations to remove for `incoming` bytes, changed longest ago
+    /// first. Unreadable and newer-version records stay; so does `keep`.
+    fn plan_conversation_evictions(
+        &mut self,
+        others: &Entries,
+        incoming: usize,
+        keep: Option<u32>,
+    ) -> Result<Vec<u32>, PersistError> {
+        let (max_files, max_bytes) = (
+            self.quotas.conversation_files,
+            self.quotas.conversations_total_bytes as u64,
+        );
+        let mut count = others.len() + 1;
+        let mut bytes = total_bytes(others.iter().map(|(_, n)| *n)).saturating_add(incoming as u64);
+        if count <= max_files && bytes <= max_bytes {
+            return Ok(Vec::new());
+        }
+        let mut oldest = Vec::new();
+        for &(id, size) in others {
+            if Some(id) == keep {
+                continue;
+            }
+            if let Ok(Some(record)) = self.load_conversation(id) {
+                oldest.push((record.updated, id, size));
+            }
+        }
+        oldest.sort_unstable();
+        let mut evict = Vec::new();
+        for (_, id, size) in oldest {
+            if count <= max_files && bytes <= max_bytes {
+                break;
+            }
+            evict.push(id);
+            count -= 1;
+            bytes -= size;
+        }
+        if count > max_files || bytes > max_bytes {
+            return quota();
+        }
+        Ok(evict)
     }
 
     /// Deletion is an explicit user action and can remove an unreadable record.
@@ -594,7 +642,7 @@ impl<'a> Store<'a> {
                 Kind::LogRecord,
                 LogRecord::CURRENT_VERSION,
             ),
-            Series::Conversation => unreachable!("conversations do not expire"),
+            Series::Conversation => unreachable!("see plan_conversation_evictions"),
         };
         let mut count = entries.len() + usize::from(incoming != 0);
         let mut bytes =

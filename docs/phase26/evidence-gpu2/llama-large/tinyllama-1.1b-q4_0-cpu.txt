@@ -1,0 +1,14 @@
+start_mC cpu 37200 gpu 34900
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) (OpenCL 2.0 Adreno(TM) 650)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) (OpenCL 2.0 Adreno(TM) 650)'
+| model                          |       size |     params | backend    | ngl | threads | cpu_mask   | dev          |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | --: | ------: | ---------- | ------------ | --------------: | -------------------: |
+| llama 1B Q4_0                  | 590.41 MiB |     1.10 B | OpenCL     |   0 |       4 | 0xf0       | none         |            pp32 |        157.71 ± 0.17 |
+| llama 1B Q4_0                  | 590.41 MiB |     1.10 B | OpenCL     |   0 |       4 | 0xf0       | none         |           pp128 |        158.71 ± 0.18 |
+| llama 1B Q4_0                  | 590.41 MiB |     1.10 B | OpenCL     |   0 |       4 | 0xf0       | none         |           pp512 |        146.56 ± 0.26 |
+| llama 1B Q4_0                  | 590.41 MiB |     1.10 B | OpenCL     |   0 |       4 | 0xf0       | none         |            tg32 |         43.20 ± 0.43 |
+
+build: 5f5aa6d (1)
+exit 0 max_mC cpu 77100 gpu 52300

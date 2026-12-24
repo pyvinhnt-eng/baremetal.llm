@@ -83,7 +83,7 @@ from recovery and eviction, including if an earlier frame is damaged.
 | Category | Limit | Over limit |
 |---|---|---|
 | settings / prefs / model | 4 KiB / 4 KiB / 1 KiB per file | `QuotaExceeded` |
-| conversations | 64 files, 256 KiB each, 4 MiB total | `QuotaExceeded`, **never evicted** |
+| conversations | 50 files, 256 KiB each, 4 MiB total | the one changed longest ago evicted, never the open one |
 | bench history | 128 entries, 256 KiB total | oldest entry evicted |
 | logs | 8 KiB per segment, 8 segments (64 KiB) | oldest segment evicted |
 | quarantine | 16 files, 1 MiB total | file left in place, issue reported |
@@ -95,8 +95,9 @@ benchmark history remove the oldest eligible files after the new data has
 been durably written, or on `gc`. Newer schemas still count toward quota.
 An interruption after commit can temporarily leave extra history. Cleanup
 errors are surfaced as `EvictionFailed` so the append can still return success.
-Conversations require explicit deletion. The UI can display "storage full:
-delete a conversation" for their quota errors.
+Conversations are ordered by `updated`, not by number. The one being saved, the
+open one, unreadable ones and those of a newer build are never evicted; if that
+leaves too little room, the save fails with `QuotaExceeded`.
 
 ## Crash safety
 
@@ -136,7 +137,8 @@ but not on `tui`; the TUI glue is a plain DTO so there is no dependency cycle.
 * **Conversation**: `ConversationRecord { id, title, model_id, template
   (u8 id: 0 raw, 1 chatml, 2 zephyr = `inference_core::chat::ChatTemplate`),
   created, updated, messages[] { role u8 (0 system, 1 user, 2 assistant), text,
-  token_ids[] } }`. It stores text and token ids so history can be re-fed
+  token_ids[] }, tokens_saved, template_tokens[] }` (the last two since
+  version 2; a version 1 chat can be shown but not continued). It stores text and token ids so history can be re-fed
   through `Conversation::begin_user_turn` / re-tokenized; the **KV cache is
   never stored**. Adapter methods: `ConversationRecord::new_chat`,
   `push_message`, `template` / `set_template`, `token_history` (concatenates

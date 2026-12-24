@@ -1,0 +1,28 @@
+rows=   64 tokens= 1 grouped-mul us=      8.0 gmac_s= 41.18 same=true
+rows=   64 tokens= 1 fused-mul   us=      6.0 gmac_s= 54.24 same=true
+rows=   64 tokens= 1 fused-add   us=      7.1 gmac_s= 46.26 same=true
+rows=   64 tokens= 1 tiled-mul   us=      7.2 gmac_s= 45.46 same=true
+rows=   64 tokens= 1 tiled-add   us=      8.1 gmac_s= 40.33 same=true
+rows=   64 tokens= 4 grouped-mul us=     10.3 gmac_s=127.37 same=true
+rows=   64 tokens= 4 tiled-mul   us=     11.8 gmac_s=111.15 same=true
+rows=   64 tokens= 4 tiled-add   us=     12.7 gmac_s=103.48 same=true
+rows=   64 tokens= 8 grouped-mul us=     20.7 gmac_s=126.85 same=true
+rows=   64 tokens= 8 tiled-mul   us=     17.9 gmac_s=146.32 same=true
+rows=   64 tokens= 8 tiled-add   us=     18.7 gmac_s=140.44 same=true
+rows=   64 tokens=16 grouped-mul us=     41.3 gmac_s=126.84 same=true
+rows=   64 tokens=16 tiled-mul   us=     31.5 gmac_s=166.44 same=true
+rows=   64 tokens=16 tiled-add   us=     32.2 gmac_s=162.99 same=true
+rows=16384 tokens= 1 grouped-mul us=   1557.0 gmac_s= 53.88 same=true
+rows=16384 tokens= 1 fused-mul   us=   1549.0 gmac_s= 54.15 same=true
+rows=16384 tokens= 1 fused-add   us=   1832.8 gmac_s= 45.77 same=true
+rows=16384 tokens= 1 tiled-mul   us=   1994.5 gmac_s= 42.06 same=true
+rows=16384 tokens= 1 tiled-add   us=   2214.2 gmac_s= 37.89 same=true
+rows=16384 tokens= 4 grouped-mul us=   2743.2 gmac_s=122.32 same=true
+rows=16384 tokens= 4 tiled-mul   us=   3362.0 gmac_s= 99.81 same=true
+rows=16384 tokens= 4 tiled-add   us=   3663.3 gmac_s= 91.60 same=true
+rows=16384 tokens= 8 grouped-mul us=   5485.2 gmac_s=122.34 same=true
+rows=16384 tokens= 8 tiled-mul   us=   4791.4 gmac_s=140.06 same=true
+rows=16384 tokens= 8 tiled-add   us=   5058.8 gmac_s=132.66 same=true
+rows=16384 tokens=16 grouped-mul us=  11008.0 gmac_s=121.93 same=true
+rows=16384 tokens=16 tiled-mul   us=   8535.2 gmac_s=157.25 same=true
+rows=16384 tokens=16 tiled-add   us=   8762.3 gmac_s=153.18 same=true

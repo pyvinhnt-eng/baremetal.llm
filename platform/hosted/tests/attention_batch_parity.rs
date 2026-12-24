@@ -27,6 +27,10 @@ const PROMPT_LEN: usize = 127;
 struct PerToken<'a>(&'a Aarch64);
 
 impl Backend for PerToken<'_> {
+    fn lost(&self) -> bool {
+        self.0.lost()
+    }
+
     fn name(&self) -> &'static str {
         self.0.name()
     }

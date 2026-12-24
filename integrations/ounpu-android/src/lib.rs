@@ -21,6 +21,8 @@ pub mod adapter;
 
 #[cfg(test)]
 mod host_tests;
+#[cfg(all(test, feature = "ternary"))]
+mod ternary_tests;
 
 pub use adapter::{
     OunpuAndroidAdapter, OunpuAndroidConfig, OunpuBackend, Provenance, BACKEND_NAME, CPU_BACKEND,

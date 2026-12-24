@@ -1,0 +1,48 @@
+What is the capital of France? Answer in one sentence.
+BMLLM: THERMAL ok mode=chat state=Ok reason=StartOk no_sensor_policy=refuse temp=41800
+BMLLM: THERMAL BRAKE event=engaged temp=50000 row_cap=0 row=10/10/10 MHz=1248/1766/1977
+(slowing down to cool)
+BMLLM: THERMAL BRAKE event=confirmed temp=46900 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL BRAKE event=recovering temp=46500 row_cap=5 row=0/0/0 MHz=288/710/844
+bot> The
+ capital of France
+ is Paris
+.
+BMLLM: THERMAL summary mode=chat last=53100 min=41800 max=53100 samples=10 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: THERMAL brakes mode=chat count=1
+BMLLM: CHAT turn prompt=24 reply=8 stop=eot prefill_tok_s=5.84 decode_tok_s=2.26 ttft_ms=4108.421 ctx=33/512 think=0 replay=0
+you> And what river runs through it?
+BMLLM: THERMAL ok mode=chat state=Ok reason=StartOk no_sensor_policy=refuse temp=44900
+bot> The Seine
+BMLLM: THERMAL BRAKE event=engaged temp=55400 row_cap=0 row=10/10/10 MHz=1248/1766/1977
+(slowing down to cool)
+ river runs
+BMLLM: THERMAL BRAKE event=confirmed temp=51200 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL BRAKE event=recovering temp=51200 row_cap=5 row=0/0/0 MHz=288/710/844
+ through
+ Paris.
+BMLLM: THERMAL summary mode=chat last=51900 min=41800 max=55400 samples=19 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: THERMAL brakes mode=chat count=2
+BMLLM: CHAT turn prompt=19 reply=8 stop=eot prefill_tok_s=5.68 decode_tok_s=2.08 ttft_ms=3348.511 ctx=61/512 think=0 replay=0
+you> Write a haiku about the sea.
+BMLLM: THERMAL ok mode=chat state=Ok reason=StartOk no_sensor_policy=refuse temp=45700
+bot> Tide
+BMLLM: THERMAL BRAKE event=engaged temp=55000 row_cap=0 row=9/9/9 MHz=1171/1670/1862
+(slowing down to cool)
+ pulls
+BMLLM: THERMAL BRAKE event=confirmed temp=50800 row_cap=0 row=0/0/0 MHz=288/710/844
+ silver
+BMLLM: THERMAL BRAKE event=recovering temp=50400 row_cap=5 row=0/0/0 MHz=288/710/844
+ light
+,
+waves
+ whisper secrets
+ to shore,
+blue
+BMLLM: THERMAL BRAKE event=released temp=55800 row_cap=N/A row=6/6/6 MHz=883/1382/1516
+ horizon breathes
+.
+BMLLM: THERMAL summary mode=chat last=56600 min=41800 max=56600 samples=34 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: THERMAL brakes mode=chat count=3
+BMLLM: CHAT turn prompt=20 reply=20 stop=eot prefill_tok_s=5.88 decode_tok_s=2.30 ttft_ms=3402.369 ctx=102/512 think=0 replay=0
+you> 

@@ -379,5 +379,24 @@ unknown request) return Stall.
 - No firmware fallback / composite gadget framework; single CDC-ACM function
   with fixed test VID/PID.
 - Enumeration and `/dev/tty.usbmodem*` console output were observed on the
-  phone on 2026-12-16 (`docs/hardware/alioth-first-boot.md`); disconnect,
-  overflow and long-run edge cases remain to be exercised in a device window.
+  phone on 2026-12-16 (`docs/hardware/alioth-first-boot.md`). Disconnects:
+  section 11; long-run cases remain to be exercised in a device window.
+
+## 11. Going on after a disconnect
+
+The phone keeps its latest console output with a running byte count. After a
+reconnect the computer asks for everything since the last byte it has, and
+output that is no longer kept is reported as `[N bytes lost]`. The phone never
+waits for the computer: a reply goes on with the cable out. The wire format is in
+`crates/usb-acm/src/link.rs`; `tools/alioth-console.py` and
+`tools/alioth-chats.py` use it through `tools/alioth_link.py`.
+
+BARE-METAL HARDWARE VERIFIED on 2026-12-24 (POCO F3, commit `977b0d64`, Loyal
+27B): 25 forced disconnects of 50 to 1000 ms, made by the phone leaving the bus,
+18 while idle and 7 during one reply. All 25 came back, the 18 idle ones after a
+median of 0.83 s (longest 1.53 s), with 0 bytes lost and no panic. The
+interrupted reply had the same 72 tokens' text as the uninterrupted one before
+it, at 2.68 tokens/s in both.
+
+PENDING: pulling the real cable, and touch with the cable out. A forced
+disconnect does not remove the 5 V supply, so it does not cover them.

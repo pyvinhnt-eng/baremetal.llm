@@ -11,7 +11,7 @@ use model_format::{Gguf, Limits};
 use platform_api::{Clock, CpuFeatures, InlinePool, WorkerPool};
 use tokenizer::Tokenizer;
 use tui::engine::{
-    CancelOutcome, CoreEngine, Engine, EngineStep, ReconfigError, ReconfigOutcome,
+    CancelOutcome, ChatTokens, CoreEngine, Engine, EngineStep, ReconfigError, ReconfigOutcome,
     PREFILL_CHUNK_TOKENS,
 };
 
@@ -67,6 +67,10 @@ fn kv_i32_array(out: &mut Vec<u8>, key: &str, vals: &[i32]) {
 }
 
 fn tiny_gguf() -> Vec<u8> {
+    tiny_gguf_with_context(128)
+}
+
+fn tiny_gguf_with_context(context: u32) -> Vec<u8> {
     let mut toks: Vec<String> = [
         "a",
         "<s>",
@@ -105,7 +109,7 @@ fn tiny_gguf() -> Vec<u8> {
     kv_u32(&mut kv, "llama.block_count", 1);
     kv_u32(&mut kv, "llama.attention.head_count", 1);
     kv_u32(&mut kv, "llama.attention.head_count_kv", 1);
-    kv_u32(&mut kv, "llama.context_length", 128);
+    kv_u32(&mut kv, "llama.context_length", context);
     kv_f32(&mut kv, "llama.attention.layer_norm_rms_epsilon", 1e-5);
     kv_u32(&mut kv, "llama.rope.dimension_count", 2);
 
@@ -230,7 +234,11 @@ fn new_tokenizer() -> Tokenizer {
 }
 
 fn fixture() -> Fixture {
-    let bytes: &'static [u8] = Box::leak(tiny_gguf().into_boxed_slice());
+    fixture_with_context(128)
+}
+
+fn fixture_with_context(context: u32) -> Fixture {
+    let bytes: &'static [u8] = Box::leak(tiny_gguf_with_context(context).into_boxed_slice());
     let gguf = Gguf::parse(bytes, &Limits::default()).unwrap();
     let model = Model::load(&gguf).unwrap();
     drop(gguf);
@@ -238,16 +246,21 @@ fn fixture() -> Fixture {
     Fixture { model }
 }
 
-struct TestClock(Cell<u64>);
+struct TestClock(Cell<u64>, u64);
 impl TestClock {
     fn new() -> Self {
-        Self(Cell::new(1_000_000))
+        Self(Cell::new(1_000_000), 25_000)
+    }
+
+    /// Every step looks like it took 200 ms: a model as slow as Loyal.
+    fn slow() -> Self {
+        Self(Cell::new(1_000_000), 200_000_000)
     }
 }
 impl Clock for TestClock {
     fn now_ns(&self) -> u64 {
         let v = self.0.get();
-        self.0.set(v + 25_000);
+        self.0.set(v + self.1);
         v
     }
 }
@@ -917,4 +930,615 @@ fn template_override_hook_replaces_metadata_default() {
     )
     .unwrap();
     assert_eq!(zephyr.chat_template(), "zephyr");
+}
+
+/// A Stop that lands between two layers of a reply must leave the same
+/// conversation as a Stop between two tokens, although the session rolled the
+/// turn back and prefills it again with the next one.
+#[test]
+fn stop_between_layers_keeps_the_partial_reply() {
+    let fx = fixture();
+    let run = |mid_token: bool| {
+        let mut engine = engine_with(&fx, &INLINE, 128, 8, u64::MAX);
+        engine.start("hello", 0).unwrap();
+        while engine.stats().generated_tokens < 2 {
+            let _ = engine.step(1);
+        }
+        if mid_token {
+            let mut asked = 0;
+            let step = engine.step_interruptible(2, &mut || {
+                asked += 1;
+                true
+            });
+            assert_eq!((step, asked), (EngineStep::Progress, 1));
+        }
+        engine.cancel();
+        assert_eq!(
+            engine.last_cancel_outcome(),
+            Some(CancelOutcome::CommittedPartial {
+                assistant_tokens: 2
+            })
+        );
+        assert_eq!(engine.step(3), EngineStep::Idle);
+        engine.start("hello", 4).unwrap();
+        drive_to_done(&mut engine);
+        (
+            engine.history_tokens().to_vec(),
+            engine.stats().context_used,
+        )
+    };
+    assert_eq!(run(true), run(false));
+}
+
+#[test]
+fn stop_between_layers_of_a_prompt_drops_the_turn() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &INLINE, 128, 4, u64::MAX);
+    engine.start("hello", 0).unwrap();
+    assert_eq!(
+        engine.step_interruptible(1, &mut || true),
+        EngineStep::Progress
+    );
+    // Without a cancel from the caller, the next step reports it.
+    assert_eq!(
+        engine.step(2),
+        EngineStep::Error(tui::engine::EngineError::Cancelled)
+    );
+    assert_eq!(
+        engine.last_cancel_outcome(),
+        Some(CancelOutcome::RolledBack)
+    );
+    assert_eq!(engine.stats().context_used, 0);
+    engine.start("hello", 3).unwrap();
+    drive_to_done(&mut engine);
+    assert!(engine.stats().context_used > 0);
+}
+
+#[test]
+fn stopping_a_slow_model_decodes_nothing_and_repeats_only_the_end() {
+    let fx = fixture();
+    let run = |slow: bool| {
+        let backends = backends();
+        let mut engine = CoreEngine::new(
+            fx.model,
+            new_tokenizer(),
+            &backends,
+            0,
+            &INLINE,
+            SessionOptions {
+                kv_type: inference_core::KvType::F32,
+                context_len: 128,
+                max_bytes: u64::MAX,
+            },
+            SamplerConfig::GREEDY,
+            None,
+            8,
+            if slow {
+                TestClock::slow()
+            } else {
+                TestClock::new()
+            },
+        )
+        .unwrap();
+        engine.start("hello", 0).unwrap();
+        while engine.stats().generated_tokens < 3 {
+            let _ = engine.step(1);
+        }
+        let before = engine.stats().context_used;
+        engine.cancel();
+        assert_eq!(
+            engine.last_cancel_outcome(),
+            Some(CancelOutcome::CommittedPartial {
+                assistant_tokens: 3
+            })
+        );
+        let after = engine.stats().context_used;
+        engine.start("hello", 4).unwrap();
+        drive_to_done(&mut engine);
+        (before, after, engine.history_tokens().to_vec())
+    };
+    let (before, after, slow) = run(true);
+    // Nothing went through the model for the Stop, and nothing was lost.
+    assert_eq!(after, before);
+    let (before, after, fast) = run(false);
+    assert!(after > before);
+    assert_eq!(slow, fast);
+}
+
+#[test]
+fn a_slow_models_prompt_steps_are_bounded_by_time_and_scaled_by_the_clock() {
+    let fx = fixture();
+    let long = "hello ".repeat(2 * PREFILL_CHUNK_TOKENS + 6);
+    let backends = backends();
+    // Each step is measured as `step_ns`; returns the tokens of the second.
+    let run = |step_ns: u64, mhz: [u32; 2]| {
+        let mut engine = CoreEngine::new(
+            fx.model,
+            new_tokenizer(),
+            &backends,
+            0,
+            &INLINE,
+            SessionOptions {
+                kv_type: inference_core::KvType::F32,
+                context_len: 128,
+                max_bytes: u64::MAX,
+            },
+            SamplerConfig::GREEDY,
+            None,
+            4,
+            TestClock(Cell::new(1_000_000), step_ns),
+        )
+        .unwrap();
+        engine.set_clock_mhz(mhz[0]);
+        engine.start(&long, 0).unwrap();
+        let (read, total) = engine.prompt_progress().expect("a long prompt");
+        assert_eq!(read, 0);
+        assert_eq!(engine.step(1), EngineStep::Progress);
+        let first = engine.stats().context_used;
+        assert_eq!(engine.prompt_progress(), Some((first, total)));
+        engine.set_clock_mhz(mhz[1]);
+        assert_eq!(engine.step(2), EngineStep::Progress);
+        let second = engine.stats().context_used - first;
+        drive_to_done(&mut engine);
+        (first, second, engine.history_tokens().to_vec())
+    };
+    let full = PREFILL_CHUNK_TOKENS;
+    // 32 tokens in 25 us: a fast model keeps full steps.
+    let (first, second, fast) = run(25_000, [0, 0]);
+    assert_eq!((first, second), (full, full));
+    // 300 ms a token: eight, the floor, though that is past a second.
+    let (first, second, slow) = run(300_000_000 * full as u64, [0, 0]);
+    assert_eq!((first, second), (full, 8));
+    assert_eq!(slow, fast);
+    // 100 ms a token at 1000 MHz is 50 ms at 2000, and 400 ms at 250.
+    let step = 100_000_000 * full as u64;
+    assert_eq!(run(step, [1000, 1000]).1, 8);
+    assert_eq!(run(step, [1000, 2000]).1, 16);
+    assert_eq!(run(step, [1000, 250]).1, 8);
+}
+
+#[test]
+fn a_one_token_last_step_is_not_taken_as_a_measurement() {
+    let fx = fixture();
+    // Every step costs half a second however many tokens it has: 16 ms each
+    // over 32 tokens, but half a second for a single one.
+    let mut engine = CoreEngine::new(
+        fx.model,
+        new_tokenizer(),
+        &backends(),
+        0,
+        &INLINE,
+        SessionOptions {
+            kv_type: inference_core::KvType::F32,
+            context_len: 128,
+            max_bytes: u64::MAX,
+        },
+        SamplerConfig::GREEDY,
+        None,
+        4,
+        TestClock(Cell::new(1_000_000), 500_000_000),
+    )
+    .unwrap();
+    // A prompt that is one token longer than a full step.
+    let prompt = (1..2 * PREFILL_CHUNK_TOKENS)
+        .map(|n| "hello ".repeat(n))
+        .find(|prompt| {
+            let mut probe = engine_with(&fx, &INLINE, 128, 4, u64::MAX);
+            probe.start(prompt, 0).is_ok() && probe.step(1) == EngineStep::Progress && {
+                let _ = probe.step(2);
+                probe.stats().context_used == PREFILL_CHUNK_TOKENS + 1
+                    && probe.stats().generated_tokens == 1
+            }
+        })
+        .expect("a prompt of 33 tokens");
+    engine.start(&prompt, 0).unwrap();
+    drive_to_done(&mut engine);
+    let before = engine.stats().context_used;
+    engine.start(&prompt, 3).unwrap();
+    assert_eq!(engine.step(4), EngineStep::Progress);
+    assert_eq!(engine.stats().context_used - before, PREFILL_CHUNK_TOKENS);
+}
+
+/// The same comparison on real models (`BMLLM_CHUNK_MODELS`, `:`-separated),
+/// which covers recurrent ones whose session cannot simply rewind.
+#[test]
+fn stop_between_layers_keeps_the_partial_reply_on_real_models() {
+    let Ok(paths) = std::env::var("BMLLM_CHUNK_MODELS") else {
+        eprintln!("SKIPPED: BMLLM_CHUNK_MODELS is not set");
+        return;
+    };
+    for path in paths.split(':').filter(|p| !p.is_empty()) {
+        let bytes: &'static [u8] = Box::leak(std::fs::read(path).unwrap().into_boxed_slice());
+        let gguf = Gguf::parse(bytes, &Limits::default()).unwrap();
+        let model: &'static Model<'static> = Box::leak(Box::new(Model::load(&gguf).unwrap()));
+        let template = match gguf.get("tokenizer.chat_template") {
+            Some(model_format::MetaValue::Str(s)) => Some(s),
+            _ => None,
+        };
+        let run = |mid_token: bool, slow: bool| {
+            static NEON: Aarch64 = Aarch64::new(CpuFeatures {
+                neon: true,
+                fp16: true,
+                dotprod: true,
+                i8mm: false,
+                sve: false,
+            });
+            let backends: [&'static dyn Backend; 1] = [&NEON];
+            let mut engine = CoreEngine::new(
+                model,
+                Tokenizer::from_gguf(&gguf).unwrap(),
+                &backends,
+                0,
+                &INLINE,
+                SessionOptions {
+                    kv_type: inference_core::KvType::F32,
+                    context_len: 128.min(model.config.max_seq_len),
+                    max_bytes: u64::MAX,
+                },
+                SamplerConfig::GREEDY,
+                template,
+                6,
+                if slow {
+                    TestClock::slow()
+                } else {
+                    TestClock::new()
+                },
+            )
+            .unwrap();
+            engine.start("Name three colours.", 0).unwrap();
+            while engine.stats().generated_tokens < 3 {
+                assert!(!matches!(
+                    engine.step(1),
+                    EngineStep::Error(_) | EngineStep::Done
+                ));
+            }
+            if mid_token {
+                // Stop part-way through the layers.
+                let mut layers = 0;
+                let step = engine.step_interruptible(2, &mut || {
+                    layers += 1;
+                    layers > 2
+                });
+                assert_eq!(step, EngineStep::Progress);
+            }
+            engine.cancel();
+            engine.start("And two more.", 3).unwrap();
+            let mut text = String::new();
+            loop {
+                match engine.step(4) {
+                    EngineStep::Done => break,
+                    EngineStep::Token(piece) => text.push_str(&piece),
+                    EngineStep::Progress => {}
+                    other => panic!("unexpected {other:?}"),
+                }
+            }
+            (engine.history_tokens().to_vec(), text)
+        };
+        let reference = run(false, false);
+        for (mid_token, slow) in [(true, false), (false, true), (true, true)] {
+            assert_eq!(run(mid_token, slow), reference, "{path} {mid_token} {slow}");
+        }
+        eprintln!("OK {path}");
+    }
+}
+
+// ------------------------------------------------ Phase 27: validation
+
+use tui::engine::{EngineError, StepSignal};
+
+/// Steps until the turn ends one way or another.
+fn drive(engine: &mut CoreEngine<TestClock>) -> Result<(), EngineError> {
+    for now in 0..10_000 {
+        match engine.step(now) {
+            EngineStep::Done | EngineStep::Idle => return Ok(()),
+            EngineStep::Error(e) => return Err(e),
+            EngineStep::Progress | EngineStep::Token(_) => {}
+        }
+    }
+    panic!("generation did not finish");
+}
+
+#[test]
+fn a_context_of_2048_fills_to_the_end_and_a_new_conversation_works() {
+    let fx = fixture_with_context(2048);
+    let mut engine = engine_with(&fx, &POOL4, 2048, 256, u64::MAX);
+    let prompt = "hello ".repeat(20);
+    let mut turns = 0;
+    let end = loop {
+        turns += 1;
+        assert!(turns < 2048, "the context never filled");
+        let started = engine.start(&prompt, 0).and_then(|()| drive(&mut engine));
+        assert!(engine.stats().context_used <= 2048);
+        if let Err(e) = started {
+            break e;
+        }
+    };
+    assert_eq!(end, EngineError::ContextExhausted);
+    assert!(engine.history_tokens().len() <= 2048);
+    assert!(engine.stats().context_used > 2048 - 300);
+    // Refused again the same way, without a panic.
+    let again = engine.start(&prompt, 0).and_then(|()| drive(&mut engine));
+    assert_eq!(again, Err(EngineError::ContextExhausted));
+    engine.reset();
+    assert_eq!(engine.stats().context_used, 0);
+    engine.start(&prompt, 0).unwrap();
+    assert_eq!(drive(&mut engine), Ok(()));
+    assert!(engine.stats().context_used > 0);
+}
+
+/// The tokens a session of its own gives for `history` then `prompt`.
+fn fresh_reply(fx: &Fixture, prompt: &str, max_new: usize) -> Vec<u32> {
+    let mut engine = engine_with(fx, &POOL4, 128, max_new, u64::MAX);
+    engine.start(prompt, 0).unwrap();
+    drive(&mut engine).unwrap();
+    engine.history_tokens().to_vec()
+}
+
+#[test]
+fn a_prompt_after_a_cancel_gives_the_tokens_of_a_fresh_session() {
+    let fx = fixture();
+    let long = "hello ".repeat(60);
+    let want = fresh_reply(&fx, "hello", 6);
+    assert!(!want.is_empty());
+
+    // During the prompt, at the first chance and after a whole chunk.
+    for steps_first in [0, 1] {
+        let mut engine = engine_with(&fx, &POOL4, 128, 6, u64::MAX);
+        engine.start(&long, 0).unwrap();
+        for now in 0..steps_first {
+            engine.step(now);
+        }
+        assert!(engine.prompt_progress().is_some(), "still in the prompt");
+        engine.step_signalled(9, &mut || StepSignal::Stop);
+        assert_eq!(
+            engine.step(10),
+            EngineStep::Error(EngineError::Cancelled),
+            "after {steps_first} steps"
+        );
+        engine.start("hello", 0).unwrap();
+        drive(&mut engine).unwrap();
+        assert_eq!(engine.history_tokens(), want, "after {steps_first} steps");
+    }
+
+    // Before the first token (the step that would give it), and during a
+    // later one: the reply so far is
+    // kept, so a new conversation is what has to match a fresh session.
+    for tokens_first in [0, 2] {
+        let mut engine = engine_with(&fx, &POOL4, 128, 6, u64::MAX);
+        engine.start("hello", 0).unwrap();
+        let mut now = 0;
+        while engine.stats().generated_tokens < tokens_first {
+            now += 1;
+            engine.step(now);
+        }
+        engine.step_signalled(now + 1, &mut || StepSignal::Stop);
+        engine.cancel();
+        engine.reset();
+        engine.start("hello", 0).unwrap();
+        drive(&mut engine).unwrap();
+        assert_eq!(engine.history_tokens(), want, "after {tokens_first} tokens");
+    }
+}
+
+/// A chat continued from its saved tokens gives what it would have given
+/// without the pause.
+#[test]
+fn a_restored_chat_replies_like_an_uninterrupted_one() {
+    let fx = fixture();
+    let mut straight = engine_with(&fx, &POOL4, 128, 6, u64::MAX);
+    let long = "hello ".repeat(40);
+    straight.start(&long, 0).unwrap();
+    drive(&mut straight).unwrap();
+    // The second reply is stopped, which can leave its end to be read later.
+    straight.start("hello hello", 0).unwrap();
+    while straight.stats().generated_tokens < 2 {
+        straight.step(1);
+    }
+    straight.step_signalled(2, &mut || StepSignal::Stop);
+    straight.cancel();
+    let saved = straight.chat_tokens().unwrap();
+    assert!(!saved.generated.is_empty() && saved.template.is_empty());
+    straight.start("hello", 0).unwrap();
+    drive(&mut straight).unwrap();
+    let want = straight.history_tokens().to_vec();
+    assert!(want.starts_with(&saved.generated));
+
+    let mut other = engine_with(&fx, &POOL4, 128, 6, u64::MAX);
+    other.start("something else", 0).unwrap();
+    drive(&mut other).unwrap();
+    other.restore_chat(&saved).unwrap();
+    assert_eq!(other.stats().context_used, 0, "read only with a prompt");
+    assert_eq!(other.chat_tokens().as_ref(), Some(&saved));
+    // Stopped while it reads the old turns: nothing is lost.
+    other.start("hello", 0).unwrap();
+    assert!(other.prompt_progress().unwrap().1 > saved.generated.len());
+    other.step(1);
+    other.cancel();
+    assert_eq!(other.chat_tokens().as_ref(), Some(&saved));
+    other.start("hello", 0).unwrap();
+    other.step_signalled(2, &mut || StepSignal::Stop);
+    other.cancel();
+    assert_eq!(other.chat_tokens().as_ref(), Some(&saved));
+    other.start("hello", 0).unwrap();
+    drive(&mut other).unwrap();
+    assert_eq!(other.history_tokens(), want);
+}
+
+#[test]
+fn a_chat_that_does_not_fit_or_is_not_the_models_is_refused_unchanged() {
+    let fx = fixture();
+    let mut engine = engine_with(&fx, &POOL4, 128, 6, u64::MAX);
+    engine.start("hello", 0).unwrap();
+    let chat = |generated, template| ChatTokens {
+        generated,
+        template,
+    };
+    assert_eq!(
+        engine.restore_chat(&chat(vec![1], vec![])),
+        Err(EngineError::Busy)
+    );
+    drive(&mut engine).unwrap();
+    let before = engine.chat_tokens();
+    assert_eq!(
+        engine.restore_chat(&chat(vec![1; 128], vec![])),
+        Err(EngineError::ContextExhausted)
+    );
+    for foreign in [chat(vec![1, u32::MAX], vec![]), chat(vec![1], vec![1])] {
+        assert!(matches!(
+            engine.restore_chat(&foreign),
+            Err(EngineError::StartFailed(_))
+        ));
+    }
+    assert_eq!(engine.chat_tokens(), before);
+}
+
+/// Touch mode: the app over the real engine, its context filled to the end.
+#[test]
+fn the_app_fills_a_context_of_2048_says_so_and_starts_again() {
+    use tui::app::{App, AppConfig};
+    use tui::input::UiAction;
+
+    let fx = fixture_with_context(2048);
+    let engine = engine_with(&fx, &POOL4, 2048, 256, u64::MAX);
+    let info = platform_api::PlatformInfo {
+        device: "test-host",
+        boot_env: platform_api::BootEnvironment::MacosHosted,
+        cpu_features: CpuFeatures::default(),
+        cpu_count: 1,
+        ram_total_bytes: None,
+    };
+    let mut app = App::new(AppConfig::new(
+        info,
+        Box::new(engine),
+        Box::new(tui::engine::NullBenchRunner),
+    ));
+    let mut now = 1_000_000_000;
+    let mut send = |app: &mut App, text: &str| {
+        for ch in text.chars() {
+            app.on_action(UiAction::Insert(ch));
+        }
+        app.on_action(UiAction::Submit);
+        for _ in 0..600 {
+            now += 1_000_000;
+            app.tick(now);
+            if !app.is_generating() {
+                return;
+            }
+        }
+        panic!("the reply did not end");
+    };
+    app.navigate(tui::app::Screen::Chat);
+    let said = |app: &App, what: &str| app.debug_chat_lines().any(|l| l.contains(what));
+    let prompt = "hello ".repeat(20);
+    let mut turns = 0;
+    while !said(&app, "context is full") {
+        turns += 1;
+        assert!(turns < 200, "no message after {turns} turns");
+        send(&mut app, &prompt);
+        assert!(app.stats().context_used <= 2048);
+    }
+    assert!(said(&app, "/new starts a new chat"));
+    send(&mut app, "/new");
+    assert!(!said(&app, "context is full"));
+    assert_eq!(app.stats().context_used, 0);
+    send(&mut app, &prompt);
+    assert!(app.stats().context_used > 0);
+    assert!(!said(&app, "error"));
+}
+
+// ------------------------------------------------ Phase 27: a lost backend
+
+/// The scalar backend, saying its results are lost while `LOST` is set.
+struct Losing;
+static LOSING: Losing = Losing;
+static LOST: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+impl Backend for Losing {
+    fn name(&self) -> &'static str {
+        "losing"
+    }
+    fn lost(&self) -> bool {
+        LOST.load(core::sync::atomic::Ordering::Relaxed)
+    }
+    fn matvec(
+        &self,
+        w: &compute::WeightMatrix<'_>,
+        x: &compute::Activation<'_>,
+        rows: core::ops::Range<usize>,
+        out: &mut [f32],
+    ) {
+        SCALAR.matvec(w, x, rows, out)
+    }
+    fn quantize_row_q8_0(&self, x: &[f32], out: &mut [u8]) {
+        SCALAR.quantize_row_q8_0(x, out)
+    }
+    fn quantize_row_q8_k(&self, x: &[f32], out: &mut [u8]) {
+        SCALAR.quantize_row_q8_k(x, out)
+    }
+    fn rmsnorm(&self, out: &mut [f32], x: &[f32], weight: &[f32], eps: f32) {
+        SCALAR.rmsnorm(out, x, weight, eps)
+    }
+    fn softmax(&self, x: &mut [f32]) {
+        SCALAR.softmax(x)
+    }
+    fn dot(&self, a: &[f32], b: &[f32]) -> f32 {
+        SCALAR.dot(a, b)
+    }
+    fn axpy(&self, a: f32, x: &[f32], y: &mut [f32]) {
+        SCALAR.axpy(a, x, y)
+    }
+    fn silu_mul(&self, gate: &mut [f32], up: &[f32]) {
+        SCALAR.silu_mul(gate, up)
+    }
+}
+
+#[test]
+fn a_step_that_loses_the_backend_ends_the_turn_and_the_next_one_works() {
+    use core::sync::atomic::Ordering;
+    let fx = fixture();
+    let engine = || {
+        CoreEngine::new(
+            fx.model,
+            new_tokenizer(),
+            &[&LOSING as &'static dyn Backend],
+            0,
+            &POOL4,
+            SessionOptions {
+                kv_type: inference_core::KvType::F32,
+                context_len: 128,
+                max_bytes: u64::MAX,
+            },
+            SamplerConfig::GREEDY,
+            None,
+            6,
+            TestClock::new(),
+        )
+        .unwrap()
+    };
+    let want = {
+        let mut fresh = engine();
+        fresh.start("hello", 0).unwrap();
+        drive(&mut fresh).unwrap();
+        fresh.history_tokens().to_vec()
+    };
+    // In the prompt, and in a later token.
+    for good_steps in [0, 2] {
+        let mut engine = engine();
+        engine.start("hello", 0).unwrap();
+        for now in 0..good_steps {
+            engine.step(now);
+        }
+        LOST.store(true, Ordering::Relaxed);
+        let failed = drive(&mut engine);
+        LOST.store(false, Ordering::Relaxed);
+        assert!(
+            matches!(failed, Err(EngineError::StepFailed(_))),
+            "after {good_steps} steps: {failed:?}"
+        );
+        assert_eq!(engine.step(9), EngineStep::Idle);
+        // Nothing of the failed turn was kept.
+        engine.start("hello", 0).unwrap();
+        drive(&mut engine).unwrap();
+        assert_eq!(engine.history_tokens(), want, "after {good_steps} steps");
+    }
 }

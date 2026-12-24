@@ -15,6 +15,10 @@ mod chat_mode;
 #[cfg(not(feature = "alioth"))]
 mod disk_mode;
 mod exceptions;
+#[cfg(feature = "alioth-gpu-infer")]
+mod gpu_mode;
+#[cfg(feature = "alioth-gpu-infer")]
+mod membench_mode;
 mod infer;
 mod model_store;
 mod perf_probe;
@@ -23,6 +27,8 @@ mod selftests;
 mod stack_guard;
 mod thermal;
 mod tui_mode;
+#[cfg(feature = "alioth")]
+mod web;
 
 use core::arch::global_asm;
 
@@ -604,8 +610,23 @@ fn run_mode(platform: &mut KernelPlatform) {
         Some("infer") => {
             let _ = infer::run(platform);
         }
+        #[cfg(feature = "alioth-gpu-infer")]
+        Some("gpuinfer") => {
+            let _ = gpu_mode::run(platform);
+        }
+        #[cfg(feature = "alioth-gpu-infer")]
+        Some("gpuchat") => {
+            let _ = gpu_mode::chat(platform);
+        }
+        #[cfg(feature = "alioth-gpu-infer")]
+        Some("membench") => {
+            let _ = membench_mode::run(platform);
+        }
         Some("perfprobe") => {
             let _ = perf_probe::run(platform);
+        }
+        Some("tq1probe") => {
+            let _ = perf_probe::run_tq1(platform);
         }
         Some("memprobe") => {
             let _ = perf_probe::run_memory(platform);

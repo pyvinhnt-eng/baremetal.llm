@@ -16,16 +16,19 @@
 
 use core::sync::atomic::{fence, Ordering};
 
+use usb_acm::ether::{link_notice, FrameQueue, SLOT};
+use usb_acm::gate::TxGate;
+use usb_acm::link::{LinkCommand, LinkFilter, OutLog, Received, Recovery, Repair, CANCEL_LINE};
 use usb_acm::{
-    ByteRing, ControlPipe, DeviceEventKind, EndpointEventKind, Event, Next, SetupOutcome, Trb, TrbType,
-    EP_STATUS_BUS_ERROR, EP_STATUS_CONTROL_DATA, EP_STATUS_CONTROL_STATUS, MAX_REPLY,
-    TRB_STATUS_SETUP_PENDING,
+    ByteRing, ControlPipe, Descriptors, DeviceEventKind, EndpointEventKind, Event, Next,
+    SetupOutcome, Trb, TrbType, EP_STATUS_BUS_ERROR, EP_STATUS_CONTROL_DATA,
+    EP_STATUS_CONTROL_STATUS, MAX_REPLY, TRB_STATUS_SETUP_PENDING,
 };
 
 /// DWC3 core MMIO window size (`dwc3@a600000`, reg 0xd93c; wrapper 0x100000).
 pub const CORE_MMIO_SIZE: usize = 0x10_0000;
 
-/// DMA pool used bytes: 4 KiB event buffer + 6 x 64 B TRBs + 6 x 4 KiB buffers.
+/// DMA pool used bytes: 4 KiB event buffer + 64 B TRBs + 6 x 4 KiB buffers.
 pub const DMA_USED_BYTES: usize = 32 * 1024;
 const EVENT_BUF_OFFSET: usize = 0;
 const EVENT_BUF_SIZE: usize = 4096;
@@ -33,15 +36,33 @@ const TRB_OFFSET: usize = 4096;
 const TRB_STRIDE: usize = 64;
 const BUFFER_OFFSET: usize = 8192;
 const EP_BUFFER_SIZE: usize = 4096;
-const EP_COUNT: usize = 6;
+const EP_COUNT: usize = 10;
+/// Endpoints of the serial port alone.
+const EP_COUNT_ACM: usize = 6;
 
 const EP0_OUT: usize = 0;
 const EP0_IN: usize = 1;
 const EP_NOTIFY: usize = 3;
 const EP_BULK_OUT: usize = 4;
 const EP_BULK_IN: usize = 5;
+const EP_NET_OUT: usize = 6;
+const EP_NET_IN: usize = 7;
+const EP_NET_NOTIFY: usize = 9;
+/// Endpoint-enable bits (`DALEPENA`).
+const ENABLE_CONTROL: u32 = 0x3;
+const ENABLE_ACM: u32 = 0x3b;
+const ENABLE_NET_NOTIFY: u32 = 1 << EP_NET_NOTIFY;
+const ENABLE_NET_DATA: u32 = 1 << EP_NET_OUT | 1 << EP_NET_IN;
+/// The MAC address the host takes; the phone's own ends in 02. Locally
+/// administered, and the same on every phone: the link has two ends.
+const HOST_MAC: &str = "02424D4C4C01";
 
-const TX_RING_BYTES: usize = 4096;
+/// Printed text kept for a host that was away.
+pub const LOG_BYTES: usize = 256 * 1024;
+/// Between two looks at the state of the link.
+const CARE_US: u64 = 10_000;
+/// `STARTTRANSFER` failures in a row before the controller is set up again.
+const MAX_START_ERRORS: u8 = 3;
 const RX_RING_BYTES: usize = 2048;
 /// One short packet per bulk IN transfer (maxpacket 512 at HS) avoids needing
 /// zero-length-packet termination on the CDC-ACM IN endpoint.
@@ -117,6 +138,9 @@ const DEVTEN_EVNTOVERFLOW: u32 = 1 << 11;
 // DSTS
 const DSTS_DEVCTRLHLT: u32 = 1 << 22;
 const DSTS_CONNECTSPD_MASK: u32 = 7;
+/// Link state; 3 is a bus without traffic: suspended, or no cable.
+const DSTS_LINK_SHIFT: u32 = 18;
+const DSTS_LINK_IDLE_BUS: u32 = 3;
 // Qualcomm QSCRATCH wrapper (offsets/bits as documented by the mainline
 // dwc3-qcom binding/driver; facts only, see docs/provenance.md). In device
 // mode the core only connects (D+ pull-up) once VBUS/session valid is
@@ -251,6 +275,40 @@ enum EpAction {
     Modify,
 }
 
+/// The network function's part of the state.
+#[derive(Debug)]
+pub struct Net {
+    /// From the host, and to it.
+    pub rx: FrameQueue<'static>,
+    pub tx: FrameQueue<'static>,
+    /// The host chose the setting with endpoints.
+    on: bool,
+    /// The host is to be told of the link.
+    notice: bool,
+    /// The frame under way fills its last packet: an empty one must follow.
+    end_packet: bool,
+}
+
+impl Net {
+    pub fn new(rx: FrameQueue<'static>, tx: FrameQueue<'static>) -> Self {
+        Self {
+            rx,
+            tx,
+            on: false,
+            notice: false,
+            end_packet: false,
+        }
+    }
+
+    fn set(&mut self, on: bool) {
+        self.on = on;
+        self.notice = on;
+        self.end_packet = false;
+        self.rx.clear();
+        self.tx.clear();
+    }
+}
+
 /// Polled DWC3 device-mode driver state.
 #[derive(Debug)]
 pub struct Dwc3 {
@@ -266,6 +324,8 @@ pub struct Dwc3 {
     control_in_len: u16,
     control_out_len: u16,
     ep_active: [bool; EP_COUNT],
+    /// The last transfer was ended before it completed.
+    ep_ended: [bool; EP_COUNT],
     ep_resource: [u8; EP_COUNT],
     in_length: u32,
     event_offset: usize,
@@ -273,14 +333,45 @@ pub struct Dwc3 {
     event_errors: u64,
     last_event: u32,
     fault: Option<UsbError>,
-    tx_ring: ByteRing<TX_RING_BYTES>,
+    log: OutLog<'static>,
+    filter: LinkFilter,
+    recovery: Recovery,
+    /// The host has the port open (DTR).
+    port_open: bool,
+    start_errors: u8,
+    next_care: u64,
+    /// Off the bus until this counter value.
+    detached_until: Option<u64>,
+    detach_wanted: Option<u32>,
+    repairs: u32,
+    tx_gate: TxGate,
     rx_ring: ByteRing<RX_RING_BYTES>,
     tx_dropped: u64,
     rx_overflow: u64,
+    net: Option<Net>,
+}
+
+/// News of [`Dwc3::care`].
+#[derive(Clone, Copy, Debug)]
+pub struct Care {
+    /// Back on the bus after a detach.
+    pub back: bool,
+    pub repairs: u32,
+    pub fault: Option<UsbError>,
 }
 
 impl Dwc3 {
-    fn new(base: usize, dma_base: usize, dma_size: usize) -> Self {
+    fn new(
+        base: usize,
+        dma_base: usize,
+        dma_size: usize,
+        log: OutLog<'static>,
+        net: Option<Net>,
+    ) -> Self {
+        let mut descriptors = Descriptors::test_device();
+        if net.is_some() {
+            descriptors = descriptors.with_network(HOST_MAC);
+        }
         Self {
             base,
             dma_base,
@@ -288,12 +379,13 @@ impl Dwc3 {
             usb31: false,
             packet_size: 512,
             configured: false,
-            control: ControlPipe::default(),
+            control: ControlPipe::new(descriptors),
             ep0_stage: Ep0Stage::Setup,
             control_three_stage: false,
             control_in_len: 0,
             control_out_len: 0,
             ep_active: [false; EP_COUNT],
+            ep_ended: [false; EP_COUNT],
             ep_resource: [0; EP_COUNT],
             in_length: 0,
             event_offset: 0,
@@ -301,10 +393,20 @@ impl Dwc3 {
             event_errors: 0,
             last_event: 0,
             fault: None,
-            tx_ring: ByteRing::new(),
+            log,
+            filter: LinkFilter::new(),
+            recovery: Recovery::new(),
+            port_open: false,
+            start_errors: 0,
+            next_care: 0,
+            detached_until: None,
+            detach_wanted: None,
+            repairs: 0,
+            tx_gate: TxGate::new(),
             rx_ring: ByteRing::new(),
             tx_dropped: 0,
             rx_overflow: 0,
+            net,
         }
     }
 
@@ -348,8 +450,21 @@ impl Dwc3 {
 
     fn dma_read_bytes(&self, off: usize, out: &mut [u8]) {
         debug_assert!(off + out.len() <= DMA_USED_BYTES.min(self.dma_size));
-        for (i, slot) in out.iter_mut().enumerate() {
-            let ptr = (self.dma_base + off + i) as *const u8;
+        // Uncached: whole words where the buffer starts on one, as all do.
+        let words = if off.is_multiple_of(8) {
+            out.len() / 8
+        } else {
+            0
+        };
+        let (head, tail) = out.split_at_mut(words * 8);
+        for (i, chunk) in head.chunks_exact_mut(8).enumerate() {
+            let ptr = (self.dma_base + off + i * 8) as *const u64;
+            // SAFETY: as below; the pool starts on a page and `off` is a
+            // multiple of 8, so `ptr` is aligned.
+            chunk.copy_from_slice(&unsafe { core::ptr::read_volatile(ptr) }.to_le_bytes());
+        }
+        for (i, slot) in tail.iter_mut().enumerate() {
+            let ptr = (self.dma_base + off + words * 8 + i) as *const u8;
             // SAFETY: the DMA pool is the labelled Normal-NC heap exclusion
             // validated to be at least DMA_USED_BYTES in `init`; all callers
             // use fixed layout offsets (event buffer, TRB slots, per-EP
@@ -360,8 +475,21 @@ impl Dwc3 {
 
     fn dma_write_bytes(&self, off: usize, data: &[u8]) {
         debug_assert!(off + data.len() <= DMA_USED_BYTES.min(self.dma_size));
-        for (i, &byte) in data.iter().enumerate() {
-            let ptr = (self.dma_base + off + i) as *mut u8;
+        let words = if off.is_multiple_of(8) {
+            data.len() / 8
+        } else {
+            0
+        };
+        let (head, tail) = data.split_at(words * 8);
+        for (i, chunk) in head.chunks_exact(8).enumerate() {
+            let ptr = (self.dma_base + off + i * 8) as *mut u64;
+            let mut word = [0u8; 8];
+            word.copy_from_slice(chunk);
+            // SAFETY: as below, and aligned as in `dma_read_bytes`.
+            unsafe { core::ptr::write_volatile(ptr, u64::from_le_bytes(word)) };
+        }
+        for (i, &byte) in tail.iter().enumerate() {
+            let ptr = (self.dma_base + off + words * 8 + i) as *mut u8;
             // SAFETY: as `dma_read_bytes`; offsets stay inside the Normal-NC
             // DMA pool and the region is exclusively owned by this driver.
             unsafe { core::ptr::write_volatile(ptr, byte) };
@@ -383,7 +511,15 @@ impl Dwc3 {
     }
 
     fn buffer_offset(ep: usize) -> usize {
-        BUFFER_OFFSET + ep * EP_BUFFER_SIZE
+        // Six buffers. The two unused by the serial port (there is no endpoint
+        // 2, and nothing is sent on its notification endpoint) serve the
+        // network's data, and the end of the control IN one its notices.
+        match ep {
+            EP_NET_OUT => BUFFER_OFFSET + 2 * EP_BUFFER_SIZE,
+            EP_NET_IN => BUFFER_OFFSET + EP_NOTIFY * EP_BUFFER_SIZE,
+            EP_NET_NOTIFY => BUFFER_OFFSET + EP0_IN * EP_BUFFER_SIZE + EP_BUFFER_SIZE / 2,
+            _ => BUFFER_OFFSET + ep * EP_BUFFER_SIZE,
+        }
     }
 
     // --------------------------------------------------------- diagnostics
@@ -552,6 +688,41 @@ impl Dwc3 {
         Ok(())
     }
 
+    /// Ends a transfer under way; `pump` starts the next one, with what may not
+    /// have reached the host.
+    fn end_waiting(&mut self, ep: usize) {
+        if ep >= EP_NOTIFY && self.ep_active[ep] {
+            let _ = self.end_transfer(ep);
+            self.ep_active[ep] = false;
+            self.ep_ended[ep] = true;
+            if ep == EP_BULK_IN {
+                self.in_length = 0;
+                self.log.undelivered();
+            }
+        }
+    }
+
+    /// The host closed the port, or is gone.
+    fn port_closed(&mut self) {
+        if core::mem::take(&mut self.port_open) {
+            self.log.closed();
+        } else {
+            self.log.undelivered();
+        }
+        if self.filter.closed() {
+            self.rx_ring.push_drop_newest(CANCEL_LINE);
+        }
+    }
+
+    fn port_state(&mut self) {
+        let open = self.configured && self.control.control_line().dtr;
+        if self.port_open && !open {
+            self.end_waiting(EP_BULK_IN);
+            self.port_closed();
+        }
+        self.port_open = open;
+    }
+
     fn arm_setup(&mut self) -> Result<(), UsbError> {
         if self.ep_active[EP0_OUT] {
             let _ = self.end_transfer(EP0_OUT);
@@ -606,10 +777,14 @@ impl Dwc3 {
             self.ep_active[EP0_OUT] = false;
         }
         self.ep_active[2] = false;
-        self.write32(DALEPENA, 0x3);
+        if let Some(net) = &mut self.net {
+            net.set(false);
+        }
+        self.write32(DALEPENA, ENABLE_CONTROL);
         let dcfg = self.read32(DCFG) & !DCFG_DEVADDR_MASK;
         self.write32(DCFG, dcfg);
         self.rx_ring.clear();
+        self.port_closed();
         self.ep0_stage = Ep0Stage::Setup;
         self.ep_active[EP0_OUT] = setup_armed;
     }
@@ -629,13 +804,112 @@ impl Dwc3 {
         self.configure_ep(EP_NOTIFY, TYPE_INTR, 16, 9, EpAction::Modify)?;
         self.configure_ep(EP_BULK_OUT, TYPE_BULK, pkt, 0, EpAction::Modify)?;
         self.configure_ep(EP_BULK_IN, TYPE_BULK, pkt, 0, EpAction::Modify)?;
-        self.write32(DALEPENA, 0x3);
+        self.configure_net(pkt, EpAction::Modify)?;
+        self.write32(DALEPENA, ENABLE_CONTROL);
         if !(self.ep0_stage == Ep0Stage::Setup && self.ep_active[EP0_OUT]) {
             self.arm_setup()?;
         } else {
             self.ep0_stage = Ep0Stage::Setup;
         }
         Ok(())
+    }
+
+    /// The network's endpoints, if this device has them.
+    fn configure_net(&mut self, packet: u32, action: EpAction) -> Result<(), UsbError> {
+        if self.net.is_some() {
+            self.configure_ep(EP_NET_OUT, TYPE_BULK, packet, 0, action)?;
+            self.configure_ep(EP_NET_IN, TYPE_BULK, packet, 0, action)?;
+            self.configure_ep(EP_NET_NOTIFY, TYPE_INTR, 16, 8, action)?;
+        }
+        Ok(())
+    }
+
+    /// The host started or stopped the network.
+    fn set_network(&mut self, on: bool) -> Result<(), UsbError> {
+        for ep in [EP_NET_OUT, EP_NET_IN] {
+            self.end_waiting(ep);
+        }
+        let Some(net) = &mut self.net else {
+            return Ok(());
+        };
+        net.set(on);
+        let enabled = self.read32(DALEPENA) & !ENABLE_NET_DATA;
+        if on {
+            let packet = u32::from(self.packet_size);
+            self.configure_ep(EP_NET_OUT, TYPE_BULK, packet, 0, EpAction::Reinit)?;
+            self.configure_ep(EP_NET_IN, TYPE_BULK, packet, 0, EpAction::Reinit)?;
+        }
+        self.write32(DALEPENA, enabled | if on { ENABLE_NET_DATA } else { 0 });
+        Ok(())
+    }
+
+    /// Starts what the network can do now.
+    fn pump_net(&mut self) -> Result<(), UsbError> {
+        let Some(net) = &mut self.net else {
+            return Ok(());
+        };
+        if !net.on {
+            return Ok(());
+        }
+        let (notice, room) = (net.notice, !net.rx.is_full());
+        let idle = |ep: usize, d: &Self| !d.ep_active[ep];
+        if notice && idle(EP_NET_NOTIFY, self) {
+            let bytes = link_notice(true);
+            let at = Self::buffer_offset(EP_NET_NOTIFY);
+            self.dma_write_bytes(at, &bytes);
+            fence(Ordering::SeqCst);
+            self.start_transfer(EP_NET_NOTIFY, at, bytes.len() as u32, TrbType::Normal)?;
+            self.ep_active[EP_NET_NOTIFY] = true;
+            if let Some(net) = &mut self.net {
+                net.notice = false;
+            }
+        }
+        // With no room the host is made to wait, not its frame dropped.
+        if room && idle(EP_NET_OUT, self) {
+            let at = Self::buffer_offset(EP_NET_OUT);
+            self.start_transfer(EP_NET_OUT, at, SLOT as u32, TrbType::Normal)?;
+            self.ep_active[EP_NET_OUT] = true;
+        }
+        if idle(EP_NET_IN, self) {
+            let at = Self::buffer_offset(EP_NET_IN);
+            let packet = usize::from(self.packet_size);
+            // Taken out for the call: `dma_write_bytes` needs the rest of `self`.
+            let Some(mut net) = self.net.take() else {
+                return Ok(());
+            };
+            let len = if core::mem::take(&mut net.end_packet) {
+                Some(0)
+            } else {
+                net.tx.pop_with(|frame| {
+                    self.dma_write_bytes(at, frame);
+                    frame.len()
+                })
+            };
+            net.end_packet = len.is_some_and(|n| n != 0 && n.is_multiple_of(packet));
+            self.net = Some(net);
+            if let Some(len) = len {
+                fence(Ordering::SeqCst);
+                self.start_transfer(EP_NET_IN, at, len as u32, TrbType::Normal)?;
+                self.ep_active[EP_NET_IN] = true;
+            }
+        }
+        Ok(())
+    }
+
+    /// A frame from the host is in the buffer.
+    fn net_received(&mut self, len: usize) {
+        if let Some(mut net) = self.net.take() {
+            // An empty transfer is no frame.
+            if len != 0 {
+                let at = Self::buffer_offset(EP_NET_OUT);
+                net.rx.push_with(len, |to| self.dma_read_bytes(at, to));
+            }
+            self.net = Some(net);
+        }
+    }
+
+    pub fn net(&mut self) -> Option<&mut Net> {
+        self.net.as_mut().filter(|n| n.on)
     }
 
     fn apply_configuration(&mut self, value: u8) -> Result<(), UsbError> {
@@ -647,12 +921,21 @@ impl Dwc3 {
             self.configure_ep(EP_NOTIFY, TYPE_INTR, 16, 9, EpAction::Reinit)?;
             self.configure_ep(EP_BULK_OUT, TYPE_BULK, pkt, 0, EpAction::Reinit)?;
             self.configure_ep(EP_BULK_IN, TYPE_BULK, pkt, 0, EpAction::Reinit)?;
+            if self.net.is_some() {
+                self.configure_ep(EP_NET_NOTIFY, TYPE_INTR, 16, 8, EpAction::Reinit)?;
+            }
         }
-        self.write32(DALEPENA, if value != 0 { 0x3b } else { 0x3 });
+        let enable = match (value, &self.net) {
+            (0, _) => ENABLE_CONTROL,
+            (_, None) => ENABLE_ACM,
+            (_, Some(_)) => ENABLE_ACM | ENABLE_NET_NOTIFY,
+        };
+        self.write32(DALEPENA, enable);
         self.configured = value != 0;
-        self.ep_active[EP_NOTIFY] = false;
-        self.ep_active[EP_BULK_OUT] = false;
-        self.ep_active[EP_BULK_IN] = false;
+        if let Some(net) = &mut self.net {
+            net.set(false);
+        }
+        self.ep_active[EP_NOTIFY..].fill(false);
         self.in_length = 0;
         Ok(())
     }
@@ -694,8 +977,17 @@ impl Dwc3 {
             }
             SetupOutcome::ClearEndpointHalt(addr) => {
                 if let Some(ep) = physical_endpoint(addr) {
+                    // macOS also does this when the port is closed. The
+                    // transfer may never complete after the clear, and the
+                    // endpoint would wait for it for ever.
+                    self.end_waiting(ep);
                     let _ = self.ep_command(ep, DEPCMD_CLEARSTALL, 0, 0, 0);
                 }
+                self.control_three_stage = false;
+                self.ep0_stage = Ep0Stage::StatusInWait;
+            }
+            SetupOutcome::SetNetwork(on) => {
+                self.set_network(on)?;
                 self.control_three_stage = false;
                 self.ep0_stage = Ep0Stage::StatusInWait;
             }
@@ -708,10 +1000,14 @@ impl Dwc3 {
         if ep >= EP_COUNT || !self.ep_active[ep] {
             return;
         }
-        self.ep_active[ep] = false;
         let mut bytes = [0u8; 16];
         self.dma_read_bytes(Self::trb_offset(ep), &mut bytes);
         let trb = Trb::decode(&bytes);
+        // A late event of a transfer that was ended, while the next one runs.
+        if core::mem::take(&mut self.ep_ended[ep]) && trb.hwo() {
+            return;
+        }
+        self.ep_active[ep] = false;
         let residual = trb.residual();
         let trb_status = trb.status();
 
@@ -776,6 +1072,7 @@ impl Dwc3 {
                         return;
                     }
                     self.control.status_complete();
+                    self.port_state();
                     if let Err(err) = self.arm_setup() {
                         if self.fault.is_none() {
                             self.fault = Some(err);
@@ -802,18 +1099,25 @@ impl Dwc3 {
                 let n = remaining.min(chunk.len());
                 self.dma_read_bytes(Self::buffer_offset(EP_BULK_OUT) + off, &mut chunk[..n]);
                 for &b in &chunk[..n] {
-                    if !self.rx_ring.push_drop_newest(b) {
-                        self.rx_overflow = self.rx_overflow.saturating_add(1);
+                    match self.filter.push(b) {
+                        Received::Byte(b) => {
+                            if !self.rx_ring.push_drop_newest(b) {
+                                self.rx_overflow = self.rx_overflow.saturating_add(1);
+                            }
+                        }
+                        Received::Command(command) => self.link_command(command),
+                        Received::Nothing => {}
                     }
                 }
                 off += n;
                 remaining -= n;
             }
         } else if ep == EP_BULK_IN {
-            // The bytes were already removed from the TX ring when the
-            // transfer was started (drop-oldest semantics); nothing left to
-            // account for except clearing the in-flight length.
             self.in_length = 0;
+            self.log.delivered();
+            self.recovery.progress();
+        } else if ep == EP_NET_OUT && residual <= SLOT as u32 {
+            self.net_received(SLOT - residual as usize);
         }
     }
 
@@ -832,6 +1136,7 @@ impl Dwc3 {
                         self.ep_active[ep] = false;
                         if ep == EP_BULK_IN {
                             self.in_length = 0;
+                            self.log.undelivered();
                         }
                     }
                     return;
@@ -960,36 +1265,52 @@ impl Dwc3 {
             )?;
             self.ep_active[EP_BULK_OUT] = true;
         }
-        if !self.ep_active[EP_BULK_IN] && !self.tx_ring.is_empty() {
-            let n = self.tx_ring.len().min(BULK_IN_CHUNK);
+        if !self.ep_active[EP_BULK_IN] && !self.log.is_idle() {
             let mut chunk = [0u8; BULK_IN_CHUNK];
-            let count = self.tx_ring.take_into(n, &mut chunk);
+            let count = self.log.take(&mut chunk);
             if count > 0 {
                 self.dma_write_bytes(Self::buffer_offset(EP_BULK_IN), &chunk[..count]);
                 fence(Ordering::SeqCst);
-                self.start_transfer(
+                if let Err(err) = self.start_transfer(
                     EP_BULK_IN,
                     Self::buffer_offset(EP_BULK_IN),
                     count as u32,
                     TrbType::Normal,
-                )?;
+                ) {
+                    self.log.undelivered();
+                    return Err(err);
+                }
                 self.ep_active[EP_BULK_IN] = true;
                 self.in_length = count as u32;
             }
         }
-        Ok(())
+        self.pump_net()
     }
 
     // ------------------------------------------------------------- public
 
     /// Stop and soft-reset the DWC3 core, then initialise device mode and
     /// start the controller. The handoff register dump is printed first.
-    pub fn init(base: usize, dma_base: usize, dma_size: usize) -> Result<Self, UsbError> {
+    pub fn init(
+        base: usize,
+        dma_base: usize,
+        dma_size: usize,
+        log: OutLog<'static>,
+        net: Option<Net>,
+    ) -> Result<Self, UsbError> {
         if dma_base == 0 || dma_size < DMA_USED_BYTES || dma_base & 0xfff != 0 {
             return Err(UsbError::InvalidDmaPool);
         }
-        let mut d = Self::new(base, dma_base, dma_size);
+        let mut d = Self::new(base, dma_base, dma_size, log, net);
         d.log_initial_registers();
+        d.bring_up(false)?;
+        Ok(d)
+    }
+
+    /// Stops and resets the core, and connects as a device. `quiet` prints
+    /// nothing, for a driver whose lock is held.
+    fn bring_up(&mut self, quiet: bool) -> Result<(), UsbError> {
+        let d = self;
 
         let id = d.read32(GSNPSID);
         let ip = id & 0xffff_0000;
@@ -1003,10 +1324,14 @@ impl Dwc3 {
         let interrupters = (hwparams1 >> 15) & 0x3f;
         let total_eps = (hwparams3 >> 12) & 0x3f;
         let in_eps = (hwparams3 >> 18) & 0x1f;
+        let (eps, ins) = match d.net {
+            Some(_) => (EP_COUNT, 5),
+            None => (EP_COUNT_ACM, 3),
+        };
         if interrupters == 0
             || interrupters > 32
-            || total_eps < EP_COUNT as u32
-            || in_eps < 3
+            || total_eps < eps as u32
+            || in_eps < ins
             || total_eps - in_eps < 3
         {
             return Err(UsbError::InvalidHwParams {
@@ -1032,7 +1357,12 @@ impl Dwc3 {
                 }
             }
             if now_ticks().wrapping_sub(halt_start) >= halt_timeout {
-                return Err(UsbError::HaltTimeout);
+                if !quiet {
+                    return Err(UsbError::HaltTimeout);
+                }
+                // Back after a detach: the reset below is the only way on.
+                d.fault = Some(UsbError::HaltTimeout);
+                break;
             }
             core::hint::spin_loop();
         }
@@ -1072,32 +1402,38 @@ impl Dwc3 {
         d.write32(DCFG, dcfg);
 
         // VBUS/session-valid override in the Qualcomm wrapper (see consts).
-        super::step(format_args!("Q1 reading QSCRATCH"));
+        if !quiet {
+            super::step(format_args!("Q1 reading QSCRATCH"));
+        }
         let hs = d.qscratch_read(QSCRATCH_HS_PHY_CTRL);
         let ss = d.qscratch_read(QSCRATCH_SS_PHY_CTRL);
-        crate::uart::print(format_args!(
-            "BMLLM: usb-acm QSCRATCH handoff HS_PHY_CTRL=0x{:08x} SS_PHY_CTRL=0x{:08x}\n",
-            hs, ss
-        ));
+        if !quiet {
+            crate::uart::print(format_args!(
+                "BMLLM: usb-acm QSCRATCH handoff HS_PHY_CTRL=0x{:08x} SS_PHY_CTRL=0x{:08x}\n",
+                hs, ss
+            ));
+        }
         d.qscratch_write(
             QSCRATCH_HS_PHY_CTRL,
             hs | HS_UTMI_OTG_VBUS_VALID | HS_SW_SESSVLD_SEL,
         );
         d.qscratch_write(QSCRATCH_SS_PHY_CTRL, ss | SS_LANE0_PWR_PRESENT);
         fence(Ordering::SeqCst);
-        super::step(format_args!(
-            "Q2 override written DSTS=0x{:08x} GEVNTCOUNT=0x{:x}",
-            d.read32(DSTS),
-            d.read32(GEVNTCOUNT0)
-        ));
-        crate::uart::print(format_args!(
-            "BMLLM: usb-acm QSCRATCH vbus override HS_PHY_CTRL=0x{:08x} SS_PHY_CTRL=0x{:08x}\n",
-            d.qscratch_read(QSCRATCH_HS_PHY_CTRL),
-            d.qscratch_read(QSCRATCH_SS_PHY_CTRL)
-        ));
+        if !quiet {
+            super::step(format_args!(
+                "Q2 override written DSTS=0x{:08x} GEVNTCOUNT=0x{:x}",
+                d.read32(DSTS),
+                d.read32(GEVNTCOUNT0)
+            ));
+            crate::uart::print(format_args!(
+                "BMLLM: usb-acm QSCRATCH vbus override HS_PHY_CTRL=0x{:08x} SS_PHY_CTRL=0x{:08x}\n",
+                d.qscratch_read(QSCRATCH_HS_PHY_CTRL),
+                d.qscratch_read(QSCRATCH_SS_PHY_CTRL)
+            ));
+        }
 
         // Event ring 0 in the Normal-NC DMA pool; interrupt masked (polled).
-        let ev_addr = dma_base as u64;
+        let ev_addr = d.dma_base as u64;
         d.write32(GEVNTADRLO0, ev_addr as u32);
         d.write32(GEVNTADRHI0, (ev_addr >> 32) as u32);
         d.write32(GEVNTSIZ0, EVENT_BUF_SIZE as u32 | GEVNTSIZ_INTMASK);
@@ -1121,18 +1457,132 @@ impl Dwc3 {
         d.configure_ep(EP_NOTIFY, TYPE_INTR, 16, 9, EpAction::Init)?;
         d.configure_ep(EP_BULK_OUT, TYPE_BULK, 512, 0, EpAction::Init)?;
         d.configure_ep(EP_BULK_IN, TYPE_BULK, 512, 0, EpAction::Init)?;
-        d.write32(DALEPENA, if super::no_dma_test() { 0 } else { 0x3 });
+        d.configure_net(512, EpAction::Init)?;
+        if d.net.is_some() && !quiet {
+            // The FIFOs of the network's IN endpoints, as the bootloader left them.
+            crate::uart::print(format_args!(
+                "BMLLM: usb-net GTXFIFOSIZ3=0x{:08x} GTXFIFOSIZ4=0x{:08x}\n",
+                d.read32(GTXFIFOSIZ0 + 4 * (EP_NET_IN as u32 >> 1)),
+                d.read32(GTXFIFOSIZ0 + 4 * (EP_NET_NOTIFY as u32 >> 1)),
+            ));
+        }
+        d.write32(
+            DALEPENA,
+            if super::no_dma_test() {
+                0
+            } else {
+                ENABLE_CONTROL
+            },
+        );
 
-        super::step(format_args!("R1 endpoints configured; setting RUN_STOP"));
+        if !quiet {
+            super::step(format_args!("R1 endpoints configured; setting RUN_STOP"));
+        }
         let dctl = d.read32(DCTL);
         d.write32(DCTL, dctl | DCTL_RUN_STOP);
         fence(Ordering::SeqCst);
-        super::step(format_args!(
-            "R2 RUN_STOP set DSTS=0x{:08x} GEVNTCOUNT=0x{:x}",
-            d.read32(DSTS),
-            d.read32(GEVNTCOUNT0)
-        ));
-        Ok(d)
+        if !quiet {
+            super::step(format_args!(
+                "R2 RUN_STOP set DSTS=0x{:08x} GEVNTCOUNT=0x{:x}",
+                d.read32(DSTS),
+                d.read32(GEVNTCOUNT0)
+            ));
+        }
+        Ok(())
+    }
+
+    fn link_command(&mut self, command: LinkCommand) {
+        match command {
+            LinkCommand::Resume { boot, position } => {
+                self.end_waiting(EP_BULK_IN);
+                self.log.resume(boot, position);
+            }
+            // Not here, among the events of a running controller.
+            LinkCommand::Detach { ms } => self.detach_wanted = Some(ms),
+        }
+    }
+
+    /// Leaves the bus, as if the cable was pulled; [`Self::care`] returns.
+    fn detach(&mut self, ms: u32) {
+        // The controller does not stop with transfers under way.
+        for ep in 0..EP_COUNT {
+            let _ = self.end_transfer(ep);
+        }
+        let dctl = self.read32(DCTL);
+        self.write32(DCTL, dctl & !DCTL_RUN_STOP);
+        self.control.bus_reset();
+        self.configured = false;
+        self.ep_active = [false; EP_COUNT];
+        self.ep_ended = [false; EP_COUNT];
+        self.in_length = 0;
+        self.ep0_stage = Ep0Stage::Setup;
+        self.port_closed();
+        self.detached_until = Some(now_ticks() + ticks_for_us(u64::from(ms) * 1000));
+    }
+
+    /// Whether the bus has no traffic: no cable, or a sleeping host.
+    fn bus_is_idle(&self) -> bool {
+        (self.read32(DSTS) >> DSTS_LINK_SHIFT) & 0xf == DSTS_LINK_IDLE_BUS
+    }
+
+    /// Repairs output that is stuck, and returns to the bus after a detach.
+    /// Takes milliseconds when it does: not for the timer interrupt.
+    /// Returns what to print, outside the driver's lock.
+    pub fn care(&mut self) -> Option<Care> {
+        let faults = self.fault;
+        let repairs = self.repairs;
+        let was_detached = self.detached_until.is_some();
+        self.care_now();
+        let back = was_detached && self.detached_until.is_none();
+        (back || repairs != self.repairs || faults != self.fault).then_some(Care {
+            back,
+            repairs: self.repairs,
+            fault: self.fault,
+        })
+    }
+
+    fn care_now(&mut self) {
+        let now = now_ticks();
+        if now < self.next_care {
+            return;
+        }
+        self.next_care = now + ticks_for_us(CARE_US);
+        if let Some(until) = self.detached_until {
+            if now >= until {
+                self.event_offset = 0;
+                self.start_errors = 0;
+                // A failure is tried again, in a second.
+                self.detached_until = match self.bring_up(true) {
+                    Ok(()) => None,
+                    Err(err) => {
+                        self.fault.get_or_insert(err);
+                        Some(now + ticks_for_us(1_000_000))
+                    }
+                };
+            }
+            return;
+        }
+        if let Some(ms) = self.detach_wanted.take() {
+            self.detach(ms);
+            return;
+        }
+        let repair = if self.start_errors >= MAX_START_ERRORS {
+            self.start_errors = 0;
+            self.recovery.reattach()
+        } else {
+            let waiting = self.port_open && self.ep_active[EP_BULK_IN] && !self.bus_is_idle();
+            self.recovery
+                .check(now / ticks_for_us(1000).max(1), waiting)
+        };
+        match repair {
+            Repair::None => return,
+            Repair::RestartEndpoint => {
+                self.end_waiting(EP_BULK_IN);
+                self.end_waiting(EP_BULK_OUT);
+            }
+            Repair::Reattach => self.detach(500),
+        }
+        self.repairs += 1;
     }
 
     /// (pending event-ring bytes, DSTS) without consuming anything.
@@ -1145,6 +1595,9 @@ impl Dwc3 {
 
     /// Poll the event ring and re-arm bulk endpoints. Never prints.
     pub fn poll(&mut self) {
+        if self.detached_until.is_some() {
+            return;
+        }
         let mut pending = self.read32(GEVNTCOUNT0) & GEVNTCOUNT_MASK;
         if pending > EVENT_BUF_SIZE as u32 {
             self.event_errors = self.event_errors.saturating_add(1);
@@ -1166,20 +1619,30 @@ impl Dwc3 {
             pending -= 4;
             consumed += 1;
         }
-        if let Err(err) = self.pump() {
-            if self.fault.is_none() {
-                self.fault = Some(err);
+        match self.pump() {
+            Ok(()) => self.start_errors = 0,
+            Err(err) => {
+                self.start_errors = self.start_errors.saturating_add(1);
+                self.fault.get_or_insert(err);
             }
         }
     }
 
-    /// Queue console bytes into the TX ring (drop-oldest when full).
+    /// Queue console bytes; the oldest unread ones are lost when full.
     pub fn tx_push(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            if self.tx_ring.push_drop_oldest(b) {
-                self.tx_dropped = self.tx_dropped.saturating_add(1);
-            }
-        }
+        let over = bytes.len().saturating_sub(self.log.free());
+        self.tx_dropped = self.tx_dropped.saturating_add(over as u64);
+        self.log.push(bytes);
+    }
+
+    /// Whether a console write of `need` bytes should wait for the host.
+    pub fn tx_should_wait(&mut self, need: usize) -> bool {
+        // With nobody at the other end there is nothing to wait for.
+        self.port_open && self.tx_gate.should_wait(self.log.free(), need) && !self.bus_is_idle()
+    }
+
+    pub fn tx_gave_up(&mut self) {
+        self.tx_gate.gave_up();
     }
 
     pub fn rx_pop(&mut self) -> Option<u8> {
@@ -1199,12 +1662,12 @@ impl Dwc3 {
     }
 
     pub fn tx_pending(&self) -> usize {
-        self.tx_ring.len()
+        self.log.backlog()
     }
 
-    /// Free bytes in the console TX ring.
-    pub fn tx_free(&self) -> usize {
-        TX_RING_BYTES - self.tx_ring.len()
+    /// How often stuck output was repaired.
+    pub fn repairs(&self) -> u32 {
+        self.repairs
     }
 
     pub fn stats(&self) -> (u64, u64, u64, u64, u32) {

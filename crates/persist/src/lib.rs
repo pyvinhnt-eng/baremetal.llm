@@ -10,6 +10,7 @@ extern crate alloc;
 pub mod adapters;
 pub mod codec;
 pub mod model;
+mod ram;
 mod store;
 pub mod testing;
 
@@ -19,9 +20,10 @@ pub use model::{
     BenchSummary, ConversationRecord, InferenceSettings, LogLevel, LogRecord, Message,
     ModelSelection, ModelSource, Role, UiPrefs,
 };
+pub use ram::RamStore;
 pub use store::{
-    GcReport, Issue, IssueKind, Quotas, Store, BENCH_DIR, CONV_DIR, LOG_DIR, MODEL_PATH,
-    PREFS_PATH, QUARANTINE_DIR, ROOT, SETTINGS_PATH,
+    ConversationInfo, GcReport, Issue, IssueKind, Quotas, Store, BENCH_DIR, CONV_DIR, LOG_DIR,
+    MODEL_PATH, PREFS_PATH, QUARANTINE_DIR, ROOT, SETTINGS_PATH,
 };
 
 use alloc::format;

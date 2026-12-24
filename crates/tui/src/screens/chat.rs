@@ -3,273 +3,160 @@
 
 use super::keyboard::render_keycaps;
 use super::{
-    draw_button_clipped, draw_text, fit_fields, format_opt_bytes, format_rate, format_temp,
-    format_ttft, system, Field, Layout,
+    draw_button_clipped, draw_text, fit_fields, format_rate, format_temp, format_ttft, system,
+    Field, Layout,
 };
-use crate::app::{App, HitAction};
-use crate::engine::BenchStatus;
-use crate::render::Canvas;
+use crate::app::{App, HitAction, ModelState, Screen};
+use crate::render::{font, Canvas};
+use crate::widgets::horizontal_bar_colored;
 use alloc::format;
 use alloc::string::String;
+use alloc::vec::Vec;
 use platform_api::Rect;
 
-pub(crate) const COMPOSER_BUTTON_PADDING: u32 = 4;
-pub(crate) const COMPOSER_BUTTONS: [(&str, HitAction); 5] = [
-    ("Send", HitAction::ChatSend),
-    ("Stop", HitAction::ChatStop),
-    ("New", HitAction::ChatNew),
-    ("Clear", HitAction::ChatClear),
-    ("Telem", HitAction::ChatToggleTelemetry),
-];
+/// Buttons beside the prompt: Send only, or all of them without a toolbar.
+pub(crate) const MAX_BUTTONS: usize = 4;
+/// Prompt lines shown at once.
+const PROMPT_ROWS: usize = 4;
 
-fn render_perf_strip(app: &App, canvas: &mut Canvas, layout: &Layout, rect: Rect) {
-    if rect.w == 0 || rect.h == 0 {
-        return;
+/// The grid's place inside the conversation: half a cell in from both sides.
+pub(crate) fn text_rect(conversation: Rect, font_w: u32) -> Rect {
+    let margin = (font_w / 2).min(conversation.w / 4);
+    Rect {
+        x: conversation.x.saturating_add(margin),
+        w: conversation.w.saturating_sub(margin.saturating_mul(2)),
+        ..conversation
     }
+}
+
+/// Model, what it is doing, its speed and the temperature. The other figures
+/// are under Details.
+fn render_header(app: &App, canvas: &mut Canvas, layout: &Layout) {
     let theme = &layout.theme;
-    canvas.fill_rect(rect, theme.surface);
-    canvas.fill_rect(
-        Rect {
-            x: rect.x,
-            y: rect.y + rect.h.saturating_sub(1),
-            w: rect.w,
-            h: 1,
-        },
-        theme.border,
-    );
-    let cols = (rect.w / layout.font_w.max(1)).max(1) as usize;
-    let pad = layout.font_w / 2;
-    let text_x = rect.x.saturating_add(pad);
-    let text_cols = (rect.w.saturating_sub(pad.saturating_mul(2)) / layout.font_w.max(1)).max(1);
-    let _ = cols;
-
-    let model_name = app.model_display_name();
-    let quant = app.model_quant_display();
-    let limit = if app.stats.context_limit > 0 {
-        format!("{}", app.stats.context_limit)
-    } else {
-        String::from("N/A")
+    let (status, strip) = (layout.plan.status, layout.plan.perf_strip);
+    canvas.fill_rect(status, theme.surface);
+    canvas.fill_rect(strip, theme.surface);
+    let rect = Rect {
+        w: if strip.h > 0 { strip.w } else { status.w },
+        h: status.h.saturating_add(strip.h),
+        ..status
     };
-    let ctx = format!("{}/{}", app.stats.context_used, limit);
-    let state = match &app.cfg.state {
-        crate::model_host::ModelState::Ready(_) if app.engine_active => "generating",
-        crate::model_host::ModelState::Ready(_) => "idle",
-        crate::model_host::ModelState::Failed { .. } => "no model",
-        crate::model_host::ModelState::Loading | crate::model_host::ModelState::Unloading => {
-            "loading"
-        }
-        crate::model_host::ModelState::Unloaded => "no model",
-    };
-    let pre = format_rate(app.metrics.prefill_tok_s.or(app.stats.prefill_tok_s));
-    let dec = format_rate(app.metrics.decode_tok_s.or(app.stats.decode_tok_s));
-    let ttft = format_ttft(app.metrics.ttft_ms.or(app.stats.ttft_ms));
-    let itl = match app.metrics.itl_p50_ms {
-        Some(v) if v.is_finite() && v > 0.0 => format!("{:.1}ms", v),
-        _ => String::from("N/A"),
-    };
-    let mem = format_opt_bytes(
-        app.memory
-            .engine_current_bytes
-            .or(app.stats.engine_memory_bytes),
-    );
-    let temp = format_temp(app.temp_mc);
-    let notice = app.thermal_notice();
-    let row_h = layout.font_h;
-    if text_cols >= 60 {
-        let header = fit_fields(
-            &[
-                Field {
-                    label: "model",
-                    value: &model_name,
-                },
-                Field {
-                    label: "quant",
-                    value: quant,
-                },
-                Field {
-                    label: "backend",
-                    value: app.backend_name(),
-                },
-                Field {
-                    label: "ctx",
-                    value: &ctx,
-                },
-                Field {
-                    label: "",
-                    value: state,
-                },
-            ],
-            text_cols as usize,
-        );
-        if rect.h >= row_h {
-            draw_text(
-                canvas,
-                layout,
-                (text_x, rect.y),
-                text_cols,
-                &header,
-                theme.text,
-                theme.surface,
-            );
-        }
-        if rect.h >= row_h.saturating_mul(2) {
-            let fields = [
-                Field {
-                    label: "pre",
-                    value: &pre,
-                },
-                Field {
-                    label: "dec",
-                    value: &dec,
-                },
-                Field {
-                    label: "ttft",
-                    value: &ttft,
-                },
-                Field {
-                    label: "itl",
-                    value: &itl,
-                },
-                Field {
-                    label: "mem",
-                    value: &mem,
-                },
-                Field {
-                    label: "T",
-                    value: &temp,
-                },
-            ];
-            let line = if let Some(notice) = notice.as_deref() {
-                let suffix = if app.thermal_prompt_queued() {
-                    format!("{} - prompt queued", notice)
-                } else {
-                    String::from(notice)
-                };
-                fit_fields(
-                    &[
-                        Field {
-                            label: "",
-                            value: &suffix,
-                        },
-                        Field {
-                            label: "dec",
-                            value: &dec,
-                        },
-                        Field {
-                            label: "pre",
-                            value: &pre,
-                        },
-                    ],
-                    text_cols as usize,
-                )
-            } else {
-                fit_fields(&fields, text_cols as usize)
-            };
-            let fg = if notice.is_some() {
-                theme.warning
-            } else {
-                theme.text_dim
-            };
-            draw_text(
-                canvas,
-                layout,
-                (text_x, rect.y.saturating_add(row_h)),
-                text_cols,
-                &line,
-                fg,
-                theme.surface,
-            );
-        }
-    } else {
-        // Narrow (landscape split column): compact two-line header without
-        // truncating every word to one letter.
-        let header = fit_fields(
-            &[
-                Field {
-                    label: "",
-                    value: &model_name,
-                },
-                Field {
-                    label: "",
-                    value: quant,
-                },
-                Field {
-                    label: "ctx",
-                    value: &ctx,
-                },
-                Field {
-                    label: "",
-                    value: state,
-                },
-            ],
-            text_cols as usize,
-        );
-        if rect.h >= row_h {
-            draw_text(
-                canvas,
-                layout,
-                (text_x, rect.y),
-                text_cols,
-                &header,
-                theme.text,
-                theme.surface,
-            );
-        }
-        if rect.h >= row_h.saturating_mul(2) {
-            let line = if let Some(notice) = notice.as_deref() {
-                let suffix = if app.thermal_prompt_queued() {
-                    format!("{} - prompt queued", notice)
-                } else {
-                    String::from(notice)
-                };
-                fit_fields(
-                    &[
-                        Field {
-                            label: "",
-                            value: &suffix,
-                        },
-                        Field {
-                            label: "dec",
-                            value: &dec,
-                        },
-                    ],
-                    text_cols as usize,
-                )
-            } else {
-                fit_fields(
-                    &[
-                        Field {
-                            label: "",
-                            value: app.backend_name(),
-                        },
-                        Field {
-                            label: "dec",
-                            value: &dec,
-                        },
-                        Field {
-                            label: "pre",
-                            value: &pre,
-                        },
-                    ],
-                    text_cols as usize,
-                )
-            };
-            let fg = if notice.is_some() {
-                theme.warning
-            } else {
-                theme.text_dim
-            };
-            draw_text(
-                canvas,
-                layout,
-                (text_x, rect.y.saturating_add(row_h)),
-                text_cols,
-                &line,
-                fg,
-                theme.surface,
-            );
-        }
+    if rect.h > 1 {
+        let y = rect.y.saturating_add(rect.h - 1);
+        canvas.fill_rect(Rect { y, h: 1, ..rect }, theme.border);
     }
+    let fh = layout.font_h.max(1);
+    let lines = (rect.h / fh).min(2);
+    let cols = (rect.w / layout.font_w.max(1)).saturating_sub(1).max(1);
+    let x = rect.x.saturating_add(layout.font_w / 2);
+    let y = rect
+        .y
+        .saturating_add(rect.h.saturating_sub(lines.saturating_mul(fh)) / 2);
+    let name = super::ellipsize(&app.model_display_name(), cols as usize);
+    if lines == 2 {
+        draw_text(
+            canvas,
+            layout,
+            (x, y),
+            cols,
+            &name,
+            theme.text,
+            theme.surface,
+        );
+    }
+    let (state, busy) = match &app.cfg.state {
+        ModelState::Ready(_) if app.prompt_progress().is_some() => ("Reading", true),
+        ModelState::Ready(_) if app.engine_active => ("Answering", true),
+        ModelState::Ready(_) => ("Ready", false),
+        ModelState::Loading | ModelState::Unloading => ("Loading", true),
+        ModelState::Failed { .. } | ModelState::Unloaded => ("No model", false),
+    };
+    let speed = format_rate(app.metrics.decode_tok_s.or(app.stats.decode_tok_s));
+    let temp = format_temp(app.temp_mc);
+    let notice = app.thermal_notice().map(|notice| {
+        if app.thermal_prompt_queued() {
+            format!("{notice} - prompt queued")
+        } else {
+            notice
+        }
+    });
+    let field = |value| Field { label: "", value };
+    let (line, fg) = match (notice.as_deref(), lines) {
+        (Some(notice), _) => (fit_fields(&[field(notice)], cols as usize), theme.warning),
+        (None, 2) => (
+            fit_fields(&[field(state), field(&speed), field(&temp)], cols as usize),
+            if busy { theme.accent } else { theme.text_dim },
+        ),
+        (None, _) => (
+            fit_fields(&[field(&name), field(state), field(&speed)], cols as usize),
+            theme.text,
+        ),
+    };
+    let y = y.saturating_add(lines.saturating_sub(1).saturating_mul(fh));
+    draw_text(canvas, layout, (x, y), cols, &line, fg, theme.surface);
+}
+
+/// The figures that are not in the header, for the Details panel.
+pub(crate) fn detail_line(app: &App, cols: usize) -> String {
+    let ctx = format!("{}/{}", app.stats.context_used, app.stats.context_limit);
+    let pre = format_rate(app.metrics.prefill_tok_s.or(app.stats.prefill_tok_s));
+    let ttft = format_ttft(app.metrics.ttft_ms.or(app.stats.ttft_ms));
+    let field = |label, value| Field { label, value };
+    fit_fields(
+        &[
+            field("", app.model_quant_display()),
+            field("", app.backend_name()),
+            field("ctx", &ctx),
+            field("pre", &pre),
+            field("ttft", &ttft),
+        ],
+        cols,
+    )
+}
+
+/// Text columns of the prompt box.
+fn prompt_cols(layout: &Layout, prompt: Rect) -> usize {
+    (prompt.w.saturating_sub(layout.font_w.saturating_mul(3)) / layout.font_w.max(1)).max(1)
+        as usize
+}
+
+/// Where each character of the prompt goes, as (row, column); the last entry
+/// is the place after the end. Lines break after a space where there is one.
+fn prompt_cells(prompt: &[char], cols: usize) -> Vec<(usize, usize)> {
+    let mut cells = Vec::with_capacity(prompt.len() + 1);
+    let (mut row, mut col) = (0, 0);
+    // First character of the word being placed.
+    let mut word = 0;
+    for (i, ch) in prompt.iter().copied().chain([' ']).enumerate() {
+        let width = font::char_cells(ch);
+        while col + width > cols && col > 0 {
+            let start = cells.get(word).map_or(0, |cell: &(usize, usize)| cell.1);
+            (row, col) = (row + 1, 0);
+            if start > 0 {
+                for cell in &mut cells[word..] {
+                    *cell = (row, cell.1 - start);
+                    col = cell.1 + font::char_cells(prompt[word]);
+                    word += 1;
+                }
+            }
+            word = i;
+        }
+        if ch == ' ' {
+            word = i + 1;
+        }
+        cells.push((row, col));
+        col += width;
+    }
+    cells
+}
+
+/// Lines the prompt box needs for the whole prompt, at most [`PROMPT_ROWS`].
+pub(crate) fn prompt_rows(app: &App, layout: &Layout) -> u32 {
+    let cols = prompt_cols(layout, chat_buttons(app, layout).0);
+    let rows = prompt_cells(&app.chat.prompt, cols)
+        .last()
+        .map_or(1, |cell| cell.0 + 1);
+    rows.min(PROMPT_ROWS) as u32
 }
 
 fn render_prompt(app: &App, canvas: &mut Canvas, layout: &Layout, rect: Rect) {
@@ -277,102 +164,217 @@ fn render_prompt(app: &App, canvas: &mut Canvas, layout: &Layout, rect: Rect) {
         return;
     }
     let theme = &layout.theme;
+    let (fw, fh) = (layout.font_w, layout.font_h.max(1));
     canvas.fill_rect(rect, theme.background);
+    let cells = prompt_cells(&app.chat.prompt, prompt_cols(layout, rect));
+    let cursor = app.chat.cursor.min(app.chat.prompt.len());
+    let rows = cells.last().map_or(1, |cell| cell.0 + 1);
+    let shown = rows.min((rect.h / fh).max(1) as usize).min(PROMPT_ROWS);
+    // The cursor stays in sight.
+    let first = (cells[cursor].0 + 1).saturating_sub(shown);
+    let top = rect
+        .y
+        .saturating_add(rect.h.saturating_sub(shown as u32 * fh) / 2);
+    if first == 0 {
+        let x = rect.x.saturating_add(fw / 2);
+        draw_text(
+            canvas,
+            layout,
+            (x, top),
+            2,
+            "> ",
+            theme.user_prompt,
+            theme.background,
+        );
+    }
+    let left = rect.x.saturating_add(fw.saturating_mul(2));
+    for (index, &(row, col)) in cells.iter().enumerate() {
+        if row < first || row >= first + shown {
+            continue;
+        }
+        let x = left.saturating_add(col as u32 * fw);
+        let y = top.saturating_add((row - first) as u32 * fh);
+        let ch = app.chat.prompt.get(index).copied();
+        let width = font::char_cells(ch.unwrap_or(' ')).max(1) as u32 * fw;
+        if x.saturating_add(width) > rect.x.saturating_add(rect.w) {
+            continue;
+        }
+        let (fg, bg) = if index == cursor {
+            (theme.background, theme.text)
+        } else {
+            (theme.text, theme.background)
+        };
+        canvas.fill_rect(
+            Rect {
+                x,
+                y,
+                w: width,
+                h: fh,
+            },
+            if index == cursor {
+                bg
+            } else {
+                theme.background
+            },
+        );
+        if let Some(ch) = ch {
+            canvas.blit_glyph(layout.font, x, y, ch, fg, bg);
+        }
+    }
+    if app.chat.prompt.is_empty() {
+        let hint = if app.keyboard_shown() {
+            ""
+        } else {
+            "Tap to type"
+        };
+        let cols = prompt_cols(layout, rect) as u32;
+        let x = left.saturating_add(fw.saturating_mul(2));
+        draw_text(
+            canvas,
+            layout,
+            (x, top),
+            cols.saturating_sub(2),
+            hint,
+            theme.text_dim,
+            theme.background,
+        );
+    }
+}
+
+/// The strip just above the buttons that says why a prompt is waiting, how
+/// far it is read, or that the chat can only be read.
+pub(crate) fn wait_line_rect(layout: &Layout) -> Rect {
+    let composer = layout.plan.composer;
+    let top = composer.y.saturating_sub(layout.plan.toolbar.h);
+    let h = layout.font_h.saturating_mul(2).min(top);
+    Rect {
+        x: composer.x,
+        y: top - h,
+        w: composer.w,
+        h,
+    }
+}
+
+fn render_wait_line(app: &App, canvas: &mut Canvas, layout: &Layout) {
+    let Some((text, progress)) = app.wait_line() else {
+        return;
+    };
+    let rect = wait_line_rect(layout);
+    let theme = &layout.theme;
+    let (fg, bg) = if progress.is_some() {
+        (theme.user_prompt, theme.surface)
+    } else {
+        (theme.background, theme.user_prompt)
+    };
+    canvas.fill_rect(rect, bg);
+    let bar_h = if progress.is_some() {
+        layout.font_h / 4
+    } else {
+        0
+    };
+    if let Some((done, total)) = progress {
+        let track = Rect {
+            y: rect.y.saturating_add(rect.h.saturating_sub(bar_h)),
+            h: bar_h,
+            ..rect
+        };
+        horizontal_bar_colored(
+            canvas,
+            track,
+            done as u64,
+            total as u64,
+            theme.border,
+            theme.user_prompt,
+        );
+    }
     let y = rect
         .y
-        .saturating_add(rect.h.saturating_sub(layout.font_h) / 2);
+        .saturating_add(rect.h.saturating_sub(bar_h + layout.font_h) / 2);
     draw_text(
         canvas,
         layout,
         (rect.x.saturating_add(layout.font_w / 2), y),
-        2,
-        "> ",
-        theme.user_prompt,
-        theme.background,
+        (rect.w / layout.font_w.max(1)).saturating_sub(1),
+        text,
+        fg,
+        bg,
     );
-    let content_x = rect.x.saturating_add(layout.font_w.saturating_mul(2));
-    let content_cols = (rect.w.saturating_sub(layout.font_w.saturating_mul(3))
-        / layout.font_w.max(1))
-    .max(1) as usize;
-    let prompt = &app.chat.prompt;
-    let cursor = app.chat.cursor.min(prompt.len());
-    let view_start = if cursor >= content_cols {
-        cursor + 1 - content_cols
-    } else {
-        0
-    };
-    for i in 0..content_cols {
-        let index = view_start + i;
-        let x = content_x.saturating_add((i as u32).saturating_mul(layout.font_w));
-        if x.saturating_add(layout.font_w) > rect.x.saturating_add(rect.w) {
-            break;
-        }
-        if index == cursor {
-            let ch = prompt.get(index).copied().unwrap_or(' ');
-            canvas.blit_glyph(layout.font, x, y, ch, theme.background, theme.text);
-        } else if let Some(&ch) = prompt.get(index) {
-            canvas.blit_glyph(layout.font, x, y, ch, theme.text, theme.background);
-        } else {
-            break;
-        }
+}
+
+/// The button that returns to the newest line, over the conversation's corner.
+fn latest_rect(layout: &Layout) -> Rect {
+    let conv = layout.plan.conversation;
+    let w = layout.font_w.saturating_mul(12).min(conv.w);
+    let bottom = conv.y.saturating_add(conv.h);
+    let above_wait = bottom.saturating_sub(layout.font_h.saturating_mul(2));
+    let h = layout.min_touch.max(layout.font_h).min(conv.h / 2);
+    Rect {
+        x: conv.x.saturating_add(conv.w - w),
+        y: above_wait.saturating_sub(h).max(conv.y),
+        w,
+        h,
     }
 }
 
-/// Computes composer button rectangles and the prompt rectangle. Labels are
-/// budgeted `COMPOSER_BUTTON_PADDING` pixels wider than their glyph run so
-/// they never touch or overflow the button border.
-pub(crate) fn composer_rects(layout: &Layout) -> (Rect, [Rect; 5]) {
-    let rect = layout.plan.composer;
-    let n = COMPOSER_BUTTONS.len() as u32;
-    let prompt_min = layout
-        .font_w
-        .saturating_mul(4)
-        .max(layout.min_touch.min(rect.w / 3));
-    let mut widths: [u32; 5] = [0; 5];
-    let mut sum = 0u32;
-    for (i, (label, _)) in COMPOSER_BUTTONS.iter().enumerate() {
-        let ideal = layout.min_touch.max(
-            (label.chars().count() as u32)
-                .saturating_mul(layout.font_w)
-                .saturating_add(COMPOSER_BUTTON_PADDING),
-        );
-        widths[i] = ideal;
-        sum = sum.saturating_add(ideal);
-    }
-    let available_buttons = rect.w.saturating_sub(prompt_min);
-    if sum > available_buttons {
-        let per = (available_buttons / n).max(1);
-        for w in widths.iter_mut() {
-            *w = per;
-        }
-        sum = per.saturating_mul(n);
-    }
-    let buttons_w = sum.min(rect.w.saturating_sub(layout.font_w));
-    let prompt_w = rect.w.saturating_sub(buttons_w);
-    let prompt_rect = Rect {
-        x: rect.x,
-        y: rect.y,
-        w: prompt_w,
-        h: rect.h,
+/// The prompt box and the buttons on screen, each with its label.
+pub(crate) fn chat_buttons(
+    app: &App,
+    layout: &Layout,
+) -> (Rect, Vec<(Rect, &'static str, HitAction)>) {
+    let composer = layout.plan.composer;
+    let send = if app.engine_active || app.thermal_prompt_queued() {
+        ("Stop", HitAction::ChatStop)
+    } else {
+        ("Send", HitAction::ChatSend)
     };
-    let mut rects = [Rect::default(); 5];
-    let mut bx = rect.x.saturating_add(prompt_rect.w);
-    for (i, slot) in rects.iter_mut().enumerate() {
-        let remaining_w = rect.x.saturating_add(rect.w).saturating_sub(bx);
-        let w = if i + 1 == COMPOSER_BUTTONS.len() {
-            remaining_w
-        } else {
-            widths[i].min(remaining_w)
-        };
-        *slot = Rect {
-            x: bx,
-            y: rect.y,
-            w,
-            h: rect.h,
-        };
-        bx = bx.saturating_add(w);
+    let row = if app.chat_menu {
+        [
+            ("Clear", HitAction::ChatClear),
+            ("Details", HitAction::ChatToggleTelemetry),
+            ("Back", HitAction::ChatMenu),
+        ]
+    } else {
+        [
+            ("New", HitAction::ChatNew),
+            ("History", HitAction::Navigate(Screen::History)),
+            ("More", HitAction::ChatMenu),
+        ]
+    };
+    let toolbar = layout.plan.toolbar;
+    let beside = if toolbar.h > 0 { 1 } else { MAX_BUTTONS as u32 };
+    // Room for the longest label, "History", and its border.
+    let ideal = layout
+        .min_touch
+        .saturating_mul(3)
+        .div_ceil(2)
+        .max(layout.font_w.saturating_mul(8));
+    let prompt_min = layout.font_w.saturating_mul(4).max(composer.w / 3);
+    let each = (composer.w.saturating_sub(prompt_min) / beside).min(ideal);
+    let prompt = Rect {
+        w: composer.w - each * beside,
+        ..composer
+    };
+    let place = |i: u32| Rect {
+        x: prompt.x + prompt.w + each * i,
+        w: each,
+        ..composer
+    };
+    let mut buttons = Vec::with_capacity(MAX_BUTTONS);
+    if toolbar.h > 0 {
+        let third = toolbar.w / 3;
+        for (i, (label, action)) in (0u32..).zip(row) {
+            let w = if i == 2 { toolbar.w - third * 2 } else { third };
+            let x = toolbar.x + third * i;
+            buttons.push((Rect { x, w, ..toolbar }, label, action));
+        }
+        buttons.push((place(0), send.0, send.1));
+    } else {
+        for (i, (label, action)) in (0u32..).zip(row) {
+            buttons.push((place(i), label, action));
+        }
+        buttons.push((place(3), send.0, send.1));
     }
-    (prompt_rect, rects)
+    (prompt, buttons)
 }
 
 fn render_composer(app: &mut App, canvas: &mut Canvas, layout: &Layout) {
@@ -382,41 +384,35 @@ fn render_composer(app: &mut App, canvas: &mut Canvas, layout: &Layout) {
     }
     let theme = &layout.theme;
     canvas.fill_rect(rect, theme.background);
-    canvas.fill_rect(
-        Rect {
-            x: rect.x,
-            y: rect.y,
-            w: rect.w,
-            h: 1,
-        },
-        theme.border,
-    );
-    let (prompt_rect, brects) = composer_rects(layout);
+    canvas.fill_rect(layout.plan.toolbar, theme.background);
+    let (prompt_rect, buttons) = chat_buttons(app, layout);
     render_prompt(app, canvas, layout, prompt_rect);
+    canvas.rect_outline(super::inset(prompt_rect), 1, theme.border);
     app.hit(prompt_rect, HitAction::ChatFocusPrompt);
     let armed = app.confirm.armed().map(|a| a.rect);
-    for (i, (label, action)) in COMPOSER_BUTTONS.iter().enumerate() {
-        let brect = brects[i];
-        let active = match action {
-            HitAction::ChatClear => armed == Some(brect),
-            HitAction::ChatToggleTelemetry => app.telemetry_expanded,
-            _ => false,
-        };
-        let enabled = match action {
+    for (rect, label, action) in buttons {
+        let mut label = label;
+        let (active, enabled) = match action {
             HitAction::ChatSend => {
-                app.is_model_ready() && !app.engine_active && !app.chat.prompt.is_empty()
+                let ready = app.is_model_ready()
+                    && !app.chat.prompt.is_empty()
+                    && app.read_only_reason().is_none();
+                (ready, ready)
             }
-            HitAction::ChatStop => app.engine_active || app.thermal_prompt_queued(),
-            HitAction::ChatNew | HitAction::ChatClear | HitAction::ChatToggleTelemetry => true,
-            _ => true,
+            HitAction::ChatStop => (true, true),
+            HitAction::ChatClear if armed == Some(rect) => {
+                label = "Sure?";
+                (true, true)
+            }
+            HitAction::ChatToggleTelemetry => (app.telemetry_expanded, true),
+            _ => (false, true),
         };
-        let shown_label = if matches!(action, HitAction::ChatClear) && active {
-            "OK?"
+        draw_button_clipped(canvas, layout, rect, label, active, enabled);
+        if matches!(action, HitAction::ChatSend | HitAction::ChatStop) {
+            app.set_send_button(rect, action);
         } else {
-            *label
-        };
-        draw_button_clipped(canvas, layout, brect, shown_label, active, enabled);
-        app.hit(brect, *action);
+            app.hit(rect, action);
+        }
     }
 }
 
@@ -460,10 +456,17 @@ fn render_strike_overlay(app: &App, canvas: &mut Canvas, layout: &Layout, conv: 
 /// Renders the Chat workspace.
 pub fn render(app: &mut App, canvas: &mut Canvas, layout: &Layout) {
     let plan = layout.plan;
-    render_perf_strip(app, canvas, layout, plan.perf_strip);
+    render_header(app, canvas, layout);
     if plan.conversation.w > 0 && plan.conversation.h > 0 {
-        app.chat.grid.render(canvas, plan.conversation, layout.font);
-        render_strike_overlay(app, canvas, layout, plan.conversation);
+        let text = text_rect(plan.conversation, layout.font_w);
+        render_margins(app, canvas, layout, text);
+        app.chat.grid.render(canvas, text, layout.font);
+        render_strike_overlay(app, canvas, layout, text);
+        if app.latest_shown() {
+            let rect = latest_rect(layout);
+            draw_button_clipped(canvas, layout, rect, "v Latest", true, true);
+            app.hit(rect, HitAction::ChatLatest);
+        }
     }
     if plan.telemetry.w > 0 && plan.telemetry.h > 0 {
         system::render_telemetry_panel(app, canvas, layout, plan.telemetry);
@@ -471,63 +474,78 @@ pub fn render(app: &mut App, canvas: &mut Canvas, layout: &Layout) {
     if plan.perf_panel.w > 0 && plan.perf_panel.h > 0 {
         system::render_perf_monitor(app, canvas, layout, plan.perf_panel);
     }
+    render_wait_line(app, canvas, layout);
     render_composer(app, canvas, layout);
     if plan.keyboard_shown() {
         let theme = layout.theme;
         canvas.fill_rect(plan.keyboard, theme.surface);
         render_keycaps(app.keycaps(), canvas, layout);
     }
-    let _ = matches!(app.bench_status, BenchStatus::Running { .. });
+}
+
+/// Carries each row's background to the edges, with a bar beside the user's.
+fn render_margins(app: &App, canvas: &mut Canvas, layout: &Layout, text: Rect) {
+    let conv = layout.plan.conversation;
+    let user = layout.theme.user_band();
+    let left = text.x - conv.x;
+    let right = conv.w - left - text.w;
+    for row in 0..app.chat.grid.rows() {
+        let y = conv.y.saturating_add(row as u32 * layout.font_h);
+        let end = conv.y.saturating_add(conv.h);
+        let side = Rect {
+            x: conv.x,
+            y,
+            w: left,
+            h: layout.font_h.min(end.saturating_sub(y)),
+        };
+        let band = app.chat.grid.row_band(row);
+        canvas.fill_rect(side, band);
+        let x = text.x.saturating_add(text.w);
+        canvas.fill_rect(
+            Rect {
+                x,
+                w: right,
+                ..side
+            },
+            band,
+        );
+        if band == user {
+            let w = (left / 2).max(1);
+            canvas.fill_rect(Rect { w, ..side }, layout.theme.user_prompt);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::FontChoice;
-    use crate::render::{Theme, ThemeId};
-    use crate::screens::LayoutOptions;
-    use platform_api::{FramebufferInfo, PixelFormat};
 
     #[test]
-    fn composer_button_labels_fit_with_padding_from_320_to_2400() {
-        let theme = Theme::get(ThemeId::PhosphorGreen);
-        for w in [
-            320u32, 360, 480, 640, 720, 768, 800, 1024, 1080, 1280, 1440, 1920, 2400,
+    fn the_prompt_wraps_and_wide_characters_stay_whole() {
+        let cells = |text: &str, cols| prompt_cells(&text.chars().collect::<Vec<_>>(), cols);
+        assert_eq!(cells("", 4), [(0, 0)]);
+        assert_eq!(cells("abcd", 4)[4], (1, 0), "the cursor needs a cell");
+        assert_eq!(
+            cells("abc\u{4E16}", 4),
+            [(0, 0), (0, 1), (0, 2), (1, 0), (1, 2)]
+        );
+        assert_eq!(cells("ab", 1), [(0, 0), (1, 0), (2, 0)]);
+        // "ab cd" in four columns: the second word moves down whole.
+        let two = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)];
+        assert_eq!(cells("ab cd", 4), two);
+        for text in [
+            "a bc def ghij klmno",
+            "\u{4E16}\u{4E16} a\u{4E16}b  c",
+            "   ",
         ] {
-            let info = FramebufferInfo {
-                width: w,
-                height: 1024,
-                stride_bytes: w * 4,
-                format: PixelFormat::Xrgb8888,
-            };
-            let layout = Layout::build(info, FontChoice::Auto, theme, &LayoutOptions::default());
-            let (prompt, rects) = composer_rects(&layout);
-            let composer = layout.plan.composer;
-            assert!(prompt.w > 0, "prompt width at {w}");
-            assert_eq!(prompt.x, composer.x);
-            for (i, (label, _)) in COMPOSER_BUTTONS.iter().enumerate() {
-                let rect = rects[i];
-                assert!(rect.w > 0 && rect.h > 0, "button {label} at {w}");
-                assert!(rect.x >= composer.x && rect.x + rect.w <= composer.x + composer.w);
-                assert!(rect.y >= composer.y && rect.y + rect.h <= composer.y + composer.h);
-                let label_w = (label.chars().count() as u32) * layout.font_w;
+            for cols in 1..8 {
+                let cells = cells(text, cols);
                 assert!(
-                    label_w + COMPOSER_BUTTON_PADDING <= rect.w,
-                    "label {label} width {label_w} + pad {} > rect {} at width {w}",
-                    COMPOSER_BUTTON_PADDING,
-                    rect.w
+                    cells.windows(2).all(|w| w[0] < w[1]),
+                    "{text} {cols} {cells:?}"
                 );
+                assert!(cells.iter().all(|c| c.1 < cols), "{text} {cols}");
             }
-            for i in 0..5 {
-                for j in (i + 1)..5 {
-                    assert!(
-                        rects[i].x + rects[i].w <= rects[j].x
-                            || rects[j].x + rects[j].w <= rects[i].x,
-                        "button rects overlap at width {w}"
-                    );
-                }
-            }
-            assert!(prompt.x + prompt.w <= rects[0].x);
         }
     }
 }

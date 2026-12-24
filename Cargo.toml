@@ -4,8 +4,12 @@ members = [
     "crates/platform-api",
     "crates/touch-transform",
     "crates/usb-acm",
+    "crates/web-chat",
+    "crates/worker-sync",
+    "crates/spin-mutex",
     "crates/compute",
     "crates/backend-api",
+    "crates/device-memory",
     "crates/exec-graph",
     "crates/model-format",
     "crates/tokenizer",
@@ -22,6 +26,7 @@ members = [
     "tools/mkdisk",
     "drivers/input",
     "drivers/sm8250",
+    "drivers/adreno",
     "crates/block-device",
     "crates/storage-api",
     "crates/gpt",
@@ -31,6 +36,12 @@ members = [
     "crates/fs-exfat",
     "crates/fs-mount",
     "crates/persist",
+    "crates/adreno-package",
+    "crates/adreno-repack",
+    "crates/gpu-runner",
+    "crates/kgsl",
+    "crates/gpu-offload",
+    "crates/split-load",
     "tests/reliability",
 ]
 # The freestanding kernel and the Android JNI library are built per-target and
@@ -81,3 +92,7 @@ debug = 1
 
 [profile.dev]
 panic = "abort"
+
+# The parser tests are exhaustive (every bit, 200 000 mutations).
+[profile.test.package.adreno-package]
+opt-level = 3

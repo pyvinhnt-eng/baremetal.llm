@@ -73,6 +73,17 @@ fn llama_tokenize_parity() {
     );
 }
 
+/// Vectors from `tools/lfm3/tok_vectors.py`: 23 languages, code, symbols and
+/// random mixtures.
+#[test]
+fn lfm3_tokenizer_parity() {
+    check(
+        &repo_root(),
+        "models/lfm3/LFM3-Omni-2B-Q4_0.gguf",
+        "tests/vectors/lfm3_tokenizer.json",
+    );
+}
+
 #[test]
 fn qwen35_tokenizer_parity() {
     let root = repo_root();

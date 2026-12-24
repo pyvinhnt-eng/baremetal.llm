@@ -2,6 +2,10 @@
 //!
 //! The free list is an ordered array of (base, end) extents inside a
 //! spinlock-protected static, and every arithmetic operation is checked.
+//! Requests of [`LARGE_MIN`] and more are first fit from the bottom of memory,
+//! smaller ones last fit from the top, so that the hole a large buffer leaves
+//! stays whole. Not the other way round: the phone's memory is in pieces with
+//! the largest on top, and loading must fill the lower ones first.
 //!
 //! Small requests (size <= [`SMALL_MAX`], align <= 16) are served from
 //! per-size-class lists carved out of [`ARENA_BYTES`] arenas taken from the
@@ -31,6 +35,8 @@ const MIN_ALIGN: u64 = 16;
 pub const SMALL_MAX: u64 = 1024;
 /// Bytes carved from the main list each time a class needs more chunks.
 pub const ARENA_BYTES: u64 = 64 * 1024;
+/// Smallest request placed from the bottom of memory up.
+pub const LARGE_MIN: u64 = 1 << 20;
 const SMALL_CLASSES: usize = (SMALL_MAX / MIN_ALIGN) as usize;
 
 /// One small size class: an intrusive LIFO free list plus a bump region of
@@ -172,6 +178,9 @@ fn add_free(state: &mut State, base: u64, end: u64) -> bool {
 
 fn allocate_from(state: &mut State, size: u64, align: u64) -> Option<u64> {
     let align = align.max(MIN_ALIGN);
+    if size < LARGE_MIN {
+        return allocate_from_top(state, size, align);
+    }
     for i in 0..state.count {
         let (base, end) = state.blocks[i];
         let Some(start) = align_up(base, align) else {
@@ -190,6 +199,27 @@ fn allocate_from(state: &mut State, size: u64, align: u64) -> Option<u64> {
         state.count -= 1;
         add_free(state, base, start);
         add_free(state, alloc_end, end);
+        return Some(start);
+    }
+    None
+}
+
+/// Last fit, at the end of its block.
+fn allocate_from_top(state: &mut State, size: u64, align: u64) -> Option<u64> {
+    for i in (0..state.count).rev() {
+        let (base, end) = state.blocks[i];
+        let Some(start) = end.checked_sub(size).map(|s| s & !(align - 1)) else {
+            continue;
+        };
+        if start < base {
+            continue;
+        }
+        for j in i..state.count - 1 {
+            state.blocks[j] = state.blocks[j + 1];
+        }
+        state.count -= 1;
+        add_free(state, base, start);
+        add_free(state, start + size, end);
         return Some(start);
     }
     None
@@ -353,6 +383,23 @@ fn free_summary(state: &State) -> (u64, usize) {
     (largest, count)
 }
 
+/// Sizes of the free blocks of at least 64 KiB in the order a large request
+/// tries them, as many as `out` holds. Returns how many.
+pub fn free_blocks(out: &mut [u64]) -> usize {
+    with_state(|state| list_free(state, out))
+}
+
+fn list_free(state: &State, out: &mut [u64]) -> usize {
+    let mut n = 0;
+    for &(base, end) in &state.blocks[..state.count] {
+        if end - base >= 64 << 10 && n < out.len() {
+            out[n] = end - base;
+            n += 1;
+        }
+    }
+    n
+}
+
 pub fn stats() -> HeapStats {
     with_state(|state| {
         let mut free = 0u64;
@@ -511,13 +558,20 @@ mod tests {
             assert_eq!(state.lost_bytes, 0, "round {round}");
             let after = free_total(&state);
             // Only arena tails smaller than one chunk may be unaccounted.
-            assert!(before - after < 8 * SMALL_MAX * SMALL_CLASSES as u64, "round {round}");
+            assert!(
+                before - after < 8 * SMALL_MAX * SMALL_CLASSES as u64,
+                "round {round}"
+            );
             // Arenas stay in place, so holes remain between them, but a
             // repeat of the same workload must not fragment further.
             if round == 0 {
                 holes_after_first = state.count;
             }
-            assert!(state.count <= holes_after_first, "round {round}: {}", state.count);
+            assert!(
+                state.count <= holes_after_first,
+                "round {round}: {}",
+                state.count
+            );
             assert!(state.count < MAX_FREE_BLOCKS / 8);
         }
     }
@@ -548,19 +602,71 @@ mod tests {
         assert_eq!(state.lost_bytes, 0x40);
     }
 
+    /// The phone's case, on its memory map (2026-12-24) and with buffers of the
+    /// size of Loyal's: weights, a chat of 2048 tokens, its cache made smaller,
+    /// small buffers meanwhile, a second session, and the old size back.
+    #[test]
+    fn a_large_hole_stays_whole_while_small_buffers_come_and_go() {
+        const MB: u64 = 1 << 20;
+        let map = [
+            (0x8089_4000, 0xc000),
+            (0x808a_8000, 0x5_8000),
+            (0x85e0_0000, 0x40_0000),
+            (0x8681_c000, 0xe_4000),
+            (0x9270_0000, 0x8a4_b000),
+            (0x9b14_d000, 0xeb_3000),
+            (0x9e40_0000, 0x1c8_0000),
+            (0xa187_dbc0, 0xe58_1440),
+            (0xb140_0000, 0xa70_0000),
+            (0x2_2140_0000, 0x5ec0_0000u64),
+        ]
+        .map(|(base, size)| (base, base + size));
+        let mut state = fresh(&map);
+        let take = |state: &mut State, bytes| allocate_from(state, bytes, 16);
+        // The CPU's part of the weights and the tokenizer, 1.42 GB.
+        for _ in 0..64 {
+            take(&mut state, 20 * MB).unwrap();
+            for _ in 0..32 {
+                take(&mut state, ARENA_BYTES).unwrap();
+            }
+        }
+        let recurrent = take(&mut state, 150 * MB).unwrap();
+        let cache = take(&mut state, 256 * MB).unwrap();
+        take(&mut state, 150 * MB).unwrap();
+        assert_ne!(recurrent, cache);
+        add_free(&mut state, cache, cache + 256 * MB);
+        let small = take(&mut state, 64 * MB).unwrap();
+        for i in 1..40 {
+            take(&mut state, i * 16_000).unwrap();
+        }
+        let second = take(&mut state, 150 * MB).unwrap();
+        add_free(&mut state, second, second + 150 * MB);
+        add_free(&mut state, small, small + 64 * MB);
+        assert_eq!(take(&mut state, 256 * MB), Some(cache));
+        assert_eq!(state.lost_bytes, 0);
+    }
+
+    #[test]
+    fn free_blocks_are_listed_from_the_bottom_without_the_small_ones() {
+        let state = fresh(&[
+            (0x10_0000, 0x11_0000),
+            (0x20_0000, 0x20_1000),
+            (0x30_0000, 0x34_0000),
+        ]);
+        let mut out = [0u64; 4];
+        assert_eq!(list_free(&state, &mut out), 2);
+        assert_eq!(out[..2], [0x1_0000, 0x4_0000]);
+        assert_eq!(list_free(&state, &mut out[..1]), 1);
+    }
+
     #[test]
     fn largest_free_block_tracks_free_table_and_bump_regions() {
-        let mut state = fresh(&[
-            (0x1000, 0x1100),
-            (0x2000, 0x2300),
-            (0x3000, 0x3200),
-        ]);
+        let mut state = fresh(&[(0x1000, 0x1100), (0x2000, 0x2300), (0x3000, 0x3200)]);
         assert_eq!(free_summary(&state), (0x300, 3));
-        // Allocating from the 0x300 block shrinks it to 0x100; the largest
-        // remaining free extent is then 0x200.
+        // A small request takes the last block that holds it, here all of it.
         let p = allocate_from(&mut state, 0x200, 16).unwrap();
-        assert_eq!(free_summary(&state), (0x200, 3));
-        // Returning it coalesces the block back to 0x300.
+        assert_eq!(free_summary(&state), (0x300, 2));
+        // Returning it brings the third block back.
         assert!(add_free(&mut state, p, p + 0x200));
         assert_eq!(free_summary(&state), (0x300, 3));
 

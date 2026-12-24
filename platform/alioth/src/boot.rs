@@ -54,13 +54,11 @@ fn align_up_u64(value: u64, align: u64) -> Option<u64> {
     value.checked_add(mask).map(|v| v & !mask)
 }
 
-/// Reserve the USB Normal-NC DMA pool from the first free heap region that
+/// Reserve a Normal-NC DMA pool (USB, GPU) from the first free heap region that
 /// can hold it with the required alignment. It is added as a heap exclusion
 /// before `heap::init`, so it can never overlap kernel/DTB/reserved-memory/
 /// framebuffer/ramoops memory.
-fn carve_dma_pool(free: &[MemoryRegion]) -> Option<MemoryRegion> {
-    let size = crate::usb::DMA_POOL_SIZE;
-    let align = crate::usb::DMA_POOL_ALIGN;
+fn carve_dma_pool(free: &[MemoryRegion], size: u64, align: u64) -> Option<MemoryRegion> {
     for region in free {
         let Some(end) = region.base.checked_add(region.size) else {
             continue;
@@ -278,6 +276,7 @@ pub fn boot(
     // `bmllm.ufs=gpt|dump-*`: keep ABL's UFS request-list pages out of the
     // heap (the controller still points at them). Read-only MMIO, MMU off.
     let ufs_args = fdt.bootargs.as_ref().map(|a| a.as_str());
+    crate::ufs_gpt::set_request_bytes(ufs_args);
     // A `bmllm.model=` disk model on alioth comes from the UFS DSU image.
     // `bmllm.models=dsu` opts the TUI model catalogue into the same disk.
     let dsu_model = ufs_args.is_some_and(|a| {
@@ -296,8 +295,24 @@ pub fn boot(
     sort_exclusions(&mut exclusions[..excl_count]);
     let (free_before, free_before_count) =
         build_free_regions(&fdt.memory[..fdt.memory_count], &exclusions[..excl_count])?;
-    let dma_pool = carve_dma_pool(&free_before[..free_before_count]);
+    let dma_pool = carve_dma_pool(
+        &free_before[..free_before_count],
+        crate::usb::DMA_POOL_SIZE,
+        crate::usb::DMA_POOL_ALIGN,
+    );
     if let Some(pool) = dma_pool {
+        add_exclusion(&mut exclusions, &mut excl_count, pool)?;
+        sort_exclusions(&mut exclusions[..excl_count]);
+    }
+    // Only for `bmllm.gpu=start|infer` in a build that can do it.
+    let gpu_pool = if let Some(size) = crate::gpu::wants_memory(ufs_args) {
+        let (free, count) =
+            build_free_regions(&fdt.memory[..fdt.memory_count], &exclusions[..excl_count])?;
+        carve_dma_pool(&free[..count], size, crate::gpu::memory::REGION_ALIGN)
+    } else {
+        None
+    };
+    if let Some(pool) = gpu_pool {
         add_exclusion(&mut exclusions, &mut excl_count, pool)?;
         sort_exclusions(&mut exclusions[..excl_count]);
     }
@@ -323,10 +338,11 @@ pub fn boot(
         extra_count += 1;
     }
 
-    let dma_nc = dma_pool.map(|pool| mmu::FramebufferRange {
+    let as_range = |pool: MemoryRegion| mmu::FramebufferRange {
         base: pool.base,
         size: pool.size,
-    });
+    };
+    let dma_nc = dma_pool.map(as_range);
     mmu::init(
         &fdt.memory[..fdt.memory_count],
         &extra[..extra_count],
@@ -335,6 +351,7 @@ pub fn boot(
             size: CONT_SPLASH_SIZE,
         },
         dma_nc,
+        gpu_pool.map(as_range),
         Some(mmu::FramebufferRange {
             base: crate::usb::DWC3_BASE,
             size: crate::usb::DWC3_MMIO_SIZE,
@@ -406,7 +423,11 @@ pub fn boot(
             crate::usb::DWC3_BASE
         ));
         match dma_pool {
-            Some(pool) => match crate::usb::init(pool.base, pool.size) {
+            Some(pool) => match crate::usb::init(
+                pool.base,
+                pool.size,
+                crate::usb::net_requested(bootargs),
+            ) {
                 Ok(()) => uart::print(format_args!(
                     "BMLLM: usb-acm: INIT OK (DWC3 device mode; reusing ABL clock/PHY state; test VID:PID 1209:0001)\n"
                 )),
@@ -583,8 +604,9 @@ pub fn boot(
     crate::cpufreq::configure(fdt.bootargs.as_ref().map(|a| a.as_str()));
     // Opt-in DDR/LLCC bandwidth request (`bmllm.memclk=<MHz>`).
     crate::memclk::configure(fdt.bootargs.as_ref().map(|a| a.as_str()));
-    // Opt-in touch probe/init (`bmllm.touch=probe|on`); non-fatal: display and
-    // USB serial are already up and continue regardless of the outcome.
+    // Touch probe/init (`bmllm.touch=probe|on|off`, on by default with
+    // `bmllm.mode=tui`); non-fatal: display and USB serial are already up and
+    // continue regardless of the outcome.
     crate::touch::configure(fdt.bootargs.as_ref().map(|a| a.as_str()));
 
     if usb_requested && crate::usb::is_active() {
@@ -600,6 +622,12 @@ pub fn boot(
     if let Some(name) = crate::ufs_dump::requested(fdt.bootargs.as_ref().map(|a| a.as_str())) {
         crate::ufs_dump::run(name);
     }
+    // Opt-in GPU without Android (`bmllm.gpu=probe|start`).
+    crate::gpu::configure(
+        fdt.bootargs.as_ref().map(|a| a.as_str()),
+        gpu_pool,
+        &fdt.reserved[..fdt.reserved_count],
+    );
 
     let info = PlatformInfo {
         device: "xiaomi-alioth",

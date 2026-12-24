@@ -2,14 +2,20 @@
 //! frozen `inference-core` / `tokenizer` / `sampler` APIs.
 //! OWNER: Agent B.
 
+use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
+use backend_api::{CpuExecutor, OpCounters};
 use compute::Backend;
+use inference_core::audio::AudioEncoder;
 use inference_core::chat::{self, ChatTemplate, ThinkingHistory};
 pub use inference_core::conversation::CancelOutcome;
 use inference_core::conversation::{Conversation, Recovery};
 use inference_core::sampler::SamplerConfig;
-use inference_core::{InferenceError, Model, NoHook, Sampler, Session, SessionOptions};
+use inference_core::speech::{self, Choice, SpeechDecoder, MAX_FRAMES};
+use inference_core::vision::{self, ImageEncoder};
+use inference_core::{InferenceError, Model, NoHook, Sampler, Session, SessionOptions, StepHook};
+use model_format::{Gguf, Limits};
 use platform_api::{Clock, WorkerPool, WorkerStat};
 #[cfg(test)]
 use tokenizer::TokenizerError;
@@ -73,6 +79,46 @@ pub struct EngineStats {
     pub generated_tokens: usize,
 }
 
+/// Pixels as red, green and blue bytes, row by row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Picture {
+    pub width: usize,
+    pub height: usize,
+    pub rgb: Vec<u8>,
+}
+
+/// What goes before the text of a message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Media {
+    Picture(Picture),
+    /// 16 kHz mono.
+    Sound(Vec<i16>),
+}
+
+/// The bytes of a model's `mmproj` GGUF file.
+pub trait MediaFile {
+    fn bytes(&self) -> &[u8];
+    /// If its Q4_0 matrices were rewritten by `repack_q4_0x4`.
+    fn repacked(&self) -> Option<&inference_core::Q4x4Repacked> {
+        None
+    }
+}
+
+/// The most tokens a picture becomes: 512 by 512 pixels.
+pub const PICTURE_TOKENS: usize = 256;
+/// Stands for a picture's or sound's rows among the tokens of a chat.
+const PICTURE_TOKEN: &str = "<|image|>";
+
+/// A chat as token ids, see [`Engine::chat_tokens`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChatTokens {
+    /// As they went through the model, its reasoning included.
+    pub generated: Vec<u32>,
+    /// As the chat template renders the finished turns, for a model that
+    /// drops earlier reasoning. Empty for other models, or if incomplete.
+    pub template: Vec<u32>,
+}
+
 /// Text generation engine driven cooperatively by [`crate::app::App::tick`].
 ///
 /// PHASE 14 FROZEN CONTRACT (orchestrator; Agent D implements `CoreEngine`).
@@ -97,8 +143,95 @@ pub struct EngineStats {
 /// monotonic clock value supplied by the platform so implementations can
 /// compute TTFT and token rates.
 pub trait Engine {
+    /// What the model has been given and has replied so far, to continue the
+    /// chat later. `None` if the engine cannot say.
+    fn chat_tokens(&self) -> Option<ChatTokens> {
+        None
+    }
+
+    /// Whether [`Self::restore_chat`] could continue from `tokens` now.
+    fn check_chat(&self, _tokens: &ChatTokens) -> Result<(), EngineError> {
+        Err(EngineError::StartFailed(
+            "this model cannot continue a chat",
+        ))
+    }
+
+    /// Replaces the conversation by an earlier one. The model reads it with
+    /// the next turn, which reports the progress and can be stopped.
+    fn restore_chat(&mut self, tokens: &ChatTokens) -> Result<(), EngineError> {
+        self.check_chat(tokens)
+    }
+
     fn start(&mut self, prompt: &str, now_ns: u64) -> Result<(), EngineError>;
+
+    /// Whether [`Self::start_with`] can be used: `None` if this model
+    /// takes no pictures and sounds, else whether it has its [`MediaFile`].
+    fn sees(&self) -> Option<bool> {
+        None
+    }
+
+    /// How long the last picture or sound took to encode.
+    fn picture_ns(&self) -> Option<u64> {
+        None
+    }
+
+    /// The model's encoders.
+    fn give_media_file(&mut self, _file: Box<dyn MediaFile>) -> Result<(), EngineError> {
+        Err(EngineError::StartFailed("this model takes text only"))
+    }
+
+    /// [`Self::start`] with a picture or sound before the text.
+    fn start_with(
+        &mut self,
+        _media: Media,
+        _prompt: &str,
+        _now_ns: u64,
+    ) -> Result<(), EngineError> {
+        Err(EngineError::StartFailed("this model takes text only"))
+    }
+
+    /// Begins to say `text`, apart from the chat. The steps are those of a
+    /// reply, without tokens; [`Self::cancel`] ends it. Needs the encoders'
+    /// file, which has the voice too.
+    fn speak(&mut self, _text: &str) -> Result<(), EngineError> {
+        Err(EngineError::StartFailed("this model cannot speak"))
+    }
+
+    /// What was said last: samples of [`inference_core::speech::RATE`].
+    fn take_speech(&mut self) -> Option<Vec<i16>> {
+        None
+    }
+
     fn step(&mut self, now_ns: u64) -> EngineStep;
+
+    /// Like [`Self::step_interruptible`], telling a user's Stop from a safety
+    /// stop. The default treats both as Stop.
+    fn step_signalled(
+        &mut self,
+        now_ns: u64,
+        signal: &mut dyn FnMut() -> StepSignal,
+    ) -> EngineStep {
+        self.step_interruptible(now_ns, &mut || signal() != StepSignal::Go)
+    }
+
+    /// The CPU clock now (0 if unknown), so that a measured cost per token
+    /// can be scaled to it.
+    fn set_clock_mhz(&mut self, _mhz: u32) {}
+
+    /// Prompt tokens read and to read, while a prompt is being processed that
+    /// needs more than one step, or a model slow enough for bounded steps.
+    fn prompt_progress(&self) -> Option<(usize, usize)> {
+        None
+    }
+
+    /// [`Engine::step`] that may abandon its work between model layers once
+    /// `stop` returns true. The caller must then call [`Engine::cancel`],
+    /// which reports the outcome; `stop` must only return true if it will.
+    /// The default implementation never asks.
+    fn step_interruptible(&mut self, now_ns: u64, _stop: &mut dyn FnMut() -> bool) -> EngineStep {
+        self.step(now_ns)
+    }
+
     fn cancel(&mut self);
     fn reset(&mut self);
     fn stats(&self) -> EngineStats;
@@ -109,6 +242,10 @@ pub trait Engine {
         None
     }
 
+    /// Lends the memory an empty chat does not need to a benchmark (true), or
+    /// takes it back when the benchmark is over (false).
+    fn lend_memory(&mut self, _lend: bool) {}
+
     /// Updates sampling parameters for subsequent generations. The default
     /// implementation ignores the request.
     fn set_sampler(&mut self, _config: &SamplerConfig) {}
@@ -116,6 +253,12 @@ pub trait Engine {
     /// Backends this engine can switch between (display names).
     fn backends(&self) -> &[&'static str] {
         &[]
+    }
+
+    /// Name of the backend computing now. It can differ from the entry of
+    /// [`Engine::backends`], for one whose accelerator was turned off.
+    fn active_backend_name(&self) -> Option<&'static str> {
+        None
     }
 
     /// The configuration the engine is **actually** using right now. The UI
@@ -210,6 +353,9 @@ pub enum ReconfigError {
     ExceedsModelLimit(&'static str),
     /// The replacement session could not be allocated.
     OutOfMemory,
+    /// It may fit once the chat's own session makes room; that is done for an
+    /// empty chat only.
+    NeedsEmptyChat,
     /// The new context cannot hold the current conversation; resetting the
     /// conversation is required (needs explicit user confirmation).
     WouldDiscardHistory,
@@ -222,6 +368,7 @@ impl ReconfigError {
             Self::Busy => "busy: stop generation first",
             Self::Invalid(why) | Self::ExceedsModelLimit(why) => why,
             Self::OutOfMemory => "not enough memory; previous session kept",
+            Self::NeedsEmptyChat => "not enough memory beside this chat; start a new chat first",
             Self::WouldDiscardHistory => "conversation does not fit; reset required",
         }
     }
@@ -250,8 +397,47 @@ fn map_inference_error(err: InferenceError) -> EngineError {
     }
 }
 
-/// Bounded prefill chunk size (tokens per engine step).
+/// Largest prefill chunk (tokens per engine step).
 pub const PREFILL_CHUNK_TOKENS: usize = 32;
+
+/// What the caller wants, asked between the layers of a step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepSignal {
+    Go,
+    /// The user's Stop. A prompt is abandoned here; a token being computed is
+    /// finished, so that the state stays usable, and then not shown.
+    Stop,
+    /// A safety stop: abandon the step here.
+    Abort,
+}
+
+/// Asks the caller between the layers of a step what to do.
+struct StopHook<'a> {
+    signal: &'a mut dyn FnMut() -> StepSignal,
+    decoding: bool,
+    stop: bool,
+    abort: bool,
+}
+
+impl StepHook for StopHook<'_> {
+    fn between_layers(&mut self, _layer: usize) -> bool {
+        if !self.abort {
+            match (self.signal)() {
+                StepSignal::Go => {}
+                StepSignal::Stop => {
+                    self.stop = true;
+                    self.abort = !self.decoding;
+                }
+                StepSignal::Abort => self.abort = true,
+            }
+        }
+        !self.abort
+    }
+}
+
+/// Above this time per token a stopped reply is closed without decoding its
+/// end tokens at once; they go ahead of the next prompt instead.
+const SLOW_TOKEN_NS: u64 = 150_000_000;
 
 /// Minimum reply budget of a thinking turn (Qwen3.5), bounded by half the
 /// context; matches the kernel's `bmllm.think_reply` default.
@@ -265,6 +451,17 @@ enum CoreState {
 
 /// Upper bound on retained inter-token latency samples (bounded ring).
 const ITL_RING_LEN: usize = 256;
+
+/// A prompt step of a slow model aims to take this long.
+const PREFILL_STEP_NS: u64 = 1_000_000_000;
+/// A bounded step is a multiple of this many tokens, at least one, even past
+/// [`PREFILL_STEP_NS`]: the tiled kernels take whole tiles, and one or two
+/// tokens cost several times more each. Also the smallest step whose time is
+/// taken as a measurement.
+const PREFILL_MIN_TOKENS: usize = 8;
+/// Before anything was measured, a model with more work per token than this
+/// (hidden size squared times layers) starts with the smallest step.
+const LARGE_MODEL_WORK: u64 = 100_000_000;
 
 /// Wall-clock timing for one generation, updated only from measured spans.
 ///
@@ -495,6 +692,8 @@ pub struct CoreEngine<C: Clock> {
     clock: C,
     model_max_seq_len: usize,
     max_bytes: u64,
+    /// The chat's snapshot was freed for a benchmark.
+    lent: bool,
     /// Measured largest contiguous free block for the admission gate when the
     /// caller/platform supplies one; `None` leaves budget-only admission.
     largest_free_block: Option<u64>,
@@ -533,6 +732,29 @@ pub struct CoreEngine<C: Clock> {
     turn_generated: usize,
     /// Committed conversation tokens in KV order (replayed on reconfigure).
     history: Vec<u32>,
+    /// Tokens of the conversation that the model state does not hold yet: a
+    /// reply stopped in the middle of a token is rolled back by the session
+    /// and prefilled again in front of the next turn.
+    unapplied: Vec<u32>,
+    /// Time of the last token that went through the model.
+    token_ns: u64,
+    /// Time per prompt token of the last prompt step, with the clock then.
+    prompt_cost: Option<(u64, u32)>,
+    clock_mhz: u32,
+    large_model: bool,
+    /// Tokens queued for the current prompt, replayed ones included.
+    prompt_len: usize,
+    /// The encoders, and what is still to be encoded with where
+    /// its rows go in the queued turn and the size it gets.
+    media_file: Option<Box<dyn MediaFile>>,
+    speech: Option<Box<Speech>>,
+    said: Option<Vec<i16>>,
+    picture: Option<(Media, usize, vision::Size)>,
+    picture_token: Option<u32>,
+    /// How long the last picture or sound took to encode.
+    picture_ns: u64,
+    /// A step was abandoned and [`Engine::cancel`] has not been called.
+    interrupted: bool,
     utf8: Utf8Stream,
     generated_tokens: usize,
     last_cancel: Option<CancelOutcome>,
@@ -615,12 +837,18 @@ impl<C: Clock> CoreEngine<C> {
             ChatTemplate::detect(chat_template)
         };
         let end_turn = chat::end_of_turn_token(template, &tokenizer);
+        let picture_token = match model.is_lfm3() {
+            true => tokenizer.token_id(PICTURE_TOKEN),
+            false => None,
+        };
         let think_split = chat::ThinkSplit::new(&tokenizer, false);
         let sampler = Sampler::new(sampler_config, model.config.vocab_size);
         let mut conv = Conversation::new(session, backend, pool, sampler, end_turn);
-        if qwen35 {
-            conv.set_end_turn_suffix(&chat::qwen35_end_turn_suffix(&tokenizer));
-        }
+        conv.set_end_turn_suffix(&if qwen35 {
+            chat::qwen35_end_turn_suffix(&tokenizer)
+        } else {
+            chat::end_turn_suffix(template, &tokenizer)
+        });
         let workers = pool.workers().max(1);
         let limited_pool = LimitedPool::new(pool, workers);
         let backend_names = backends.iter().map(|b| b.name()).collect();
@@ -641,6 +869,7 @@ impl<C: Clock> CoreEngine<C> {
             clock,
             model_max_seq_len: model.config.max_seq_len,
             max_bytes: session_opts.max_bytes,
+            lent: false,
             largest_free_block: None,
             largest_free_block_fn: None,
             last_admission_refusal: None,
@@ -661,6 +890,22 @@ impl<C: Clock> CoreEngine<C> {
             turn_sampled: 0,
             turn_generated: 0,
             history: Vec::new(),
+            unapplied: Vec::new(),
+            token_ns: 0,
+            prompt_cost: None,
+            clock_mhz: 0,
+            prompt_len: 0,
+            large_model: (model.config.hidden_dim as u64)
+                .saturating_pow(2)
+                .saturating_mul(model.config.n_layers as u64)
+                > LARGE_MODEL_WORK,
+            media_file: None,
+            speech: None,
+            said: None,
+            picture: None,
+            picture_token,
+            picture_ns: 0,
+            interrupted: false,
             utf8: Utf8Stream::default(),
             generated_tokens: 0,
             last_cancel: None,
@@ -715,11 +960,7 @@ impl<C: Clock> CoreEngine<C> {
             };
             self.end_turn = chat::end_of_turn_token(self.template, &self.tokenizer);
             self.conv.set_end_turn_token(self.end_turn);
-            let suffix = if self.qwen35 {
-                chat::qwen35_end_turn_suffix(&self.tokenizer)
-            } else {
-                Vec::new()
-            };
+            let suffix = self.end_turn_suffix();
             self.conv.set_end_turn_suffix(&suffix);
         }
         self
@@ -771,6 +1012,86 @@ impl<C: Clock> CoreEngine<C> {
         Ok(())
     }
 
+    /// Plans, admits and allocates a session beside whatever is live now.
+    fn admitted_session(
+        &mut self,
+        opts: SessionOptions,
+    ) -> Result<Session<'static, 'static>, ReconfigError> {
+        let refused = |err| match err {
+            InferenceError::OutOfMemoryBudget { .. } | InferenceError::AllocFailed => {
+                ReconfigError::OutOfMemory
+            }
+            _ => ReconfigError::Invalid("session allocation failed"),
+        };
+        self.last_admission_refusal = None;
+        let plan = Session::plan(self.model, &opts).map_err(refused)?;
+        let largest_free_block = match self.largest_free_block_fn {
+            Some(provider) => Some(provider()),
+            None => self.largest_free_block,
+        };
+        if let Err(refusal) = inference_core::memory::admit_session_plan(
+            &plan,
+            Some(opts.max_bytes),
+            largest_free_block,
+        ) {
+            self.last_admission_refusal = Some(refusal);
+            return Err(ReconfigError::OutOfMemory);
+        }
+        Session::new(self.model, opts).map_err(refused)
+    }
+
+    /// An empty conversation over `session`, with the chat's history policy.
+    fn conversation_over(
+        &self,
+        session: Session<'static, 'static>,
+        config: &EngineConfig,
+    ) -> Conversation<'static, 'static, 'static, 'static> {
+        let mut conv = Conversation::new(
+            session,
+            self.backend_impls[config.backend],
+            self.base_pool,
+            Sampler::new(config.sampler, self.model.config.vocab_size),
+            self.end_turn,
+        );
+        // Without the suffix, turns committed after a reconfigure lacked
+        // the template's newline after <|im_end|>.
+        conv.set_end_turn_suffix(&self.end_turn_suffix());
+        conv.set_thinking_history(self.conv.thinking_history());
+        conv
+    }
+
+    fn end_turn_suffix(&self) -> Vec<u32> {
+        if self.qwen35 {
+            chat::qwen35_end_turn_suffix(&self.tokenizer)
+        } else {
+            chat::end_turn_suffix(self.template, &self.tokenizer)
+        }
+    }
+
+    /// Another context for an empty chat when a second session does not fit
+    /// beside the first: the session replaces its own cache.
+    fn resize_empty(&mut self, next: &EngineConfig) -> Result<ReconfigOutcome, ReconfigError> {
+        // What an earlier, cancelled prompt left behind.
+        self.conv.reset();
+        if let Err(err) = self.conv.resize_context(next.context_len, self.max_bytes) {
+            self.config.context_len = self.conv.context_len();
+            return Err(match err {
+                InferenceError::OutOfMemoryBudget { .. } | InferenceError::AllocFailed => {
+                    ReconfigError::OutOfMemory
+                }
+                _ => ReconfigError::Invalid("the context cannot be changed"),
+            });
+        }
+        self.last_admission_refusal = None;
+        self.config = *next;
+        self.pool = LimitedPool::new(self.base_pool, next.workers);
+        *self.conv.sampler_mut() = Sampler::new(next.sampler, self.model.config.vocab_size);
+        self.clear_turn_state();
+        Ok(ReconfigOutcome::SessionRebuilt {
+            history_restored: true,
+        })
+    }
+
     fn clear_turn_state(&mut self) {
         self.turn_tokens.clear();
         self.turn_last_sampled = None;
@@ -780,6 +1101,7 @@ impl<C: Clock> CoreEngine<C> {
         self.think_split = chat::ThinkSplit::new(&self.tokenizer, false);
         self.turn_prompt.clear();
         self.turn_answer.clear();
+        self.picture = None;
     }
 
     fn abort_turn(&mut self) {
@@ -838,6 +1160,8 @@ impl<C: Clock> CoreEngine<C> {
         }
         self.turn_tokens.extend_from_slice(tail);
         self.history.extend_from_slice(&self.turn_tokens);
+        // The committed turn started with them.
+        self.unapplied.clear();
     }
 
     /// A thinking turn ending inside its reasoning is committed with the
@@ -871,26 +1195,126 @@ impl<C: Clock> CoreEngine<C> {
         }
     }
 
-    fn step_decoding(&mut self) -> EngineStep {
+    /// Tokens for the next prompt step: 32, or fewer for a model whose last
+    /// measured time per token, scaled to the clock now, would pass
+    /// [`PREFILL_STEP_NS`], in multiples of [`PREFILL_MIN_TOKENS`]. The
+    /// tokens computed do not depend on it.
+    fn prefill_chunk(&self) -> usize {
+        let Some((ns, then)) = self.prompt_cost else {
+            return if self.large_model {
+                PREFILL_MIN_TOKENS
+            } else {
+                PREFILL_CHUNK_TOKENS
+            };
+        };
+        let ns = match self.clock_mhz {
+            now if now > 0 && then > 0 => ns.saturating_mul(u64::from(then)) / u64::from(now),
+            _ => ns,
+        };
+        usize::try_from(PREFILL_STEP_NS / ns.max(1))
+            .unwrap_or(PREFILL_CHUNK_TOKENS)
+            .clamp(PREFILL_MIN_TOKENS, PREFILL_CHUNK_TOKENS)
+            / PREFILL_MIN_TOKENS
+            * PREFILL_MIN_TOKENS
+    }
+
+    /// Ends a reply keeping every token the model state holds; what is left
+    /// of it waits for the next prompt. `shown` says whether the last sampled
+    /// token was shown. `false`, with nothing changed, if it cannot be done.
+    fn close_reply(&mut self, shown: bool) -> bool {
+        self.prepare_commit();
+        let Some(mut tail) = self.conv.commit_deferred() else {
+            return false;
+        };
+        if shown {
+            // Sampled and shown, not yet in the model state: in the tail.
+            self.turn_tokens.pop();
+        } else if !tail.is_empty() {
+            tail.remove(0);
+        }
+        self.history.extend_from_slice(&self.turn_tokens);
+        self.unapplied = tail;
+        self.record_template_turn();
+        let assistant_tokens = self.turn_sampled;
+        self.sync_dropped_history();
+        self.clear_turn_state();
+        self.state = CoreState::Idle;
+        self.last_cancel = Some(CancelOutcome::CommittedPartial { assistant_tokens });
+        true
+    }
+
+    /// A step was abandoned between layers, and the conversation has rolled
+    /// the turn back. Finishes the cancel: a prompt is dropped, a reply in
+    /// progress is kept and marked for prefill with the next turn.
+    fn interrupt(&mut self) -> EngineStep {
+        let _ = self.conv.take_recovery();
+        let _ = self.conv.take_history_dropped();
+        // A recurrent session without a usable checkpoint starts over; then
+        // the earlier turns have to be applied again too.
+        let lost = self.conv.position() < self.history.len();
+        let mut again = if lost {
+            core::mem::take(&mut self.history)
+        } else {
+            Vec::new()
+        };
+        let outcome = if matches!(self.state, CoreState::Decoding) {
+            // The same tokens a cancel between tokens would have committed.
+            let last = self.turn_tokens.pop();
+            again.append(&mut self.turn_tokens);
+            again.extend(last.filter(|&t| Some(t) != self.end_turn));
+            if self.think_split.in_reasoning() {
+                again.extend(chat::qwen35_close_reasoning_tokens(&self.tokenizer));
+            }
+            if let Some(end) = self.end_turn {
+                again.push(end);
+                again.extend(self.end_turn_suffix());
+            }
+            self.unapplied = again;
+            self.record_template_turn();
+            CancelOutcome::CommittedPartial {
+                assistant_tokens: self.turn_sampled,
+            }
+        } else {
+            again.append(&mut self.unapplied);
+            self.unapplied = again;
+            CancelOutcome::RolledBack
+        };
+        self.clear_turn_state();
+        self.state = CoreState::Idle;
+        self.last_cancel = Some(outcome);
+        self.interrupted = true;
+        EngineStep::Progress
+    }
+
+    fn step_decoding(&mut self, hook: &mut StopHook<'_>) -> EngineStep {
         let feed_step = self.turn_sampled > 0;
         let backend = self.active_backend();
         let before = self.clock.now_ns();
-        let result = self.conv.decode_step_with(backend, &self.pool);
+        let result = self
+            .conv
+            .decode_step_with_pool_hook(backend, &self.pool, hook);
         let after = self.clock.now_ns();
         let dt = after.saturating_sub(before);
         if feed_step {
+            self.token_ns = dt;
             self.timing.record_decode(dt);
             self.timing.record_itl(dt);
         }
         match result {
             Ok(token) => {
+                let end = Some(token) == self.tokenizer.eos
+                    || Some(token) == self.end_turn
+                    || (self.qwen35 && chat::qwen35_is_stop_token(&self.tokenizer, token));
+                // A Stop that arrived while this token was computed: it is
+                // neither shown nor kept.
+                if hook.stop && feed_step && !end && self.close_reply(false) {
+                    self.interrupted = true;
+                    return EngineStep::Progress;
+                }
                 self.turn_sampled += 1;
                 self.turn_last_sampled = Some(token);
                 self.turn_tokens.push(token);
-                let stop = Some(token) == self.tokenizer.eos
-                    || Some(token) == self.end_turn
-                    || (self.qwen35 && chat::qwen35_is_stop_token(&self.tokenizer, token));
-                if stop {
+                if end {
                     return self.finish_current_turn();
                 }
                 self.turn_generated += 1;
@@ -924,6 +1348,7 @@ impl<C: Clock> CoreEngine<C> {
                     EngineStep::Token(text)
                 }
             }
+            Err(InferenceError::Cancelled) if hook.abort => self.interrupt(),
             Err(err) => {
                 self.abort_turn();
                 EngineStep::Error(map_inference_error(err))
@@ -932,7 +1357,302 @@ impl<C: Clock> CoreEngine<C> {
     }
 }
 
-/// Encodes a prompt using the tokenizer's configured BOS policy.
+/// The longest text said, in tokens; about as long as the longest speech.
+const SPEECH_TOKENS: usize = 400;
+
+/// A text being said, with a session of its own.
+struct Speech {
+    session: Session<'static, 'static>,
+    prompt: Vec<u32>,
+    begun: bool,
+    frames: Vec<speech::Frame>,
+    seed: u64,
+}
+
+/// Without the marks a voice would read out.
+fn sayable(text: &str) -> String {
+    let text = text.rsplit("</think>").next().unwrap_or(text);
+    let kept = text.chars().filter(|c| !matches!(c, '*' | '#' | '`' | '|'));
+    kept.collect::<String>().trim().into()
+}
+
+/// One of the encoders in a file.
+fn encoder<'f, E>(
+    file: &'f dyn MediaFile,
+    load: fn(&Gguf<'f>) -> Result<E, InferenceError>,
+    adopt: fn(&mut E, &inference_core::Q4x4Repacked) -> Result<(), InferenceError>,
+) -> Result<E, EngineError> {
+    let gguf = Gguf::parse(file.bytes(), &Limits::default())
+        .map_err(|_| EngineError::StartFailed("the file of the encoders is damaged"))?;
+    let mut encoder = load(&gguf).map_err(map_inference_error)?;
+    if let Some(proof) = file.repacked() {
+        adopt(&mut encoder, proof).map_err(map_inference_error)?;
+    }
+    Ok(encoder)
+}
+
+impl<C: Clock> CoreEngine<C> {
+    fn has_picture(&self, tokens: &[u32]) -> bool {
+        self.picture_token.is_some_and(|t| tokens.contains(&t))
+    }
+
+    /// Makes room for a picture or sound before the text of a turn: where its rows
+    /// begin, and the size a picture is encoded at.
+    fn place(
+        &self,
+        media: Media,
+        turn: &mut Vec<u32>,
+    ) -> Result<(Media, usize, vision::Size), EngineError> {
+        let file = self.media_file.as_deref();
+        let file = file.ok_or(EngineError::StartFailed("no encoder is loaded"))?;
+        let (size, rows) = match &media {
+            Media::Picture(p) => {
+                let size = encoder(file, ImageEncoder::load, ImageEncoder::adopt_q4_0x4)?
+                    .target_size((p.width, p.height), PICTURE_TOKENS)
+                    .ok_or(EngineError::StartFailed(
+                        "the picture has a size that does not fit",
+                    ))?;
+                (size, ImageEncoder::tokens(size))
+            }
+            Media::Sound(s) => {
+                let rows = AudioEncoder::tokens(s.len());
+                let rows = rows.ok_or(EngineError::StartFailed("the sound is too long"))?;
+                ((0, 0), rows)
+            }
+        };
+        let id = |text| self.tokenizer.token_id(text);
+        let around = (
+            id("<|vision_start|>"),
+            id("<|vision_end|>"),
+            id("<|im_start|>"),
+        );
+        let (Some(start), Some(end), Some(turn_start)) = around else {
+            return Err(EngineError::StartFailed("this model takes text only"));
+        };
+        let mut header = Vec::new();
+        self.tokenizer
+            .encode("user\n", false, 16, &mut header)
+            .map_err(|_| EngineError::StartFailed("tokenization failed"))?;
+        let text = turn
+            .iter()
+            .position(|&t| t == turn_start)
+            .map(|at| at + 1 + header.len())
+            .filter(|&at| turn[..at.min(turn.len())].ends_with(&header));
+        let (Some(at), Some(token)) = (text, self.picture_token) else {
+            return Err(EngineError::StartFailed("this model takes text only"));
+        };
+        let rows = core::iter::repeat_n(token, rows);
+        let all = core::iter::once(start)
+            .chain(rows)
+            .chain(core::iter::once(end));
+        turn.splice(at..at, all);
+        Ok((media, at + 1, size))
+    }
+
+    /// The prompt of the model's own template for speech.
+    fn speech_prompt(&self, text: &str) -> Result<Vec<u32>, EngineError> {
+        let mut out = Vec::new();
+        let special = |out: &mut Vec<u32>, name| {
+            out.push(self.tokenizer.token_id(name)?);
+            Some(())
+        };
+        let words = |out: &mut Vec<u32>, text: &str| {
+            let mut ids = Vec::new();
+            self.tokenizer
+                .encode(text, false, text.len() + 16, &mut ids)
+                .map(|()| out.extend(ids))
+                .ok()
+        };
+        let mut all = || {
+            special(&mut out, "<|startoftext|>")?;
+            special(&mut out, "<|im_start|>")?;
+            words(
+                &mut out,
+                "system\nPerform TTS in American English using a female voice.",
+            )?;
+            special(&mut out, "<|im_end|>")?;
+            words(&mut out, "\n")?;
+            special(&mut out, "<|im_start|>")?;
+            words(&mut out, &alloc::format!("user\n{text}"))?;
+            special(&mut out, "<|im_end|>")?;
+            words(&mut out, "\n")?;
+            special(&mut out, "<|im_start|>")?;
+            words(&mut out, "assistant\n")?;
+            special(&mut out, "<think>")?;
+            special(&mut out, "</think>")?;
+            special(&mut out, "<|audio_start|>")
+        };
+        all().ok_or(EngineError::StartFailed("this model cannot speak"))?;
+        Ok(out)
+    }
+
+    /// One step of a speech: its prompt, 80 ms of codes, or all of the sound.
+    /// `true` when it is over.
+    fn say(&mut self, speech: &mut Speech, hook: &mut StopHook<'_>) -> Result<bool, EngineError> {
+        let file = self.media_file.as_deref();
+        let file = file.ok_or(EngineError::StartFailed("no encoder is loaded"))?;
+        let backend = self.active_backend();
+        let s = &mut speech.session;
+        if !speech.begun {
+            s.prefill(&speech.prompt, backend, &self.pool, hook)
+                .map_err(map_inference_error)?;
+            speech.begun = true;
+            return Ok(false);
+        }
+        let voice = encoder(file, SpeechDecoder::load, SpeechDecoder::adopt_q4_0x4)?;
+        let counters = OpCounters::new();
+        let exec: CpuExecutor<'_, dyn Backend + '_> = CpuExecutor::new(backend, &counters);
+        let choice = Choice {
+            seed: Some(speech.seed),
+            ..voice.choice()
+        };
+        let next = match speech.frames.len() < MAX_FRAMES {
+            true => voice
+                .frame(&exec, &self.pool, s.hidden(), &speech.frames, choice)
+                .map_err(map_inference_error)?,
+            false => None,
+        };
+        if let Some(frame) = next {
+            let at = speech.prompt.len() + speech.frames.len();
+            voice
+                .feedback(&frame)
+                .and_then(|row| s.set_media(at, row))
+                .and_then(|()| s.decode(0, backend, &self.pool, hook))
+                .map_err(map_inference_error)?;
+            speech.frames.push(frame);
+            return Ok(false);
+        }
+        if speech.frames.is_empty() {
+            return Err(EngineError::StartFailed("the model said nothing"));
+        }
+        let sound = voice
+            .sound(&exec, &self.pool, &speech.frames, &mut |step, _| {
+                hook.between_layers(step)
+            })
+            .map_err(map_inference_error)?;
+        let mut said = Vec::new();
+        said.try_reserve_exact(sound.len())
+            .map_err(|_| EngineError::StartFailed("no memory for the sound"))?;
+        said.extend(sound.iter().map(|v| (v * 32767.0) as i16));
+        self.said = Some(said);
+        Ok(true)
+    }
+
+    /// The step in which the waiting picture or sound is encoded.
+    fn look(&mut self, hook: &mut StopHook<'_>) -> EngineStep {
+        let (Some((media, at, size)), Some(file)) = (self.picture.take(), &self.media_file) else {
+            self.abort_turn();
+            return EngineStep::Error(EngineError::StartFailed("no encoder is loaded"));
+        };
+        let counters = OpCounters::new();
+        let backend = self.backend_impls[self.config.backend];
+        let exec: CpuExecutor<'_, dyn Backend + '_> = CpuExecutor::new(backend, &counters);
+        let before = self.clock.now_ns();
+        let mut go_on = |step, _| hook.between_layers(step);
+        let rows = match media {
+            Media::Picture(p) => encoder(&**file, ImageEncoder::load, ImageEncoder::adopt_q4_0x4)
+                .and_then(|e| {
+                    let from = (p.width, p.height);
+                    e.encode(&exec, &self.pool, &p.rgb, from, size, &mut go_on)
+                        .map_err(map_inference_error)
+                }),
+            Media::Sound(s) => encoder(&**file, AudioEncoder::load, AudioEncoder::adopt_q4_0x4)
+                .and_then(|e| {
+                    let mut samples = Vec::new();
+                    samples
+                        .try_reserve_exact(s.len())
+                        .map_err(|_| EngineError::StartFailed("no memory for the sound"))?;
+                    samples.extend(s.iter().map(|v| f32::from(*v) / 32768.0));
+                    e.encode(&exec, &self.pool, &samples, &mut go_on)
+                        .map_err(map_inference_error)
+                }),
+        };
+        let set = rows.and_then(|rows| self.conv.set_media(at, rows).map_err(map_inference_error));
+        self.picture_ns = self.clock.now_ns().saturating_sub(before);
+        match set {
+            Ok(()) => EngineStep::Progress,
+            Err(EngineError::Cancelled) if hook.abort => self.interrupt(),
+            Err(error) => {
+                self.abort_turn();
+                EngineStep::Error(error)
+            }
+        }
+    }
+
+    fn begin(&mut self, prompt: &str, media: Option<Media>) -> Result<(), EngineError> {
+        if !matches!(self.state, CoreState::Idle) || self.speech.is_some() {
+            return Err(EngineError::Busy);
+        }
+        if prompt.is_empty() {
+            return Err(EngineError::EmptyInput);
+        }
+        let first_turn = self.history.is_empty() && self.unapplied.is_empty();
+        let mut user_tokens = if self.qwen35 {
+            chat::qwen35_turn_tokens(&self.tokenizer, prompt, self.thinking)
+        } else {
+            chat::user_turn_tokens(self.template, &self.tokenizer, prompt, first_turn)
+        };
+        if user_tokens.is_empty() {
+            return Err(EngineError::EmptyInput);
+        }
+        if self.has_picture(&self.unapplied) {
+            return Err(EngineError::StartFailed(
+                "its picture or sound is no longer there; start a new chat",
+            ));
+        }
+        let picture = match media {
+            Some(media) => Some(self.place(media, &mut user_tokens)?),
+            None => None,
+        };
+        let template = self.qwen35
+            && self.conv.thinking_history() == ThinkingHistory::TemplateCompatible
+            && self.conv.template_history_complete()
+            && !self.conv.template_history().is_empty();
+        let base = if template {
+            self.conv.template_history().len()
+        } else {
+            self.history.len()
+        };
+        // A template replay already contains a stopped turn.
+        let again = if template { 0 } else { self.unapplied.len() };
+        if base.saturating_add(again).saturating_add(user_tokens.len()) > self.config.context_len {
+            return Err(EngineError::ContextExhausted);
+        }
+        let mut queued = Vec::new();
+        if again > 0 {
+            queued.extend_from_slice(&self.unapplied);
+        }
+        queued.extend_from_slice(&user_tokens);
+        self.conv
+            .begin_user_turn(&queued)
+            .map_err(map_inference_error)?;
+        // A stopped turn's rows would be taken for this one's tokens.
+        self.conv.clear_media();
+        if self.conv.last_replay_tokens() > 0 {
+            // The model state restarted from the template-rendered history:
+            // mirror it so a reconfigure replays the same tokens.
+            self.unapplied.clear();
+            self.history.clear();
+            self.history.extend_from_slice(self.conv.template_history());
+        }
+        self.last_cancel = None;
+        self.clear_turn_state();
+        self.picture = picture.map(|(p, at, size)| (p, again + at, size));
+        self.turn_prompt.push_str(prompt);
+        self.turn_tokens.extend_from_slice(&queued);
+        self.turn_thinking = self.qwen35 && self.thinking;
+        self.think_split = chat::ThinkSplit::new(&self.tokenizer, self.turn_thinking);
+        self.generated_tokens = 0;
+        self.timing.reset();
+        self.timing.begin(&self.clock);
+        self.timing.set_prompt_tokens(queued.len());
+        *self.conv.sampler_mut() = Sampler::new(self.config.sampler, self.model.config.vocab_size);
+        self.prompt_len = self.conv.pending_prefill_len();
+        self.state = CoreState::Prefilling;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 fn encode_prompt_tokens(
     tokenizer: &Tokenizer,
@@ -950,69 +1670,206 @@ fn encode_prompt_tokens(
 }
 
 impl<C: Clock> Engine for CoreEngine<C> {
-    fn start(&mut self, prompt: &str, _now_ns: u64) -> Result<(), EngineError> {
-        if !matches!(self.state, CoreState::Idle) {
-            return Err(EngineError::Busy);
-        }
-        if prompt.is_empty() {
-            return Err(EngineError::EmptyInput);
-        }
-        let first_turn = self.history.is_empty();
-        let user_tokens = if self.qwen35 {
-            chat::qwen35_turn_tokens(&self.tokenizer, prompt, self.thinking)
+    fn chat_tokens(&self) -> Option<ChatTokens> {
+        let mut generated = self.history.clone();
+        generated.extend_from_slice(&self.unapplied);
+        let template = if self.conv.template_history_complete() {
+            self.conv.template_history().to_vec()
         } else {
-            chat::user_turn_tokens(self.template, &self.tokenizer, prompt, first_turn)
+            Vec::new()
         };
-        if user_tokens.is_empty() {
-            return Err(EngineError::EmptyInput);
+        if generated.is_empty() {
+            // A replay was stopped before its end: it starts again from these.
+            generated.extend_from_slice(&template);
         }
-        let template = self.qwen35
+        Some(ChatTokens {
+            generated,
+            template,
+        })
+    }
+
+    fn check_chat(&self, tokens: &ChatTokens) -> Result<(), EngineError> {
+        let vocab = self.model.config.vocab_size;
+        let mut all = tokens.generated.iter().chain(&tokens.template);
+        if all.any(|&id| id as usize >= vocab) || (!self.qwen35 && !tokens.template.is_empty()) {
+            return Err(EngineError::StartFailed("the chat is from another model"));
+        }
+        if self.has_picture(&tokens.generated) {
+            return Err(EngineError::StartFailed(
+                "its picture or sound was not kept",
+            ));
+        }
+        let replayed = if !tokens.template.is_empty()
             && self.conv.thinking_history() == ThinkingHistory::TemplateCompatible
-            && self.conv.template_history_complete()
-            && !self.conv.template_history().is_empty();
-        let base = if template {
-            self.conv.template_history().len()
+        {
+            &tokens.template
         } else {
-            self.history.len()
+            &tokens.generated
         };
-        if base.saturating_add(user_tokens.len()) > self.config.context_len {
+        if replayed.len() >= self.config.context_len {
             return Err(EngineError::ContextExhausted);
         }
-        self.conv
-            .begin_user_turn(&user_tokens)
-            .map_err(map_inference_error)?;
-        if self.conv.last_replay_tokens() > 0 {
-            // The model state restarted from the template-rendered history:
-            // mirror it so a reconfigure replays the same tokens.
-            self.history.clear();
-            self.history.extend_from_slice(self.conv.template_history());
-        }
-        self.last_cancel = None;
-        self.clear_turn_state();
-        self.turn_prompt.push_str(prompt);
-        self.turn_tokens.extend_from_slice(&user_tokens);
-        self.turn_thinking = self.qwen35 && self.thinking;
-        self.think_split = chat::ThinkSplit::new(&self.tokenizer, self.turn_thinking);
-        self.generated_tokens = 0;
-        self.timing.reset();
-        self.timing.begin(&self.clock);
-        self.timing.set_prompt_tokens(user_tokens.len());
-        *self.conv.sampler_mut() = Sampler::new(self.config.sampler, self.model.config.vocab_size);
-        self.state = CoreState::Prefilling;
         Ok(())
     }
 
-    fn step(&mut self, _now_ns: u64) -> EngineStep {
+    fn restore_chat(&mut self, tokens: &ChatTokens) -> Result<(), EngineError> {
+        if !matches!(self.state, CoreState::Idle) {
+            return Err(EngineError::Busy);
+        }
+        self.check_chat(tokens)?;
+        self.reset();
+        if !tokens.template.is_empty() {
+            self.conv
+                .record_template_turn(&tokens.template)
+                .map_err(map_inference_error)?;
+        } else if self.qwen35 && !tokens.generated.is_empty() {
+            self.conv.mark_template_history_incomplete();
+        }
+        self.unapplied.extend_from_slice(&tokens.generated);
+        Ok(())
+    }
+
+    fn sees(&self) -> Option<bool> {
+        self.model.is_lfm3().then_some(self.media_file.is_some())
+    }
+
+    fn picture_ns(&self) -> Option<u64> {
+        (self.picture_ns != 0).then_some(self.picture_ns)
+    }
+
+    fn speak(&mut self, text: &str) -> Result<(), EngineError> {
+        if !matches!(self.state, CoreState::Idle) || self.speech.is_some() {
+            return Err(EngineError::Busy);
+        }
+        if self.media_file.is_none() || !self.model.is_lfm3() {
+            return Err(EngineError::StartFailed("no encoder is loaded"));
+        }
+        let text = sayable(text);
+        if text.is_empty() {
+            return Err(EngineError::EmptyInput);
+        }
+        if text.len() > 16 * SPEECH_TOKENS {
+            return Err(EngineError::StartFailed("the text is too long to say"));
+        }
+        let prompt = self.speech_prompt(&text)?;
+        if prompt.len() > SPEECH_TOKENS {
+            return Err(EngineError::StartFailed("the text is too long to say"));
+        }
+        let options = SessionOptions {
+            context_len: prompt.len() + MAX_FRAMES + 1,
+            max_bytes: self.max_bytes,
+            kv_type: inference_core::KvType::F32,
+        };
+        let mut session = Session::new(self.model, options).map_err(map_inference_error)?;
+        session.set_hidden_only(true);
+        self.said = None;
+        self.interrupted = false;
+        self.speech = Some(Box::new(Speech {
+            session,
+            prompt,
+            begun: false,
+            frames: Vec::new(),
+            seed: self.clock.now_ns(),
+        }));
+        Ok(())
+    }
+
+    fn take_speech(&mut self) -> Option<Vec<i16>> {
+        self.said.take()
+    }
+
+    fn give_media_file(&mut self, file: Box<dyn MediaFile>) -> Result<(), EngineError> {
+        let image = encoder(&*file, ImageEncoder::load, ImageEncoder::adopt_q4_0x4)?.out_dim();
+        let audio = encoder(&*file, AudioEncoder::load, AudioEncoder::adopt_q4_0x4)?.out_dim();
+        let voice = encoder(&*file, SpeechDecoder::load, SpeechDecoder::adopt_q4_0x4)?.dim();
+        let dim = self.model.config.dim;
+        if !self.model.is_lfm3() || [image, audio, voice] != [dim; 3] {
+            return Err(EngineError::StartFailed(
+                "the encoders are of another model",
+            ));
+        }
+        self.media_file = Some(file);
+        Ok(())
+    }
+
+    fn start_with(&mut self, media: Media, prompt: &str, _now_ns: u64) -> Result<(), EngineError> {
+        self.begin(prompt, Some(media))
+    }
+
+    fn start(&mut self, prompt: &str, _now_ns: u64) -> Result<(), EngineError> {
+        self.begin(prompt, None)
+    }
+
+    fn step(&mut self, now_ns: u64) -> EngineStep {
+        self.step_interruptible(now_ns, &mut || false)
+    }
+
+    fn step_interruptible(&mut self, now_ns: u64, stop: &mut dyn FnMut() -> bool) -> EngineStep {
+        // Asked no more once it has said so.
+        let mut stopped = false;
+        self.step_signalled(now_ns, &mut || {
+            stopped = stopped || stop();
+            if stopped {
+                StepSignal::Stop
+            } else {
+                StepSignal::Go
+            }
+        })
+    }
+
+    fn set_clock_mhz(&mut self, mhz: u32) {
+        self.clock_mhz = mhz;
+    }
+
+    fn prompt_progress(&self) -> Option<(usize, usize)> {
+        let total = self.prompt_len;
+        let chunk = self.prefill_chunk();
+        (matches!(self.state, CoreState::Prefilling)
+            && (total > chunk || chunk < PREFILL_CHUNK_TOKENS))
+            .then(|| (total - self.conv.pending_prefill_len().min(total), total))
+    }
+
+    fn step_signalled(
+        &mut self,
+        _now_ns: u64,
+        signal: &mut dyn FnMut() -> StepSignal,
+    ) -> EngineStep {
+        if core::mem::take(&mut self.interrupted) {
+            return EngineStep::Error(EngineError::Cancelled);
+        }
+        let mut hook = StopHook {
+            signal,
+            decoding: matches!(self.state, CoreState::Decoding),
+            stop: false,
+            abort: false,
+        };
+        if let Some(mut speech) = self.speech.take() {
+            return match self.say(&mut speech, &mut hook) {
+                Ok(true) => EngineStep::Done,
+                Ok(false) if hook.stop || hook.abort => EngineStep::Error(EngineError::Cancelled),
+                Ok(false) => {
+                    self.speech = Some(speech);
+                    EngineStep::Progress
+                }
+                Err(error) => EngineStep::Error(error),
+            };
+        }
         match self.state {
             CoreState::Idle => EngineStep::Idle,
+            CoreState::Prefilling if self.picture.is_some() => self.look(&mut hook),
             CoreState::Prefilling => {
                 let backend = self.active_backend();
+                let chunk = self.prefill_chunk();
                 let before = self.clock.now_ns();
                 let result = self
                     .conv
-                    .prefill_step_with(PREFILL_CHUNK_TOKENS, backend, &self.pool);
+                    .prefill_step_with_pool_hook(chunk, backend, &self.pool, &mut hook);
                 let after = self.clock.now_ns();
-                self.timing.record_prefill(after.saturating_sub(before));
+                let spent = after.saturating_sub(before);
+                self.timing.record_prefill(spent);
+                if let Ok(tokens @ PREFILL_MIN_TOKENS..) = result {
+                    self.prompt_cost = Some((spent / tokens as u64, self.clock_mhz));
+                }
                 match result {
                     Ok(_) => {
                         if self.conv.has_pending_prefill() {
@@ -1020,9 +1877,11 @@ impl<C: Clock> Engine for CoreEngine<C> {
                         } else {
                             self.timing.finish_prefill();
                             self.state = CoreState::Decoding;
-                            self.step_decoding()
+                            hook.decoding = true;
+                            self.step_decoding(&mut hook)
                         }
                     }
+                    Err(InferenceError::Cancelled) if hook.abort => self.interrupt(),
                     Err(err) => {
                         self.abort_turn();
                         EngineStep::Error(map_inference_error(err))
@@ -1033,12 +1892,20 @@ impl<C: Clock> Engine for CoreEngine<C> {
                 if self.turn_generated >= self.reply_limit() {
                     return self.finish_current_turn();
                 }
-                self.step_decoding()
+                self.step_decoding(&mut hook)
             }
         }
     }
 
     fn cancel(&mut self) {
+        self.interrupted = false;
+        self.speech = None;
+        if matches!(self.state, CoreState::Decoding)
+            && self.token_ns > SLOW_TOKEN_NS
+            && self.close_reply(true)
+        {
+            return;
+        }
         if !matches!(self.state, CoreState::Idle) {
             let tail = self.prepare_commit();
             let outcome = self.conv.cancel();
@@ -1064,6 +1931,8 @@ impl<C: Clock> Engine for CoreEngine<C> {
     fn reset(&mut self) {
         self.conv.reset();
         self.history.clear();
+        self.unapplied.clear();
+        self.interrupted = false;
         self.clear_turn_state();
         self.state = CoreState::Idle;
         self.generated_tokens = 0;
@@ -1092,6 +1961,15 @@ impl<C: Clock> Engine for CoreEngine<C> {
         }
     }
 
+    fn lend_memory(&mut self, lend: bool) {
+        if lend {
+            self.lent |= self.history.is_empty() && self.conv.release_empty_checkpoint();
+        } else if core::mem::take(&mut self.lent) && !self.conv.has_checkpoint() {
+            // Without it a cancelled turn costs the chat its earlier turns.
+            let _ = self.conv.enable_checkpoint(None, None);
+        }
+    }
+
     fn set_sampler(&mut self, config: &SamplerConfig) {
         self.set_sampler_config(*config);
     }
@@ -1102,6 +1980,10 @@ impl<C: Clock> Engine for CoreEngine<C> {
 
     fn config(&self) -> Option<EngineConfig> {
         Some(self.config)
+    }
+
+    fn active_backend_name(&self) -> Option<&'static str> {
+        Some(self.active_backend().name())
     }
 
     fn reconfigure(&mut self, next: &EngineConfig) -> Result<ReconfigOutcome, ReconfigError> {
@@ -1119,6 +2001,12 @@ impl<C: Clock> Engine for CoreEngine<C> {
             self.config = *next;
             return Ok(ReconfigOutcome::Applied);
         }
+        // The chat is run again below, and its picture is gone.
+        if self.has_picture(&self.history) {
+            return Err(ReconfigError::Invalid(
+                "this chat has a picture or sound; start a new chat first",
+            ));
+        }
         let new_backend = self.backend_impls[next.backend];
         let new_pool = LimitedPool::new(self.base_pool, next.workers);
         let opts = SessionOptions {
@@ -1129,31 +2017,18 @@ impl<C: Clock> Engine for CoreEngine<C> {
         // Contract-8 gate for the replacement session (allocated while the
         // old one is still live): plan then admit every buffer before
         // Session::new allocates state.
-        let plan = Session::plan(self.model, &opts).map_err(|err| match err {
-            InferenceError::OutOfMemoryBudget { .. } | InferenceError::AllocFailed => {
-                ReconfigError::OutOfMemory
+        let admitted = self.admitted_session(opts);
+        // Refused beside the old session, not for being over the budget.
+        if self.last_admission_refusal.is_some()
+            && next.context_len != self.config.context_len
+            && next.backend == self.config.backend
+        {
+            if !self.history.is_empty() || !self.conv.template_history().is_empty() {
+                return Err(ReconfigError::NeedsEmptyChat);
             }
-            _ => ReconfigError::Invalid("session allocation failed"),
-        })?;
-        let largest_free_block = match self.largest_free_block_fn {
-            Some(provider) => Some(provider()),
-            None => self.largest_free_block,
-        };
-        if let Err(refusal) = inference_core::memory::admit_session_plan(
-            &plan,
-            Some(opts.max_bytes),
-            largest_free_block,
-        ) {
-            self.last_admission_refusal = Some(refusal);
-            return Err(ReconfigError::OutOfMemory);
+            return self.resize_empty(next);
         }
-        self.last_admission_refusal = None;
-        let mut new_session = Session::new(self.model, opts).map_err(|err| match err {
-            InferenceError::OutOfMemoryBudget { .. } | InferenceError::AllocFailed => {
-                ReconfigError::OutOfMemory
-            }
-            _ => ReconfigError::Invalid("session allocation failed"),
-        })?;
+        let mut new_session = admitted?;
         if !self.history.is_empty() {
             new_session
                 .prefill(&self.history, new_backend, &new_pool, &mut NoHook)
@@ -1165,27 +2040,17 @@ impl<C: Clock> Engine for CoreEngine<C> {
                     _ => ReconfigError::Invalid("history prefill failed"),
                 })?;
         }
-        let sampler = Sampler::new(next.sampler, self.model.config.vocab_size);
-        let mut new_conv = Conversation::new(
-            new_session,
-            new_backend,
-            self.base_pool,
-            sampler,
-            self.end_turn,
-        );
-        if self.qwen35 {
-            // Without the suffix, turns committed after a reconfigure lacked
-            // the template's newline after <|im_end|>.
-            new_conv.set_end_turn_suffix(&chat::qwen35_end_turn_suffix(&self.tokenizer));
-        }
-        // Carry the history policy and the template-rendered history over;
-        // re-recording marks it for replay, which is always correct (at most
-        // one extra replay when the state already matched it).
-        new_conv.set_thinking_history(self.conv.thinking_history());
+        let mut new_conv = self.conversation_over(new_session, next);
+        // Carry the template-rendered history over; re-recording marks it for
+        // replay, which is always correct (at most one extra replay when the
+        // state already matched it).
         if !self.conv.template_history().is_empty() {
             new_conv
                 .record_template_turn(self.conv.template_history())
                 .map_err(|_| ReconfigError::Invalid("history allocation failed"))?;
+        }
+        if !self.conv.template_history_complete() {
+            new_conv.mark_template_history_incomplete();
         }
         // Commit only after everything above succeeded; the old session and
         // configuration stay untouched on any error path.
@@ -1312,6 +2177,13 @@ pub enum BenchStatus {
 pub trait BenchRunner {
     fn start(&mut self, request: &BenchRequest) -> Result<(), String>;
     fn step(&mut self, now_ns: u64) -> BenchStatus;
+
+    /// [`BenchRunner::step`] that calls `cancel` between model layers and
+    /// gives the run up when it answers true.
+    fn step_polled(&mut self, now_ns: u64, cancel: &mut dyn FnMut() -> bool) -> BenchStatus {
+        let _ = cancel;
+        self.step(now_ns)
+    }
     fn cancel(&mut self);
 }
 
@@ -2000,23 +2872,140 @@ mod tests {
         let mut engine = qwen35_engine()
             .with_largest_free_block(Some(u64::MAX))
             .with_largest_free_block_fn(zero_largest_free_block);
+        // With messages in the chat nothing is resized in place.
+        reply_tokens(&mut engine);
         let old = engine.config().unwrap();
         let mut next = old;
         next.context_len = 128;
-        assert_eq!(engine.reconfigure(&next), Err(ReconfigError::OutOfMemory));
+        assert_eq!(
+            engine.reconfigure(&next),
+            Err(ReconfigError::NeedsEmptyChat)
+        );
         let refusal = engine.last_admission_refusal().expect("refusal recorded");
         assert_eq!(refusal.largest_free_block, Some(0));
         assert!(refusal.message().contains("largest free block is 0 bytes"));
         assert_eq!(engine.config(), Some(old));
     }
 
+    extern crate std;
+
+    /// What the heap says to each admission in turn; the last one repeats.
+    fn scripted_heap(answers: &[u64]) {
+        HEAP.with(|h| *h.borrow_mut() = answers.iter().rev().copied().collect());
+    }
+    std::thread_local! {
+        static HEAP: core::cell::RefCell<Vec<u64>> = const { core::cell::RefCell::new(Vec::new()) };
+    }
+    fn heap_answer() -> u64 {
+        HEAP.with(|h| {
+            let mut h = h.borrow_mut();
+            if h.len() > 1 {
+                h.pop().unwrap()
+            } else {
+                h[0]
+            }
+        })
+    }
+
+    fn reply_tokens(engine: &mut CoreEngine<FakeClock>) -> Vec<u32> {
+        engine.start("hi", 0).unwrap();
+        drive_engine(engine);
+        engine.history_tokens().to_vec()
+    }
+
     #[test]
-    fn reconfigure_admission_refusal_names_plan_total_and_largest_free_block() {
-        let mut engine = qwen35_engine().with_largest_free_block(Some(0));
+    fn an_empty_chat_shrinks_where_two_sessions_do_not_fit() {
+        let mut engine = qwen35_engine().with_largest_free_block_fn(heap_answer);
+        let mut next = engine.config().unwrap();
+        next.context_len = 128;
+        scripted_heap(&[0]);
+        assert_eq!(
+            engine.reconfigure(&next),
+            Ok(ReconfigOutcome::SessionRebuilt {
+                history_restored: true
+            })
+        );
+        assert_eq!(engine.config(), Some(next));
+        assert_eq!(engine.stats().context_limit, 128);
+        assert!(engine.last_admission_refusal().is_none());
+        // The same tokens as an engine that never had to.
+        let mut plain = qwen35_engine();
+        plain.reconfigure(&next).unwrap();
+        assert_eq!(reply_tokens(&mut engine), reply_tokens(&mut plain));
+    }
+
+    #[test]
+    fn only_an_empty_chat_lends_its_snapshot_and_it_comes_back() {
+        let mut engine = qwen35_engine();
+        assert!(engine.conv.has_checkpoint());
+        engine.lend_memory(true);
+        assert!(!engine.conv.has_checkpoint());
+        engine.lend_memory(false);
+        assert!(engine.conv.has_checkpoint());
+        let mut plain = qwen35_engine();
+        assert_eq!(reply_tokens(&mut engine), reply_tokens(&mut plain));
+        engine.lend_memory(true);
+        assert!(engine.conv.has_checkpoint(), "the chat has messages");
+        engine.lend_memory(false);
+        assert_eq!(engine.history_tokens(), plain.history_tokens());
+    }
+
+    #[test]
+    fn a_chat_with_messages_is_not_given_up_to_shrink() {
+        let mut engine = qwen35_engine().with_largest_free_block_fn(heap_answer);
+        let before = reply_tokens(&mut engine);
         let old = engine.config().unwrap();
         let mut next = old;
         next.context_len = 128;
-        assert_eq!(engine.reconfigure(&next), Err(ReconfigError::OutOfMemory));
+        scripted_heap(&[0]);
+        assert_eq!(
+            engine.reconfigure(&next),
+            Err(ReconfigError::NeedsEmptyChat)
+        );
+        assert_eq!(engine.config(), Some(old));
+        assert_eq!(engine.history_tokens(), before.as_slice());
+        // After a reset it is taken.
+        engine.reset();
+        scripted_heap(&[0]);
+        assert!(engine.reconfigure(&next).is_ok());
+    }
+
+    #[test]
+    fn an_empty_chat_grows_back_in_place_and_a_chat_with_messages_does_not() {
+        let mut engine = qwen35_engine().with_largest_free_block_fn(heap_answer);
+        let large = engine.config().unwrap();
+        let mut small = large;
+        small.context_len = 128;
+        scripted_heap(&[0]);
+        engine.reconfigure(&small).unwrap();
+        engine.reconfigure(&large).unwrap();
+        assert_eq!(engine.config(), Some(large));
+        assert_eq!(engine.stats().context_limit, large.context_len);
+        assert!(engine.conv.has_checkpoint());
+        let mut plain = qwen35_engine();
+        assert_eq!(reply_tokens(&mut engine), reply_tokens(&mut plain));
+        engine.reset();
+        engine.reconfigure(&small).unwrap();
+        reply_tokens(&mut engine);
+        assert_eq!(
+            engine.reconfigure(&large),
+            Err(ReconfigError::NeedsEmptyChat)
+        );
+        assert_eq!(engine.config(), Some(small));
+    }
+
+    #[test]
+    fn reconfigure_admission_refusal_names_plan_total_and_largest_free_block() {
+        let mut engine = qwen35_engine().with_largest_free_block(Some(0));
+        // With messages in the chat nothing is resized in place.
+        reply_tokens(&mut engine);
+        let old = engine.config().unwrap();
+        let mut next = old;
+        next.context_len = 128;
+        assert_eq!(
+            engine.reconfigure(&next),
+            Err(ReconfigError::NeedsEmptyChat)
+        );
         let refusal = engine.last_admission_refusal().expect("refusal recorded");
         assert_eq!(refusal.largest_free_block, Some(0));
         assert!(refusal.plan_total_bytes > 0);

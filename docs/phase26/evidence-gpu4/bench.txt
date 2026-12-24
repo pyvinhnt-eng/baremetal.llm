@@ -1,0 +1,58 @@
+1797989708055
+chip_id 0x06050002
+memwrite: read 0x600dcafe, expected 0x600dcafe
+noop: 100 runs, min 132 us, median 172 us
+dot_f32 [8388608]: 4 warm-up runs, 1 runs, min 19950 us, median 19950 us; best/median 3.36/3.36 GB/s of data, 0.84/0.84 Gop/s; sampled outputs wrong 0 of 8
+gemv_f32 [4096, 4096]: 31 warm-up runs, 20 runs, min 23089 us, median 31086 us; best/median 2.91/2.16 GB/s of data, 1.45/1.08 Gop/s; sampled outputs wrong 0 of 8
+gemm_f32 [128, 128, 128]: 206 warm-up runs, 20 runs, min 743 us, median 779 us; best/median 0.18/0.17 GB/s of data, 5.65/5.38 Gop/s; sampled outputs wrong 0 of 8
+gemv_q4_0_i32 [64, 0, 8192]: 45 warm-up runs, 20 runs, min 10133 us, median 13982 us; best/median 1.03/0.75 GB/s of data, 3.31/2.40 Gop/s; sampled outputs wrong 0 of 8
+gemm_q4_0_i32 [64, 0, 4096, 16, 4096]: 12 warm-up runs, 1 runs, min 19047 us, median 19047 us; best/median 0.28/0.28 GB/s of data, 14.09/14.09 Gop/s; sampled outputs wrong 0 of 8
+gemv_q8_0_i32 [64, 0, 8192]: 13 warm-up runs, 1 runs, min 3512 us, median 3512 us; best/median 5.37/5.37 GB/s of data, 9.55/9.55 Gop/s; sampled outputs wrong 0 of 8
+gemm_q8_0_i32 [64, 0, 4096, 16, 4096]: 6 warm-up runs, 1 runs, min 10028 us, median 10028 us; best/median 0.94/0.94 GB/s of data, 26.77/26.77 Gop/s; sampled outputs wrong 0 of 8
+gemv_tq1_0_i32 [8, 0, 8192]: 67 warm-up runs, 1 runs, min 195289 us, median 195289 us; best/median 0.02/0.02 GB/s of data, 0.17/0.17 Gop/s; sampled outputs wrong 0 of 8
+gemm_tq1_0_i32 [8, 0, 4096, 16, 4096]: 3 warm-up runs, 1 runs, min 18760 us, median 18760 us; best/median 0.10/0.10 GB/s of data, 14.31/14.31 Gop/s; sampled outputs wrong 0 of 8
+gemv_q4_0_dp2 [64, 0, 8192]: 4 warm-up runs, 1 runs, min 4300 us, median 4300 us; best/median 2.44/2.44 GB/s of data, 7.80/7.80 Gop/s; sampled outputs wrong 0 of 8
+gemm_q4_0_dp2 [64, 0, 4096, 16, 4096]: 8 warm-up runs, 1 runs, min 9147 us, median 9147 us; best/median 0.57/0.57 GB/s of data, 29.35/29.35 Gop/s; sampled outputs wrong 0 of 8
+gemv_q8_0_dp2 [64, 0, 8192]: 13 warm-up runs, 1 runs, min 3848 us, median 3848 us; best/median 4.90/4.90 GB/s of data, 8.72/8.72 Gop/s; sampled outputs wrong 0 of 8
+gemm_q8_0_dp2 [64, 0, 4096, 16, 4096]: 9 warm-up runs, 1 runs, min 8780 us, median 8780 us; best/median 1.07/1.07 GB/s of data, 30.57/30.57 Gop/s; sampled outputs wrong 0 of 8
+gemv_tq1_0_dp2 [8, 0, 8192]: 76 warm-up runs, 20 runs, min 922 us, median 1527 us; best/median 3.98/2.40 GB/s of data, 36.39/21.97 Gop/s; sampled outputs wrong 0 of 8
+gemm_tq1_0_dp2 [8, 0, 4096, 16, 4096]: 72 warm-up runs, 20 runs, min 5008 us, median 6584 us; best/median 0.37/0.28 GB/s of data, 53.60/40.77 Gop/s; sampled outputs wrong 0 of 8
+tool_commit: "9ea7aac7c3083538aab0d138f4c9b04a7f970d51"
+chip_id: "0x06050002"
+packages: [
+{"kernel":"noop","sha256":"193badb8a12d881ba1e253d4dca9e1e21ff9b5b3a20ef413221420d8cef4b2ef","vectors_sha256":null},
+{"kernel":"add_i32","sha256":"e893474e149c275d2ed19431b3210c890449032e0cf712b8afa2615a0ff5b4ba","vectors_sha256":null},
+{"kernel":"add_f32","sha256":"881af778661404d6887025e64eddc4b6c35fd42117b23e399bbb1a8bde9996a6","vectors_sha256":null},
+{"kernel":"mul_f32","sha256":"bafc9cf2262b5bf7dc46328d5c229f7da5102eae6f3c644b8bc24117ed93d798","vectors_sha256":null},
+{"kernel":"dot_f32","sha256":"18f29a3f0458fe5ae89f9b9f5f41c9f62b1e25c5190c2be2ba4574a0432cb251","vectors_sha256":null},
+{"kernel":"gemv_f32","sha256":"c17abfc3f29b387c8f03d305e28764f5d30ae0fc16f83e20f21810b6572d58e0","vectors_sha256":null},
+{"kernel":"gemm_f32","sha256":"1116a99a81e10bdbbcf5effa23844e00ff81b04d033443c28214205c936424b8","vectors_sha256":null},
+{"kernel":"dot_ss_i32","sha256":"da8c123e8f3ae19144898aec0d45c0392947818481f037faf1730ed67c8751db","vectors_sha256":"52292acff87aa1ba600c6dc6c312a44e39198883b7991b5f072c695874373162"},
+{"kernel":"dot_us_i32","sha256":"c0d95d49d4bf2985eebf7b013f69ba38bf126e54c91b0a616faa756ff30894b3","vectors_sha256":"fc9621beddae4327d79a10d2a4e7fda8728deb2eb67f2bacd57f4307074311ab"},
+{"kernel":"gemv_q4_0_i32","sha256":"91e3e83485706d8a144e40ccc9fb4815f18e8e6a7f3888c7ca8e4604f3a98ce1","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemm_q4_0_i32","sha256":"11b59dedecd4e9550928fa9455a1604a089afa9b5e17c523d7c908916cfd8e3a","vectors_sha256":"2ce91c96d3cfe4dbfff2d62fecbd9ed9d41bba9ad181bf7df37beb76bad81204"},
+{"kernel":"gemv_q8_0_i32","sha256":"1bf952f94b2cd5f4dfbed8320648a4ea170b64f929ff381b4d16b2eef76fb83c","vectors_sha256":"baa0b6c020b2935041e2293eb5d2cc45d54415fd8c33cdbb69469443ad9e4481"},
+{"kernel":"gemm_q8_0_i32","sha256":"328bca79c3d10817bccf6c4738f0538702c9b67140e010522c55860008c6d802","vectors_sha256":"83303e7700fe0c49e6ad69fa462cdf4da931bdef82e98b8b61977bf3c4a836ec"},
+{"kernel":"gemv_tq1_0_i32","sha256":"9e947cb1d14f13119a07bd53587eaa89b32fafb01db2301703bd2b4dc67beff7","vectors_sha256":"2d9e09c0f1f56b7fe12d37ad3b8b63bcd437ac4b67a3cb4850354eab36d28c54"},
+{"kernel":"gemm_tq1_0_i32","sha256":"e76018706165c03638af17fb3eaf1b0db61ea4dda7fa527d2abc3ba90f87624e","vectors_sha256":"d3205ff708cd7fe0b8b16769d33ffe726e1140df6cf9e5ca22ac8098c90fd8d3"},
+{"kernel":"dot_ss_dp2","sha256":"2176881a331921ab7313c6958d83f226b325dfb0b29bdef07dca0710bb44147f","vectors_sha256":"52292acff87aa1ba600c6dc6c312a44e39198883b7991b5f072c695874373162"},
+{"kernel":"dot_us_dp2","sha256":"f4b9070e2db450cee3e20bd889793536239066d10169c08ba4dde3c40e0de5e5","vectors_sha256":"fc9621beddae4327d79a10d2a4e7fda8728deb2eb67f2bacd57f4307074311ab"},
+{"kernel":"gemv_q4_0_dp2","sha256":"f3e5406957d3bd34368af7eacfadc4a632c46c64f11f0c96f3d43adf75fc2b1f","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemm_q4_0_dp2","sha256":"0fded028b595eef03f6d25f85b34f24814d6979f006fb9f8a878d128907eb39f","vectors_sha256":"2ce91c96d3cfe4dbfff2d62fecbd9ed9d41bba9ad181bf7df37beb76bad81204"},
+{"kernel":"gemv_q8_0_dp2","sha256":"e34658ee43df963f7f4ab4f2803cb1c152651647cd063702c8095bc76fb97e5d","vectors_sha256":"baa0b6c020b2935041e2293eb5d2cc45d54415fd8c33cdbb69469443ad9e4481"},
+{"kernel":"gemm_q8_0_dp2","sha256":"30095ccb1391e036c34c33deabe5889a5d5cf6983bbf24ab0433ae03549c9768","vectors_sha256":"83303e7700fe0c49e6ad69fa462cdf4da931bdef82e98b8b61977bf3c4a836ec"},
+{"kernel":"gemv_tq1_0_dp2","sha256":"99fe652d717a362e9cfadfb90d53ea5bdc7c1b1a3d72799ec2b659c6427667e0","vectors_sha256":"2d9e09c0f1f56b7fe12d37ad3b8b63bcd437ac4b67a3cb4850354eab36d28c54"},
+{"kernel":"gemm_tq1_0_dp2","sha256":"35fde071e705ec6af922d3fa3cd0b94752f369f6a01266788c7ab44a07d48573","vectors_sha256":"a6252e415e8a2d92f8c96f38d669c516b658b32e82c8c6a70dc1d6eb38742466"},
+{"kernel":"dot_ss_i32","sha256":"da8c123e8f3ae19144898aec0d45c0392947818481f037faf1730ed67c8751db","vectors_sha256":"97d80cd24f740571c49c5e97d40fa52d299230169551fe5ca16488bd84b30603"},
+{"kernel":"dot_us_i32","sha256":"c0d95d49d4bf2985eebf7b013f69ba38bf126e54c91b0a616faa756ff30894b3","vectors_sha256":"43415e716836bd9e7d1cdd1d7bea476d3d33dd47e22ec1f9831bc3d25e75b153"},
+{"kernel":"dot_ss_dp2","sha256":"2176881a331921ab7313c6958d83f226b325dfb0b29bdef07dca0710bb44147f","vectors_sha256":"97d80cd24f740571c49c5e97d40fa52d299230169551fe5ca16488bd84b30603"},
+{"kernel":"dot_us_dp2","sha256":"f4b9070e2db450cee3e20bd889793536239066d10169c08ba4dde3c40e0de5e5","vectors_sha256":"43415e716836bd9e7d1cdd1d7bea476d3d33dd47e22ec1f9831bc3d25e75b153"}]
+gpu_hz_before: null
+gpu_hz_after: null
+gpu_mc_start: 31000
+gpu_mc_max: 36400
+gpu_mc_end: 32100
+submissions: 816
+bench: completed in 14.9 s
+rc=0
+1797989740053

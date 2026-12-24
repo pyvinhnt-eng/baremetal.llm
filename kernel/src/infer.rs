@@ -141,7 +141,7 @@ impl inference_core::memory::BackendMemory for KernelBackendMemory {
 /// Refuses the OUNPU f32 adapter for non-Llama/non-F32 models with a typed
 /// reason rather than silently running CPU.
 fn accel_model_refusal(gguf: &Gguf<'_>, model: &Model<'_>) -> Option<crate::AccelRefusalReason> {
-    if model.is_qwen35() {
+    if model.is_qwen35() || model.is_lfm3() {
         return Some(crate::AccelRefusalReason::UnsupportedArchitecture);
     }
     if model.is_paged() {
@@ -363,14 +363,31 @@ const PROMPT: &str = "Once upon a time";
 /// `bmllm.prompt=fox`: the prompt of the SmolLM2 llama.cpp reference vectors
 /// (`tests/vectors/smollm2-135m-*.json`).
 const PROMPT_FOX: &str = "The quick brown fox jumps over the lazy dog.";
+/// `bmllm.prompt=long`: about 250 tokens, to time the reading of a prompt.
+const PROMPT_LONG: &str = "The city library opens at nine in the morning and closes at \
+eight in the evening. Students often come after school to read, to borrow books and to \
+work on projects together at the long tables near the windows. On weekends there are \
+talks about history, science and music, and anyone can attend without paying. Last month \
+the staff moved the maps and old newspapers to a quiet room on the second floor, because \
+many visitors had asked for a place where they could study them without noise. A new lift \
+was built at the same time, so that people who cannot use the stairs can reach every \
+floor. The children's corner now has low shelves, soft chairs and a small stage, where a \
+teacher reads aloud every Wednesday afternoon. Some parents stay and listen, while others \
+use the hour to look for a novel or a cookbook. In spring the garden behind the building \
+is open as well. It has two apple trees, a pond with a few fish and wooden benches in the \
+shade. The head of the library hopes to add a workshop next year, with tools that members \
+can borrow for repairs at home. To pay for it, she has written to the town council and to \
+several local companies. Two of them have already answered and promised to help. In short, \
+the most important changes at the library this year were";
 
-/// Prompt selected by `bmllm.prompt=<preset>` (`story` default, `fox`).
-fn prompt_text(platform: &KernelPlatform) -> &'static str {
+/// Prompt selected by `bmllm.prompt=<preset>` (`story` default, `fox`, `long`).
+pub(crate) fn prompt_text(platform: &KernelPlatform) -> &'static str {
     match platform.bootargs().and_then(|a| {
         a.split_whitespace()
             .find_map(|t| t.strip_prefix("bmllm.prompt="))
     }) {
         Some("fox") => PROMPT_FOX,
+        Some("long") => PROMPT_LONG,
         _ => PROMPT,
     }
 }
@@ -393,7 +410,7 @@ fn infer_token_limit(platform: &KernelPlatform) -> usize {
         .unwrap_or(MAX_TOKENS)
 }
 
-fn print_tokens(prefix: &str, tokens: &[u32]) {
+pub(crate) fn print_tokens(prefix: &str, tokens: &[u32]) {
     print!("{}", prefix);
     for (i, t) in tokens.iter().enumerate() {
         if i != 0 {
@@ -431,6 +448,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     let mut accel_attach: Option<inference_core::AcceleratorAttachReport> = None;
     let mut accel_attached = false;
     let mut accel_counters: Option<AccelCounters> = None;
+    let loading = crate::thermal::loading();
     let (load_t, backing) = time_model_select(platform, &mut prof);
     let Some(mut backing) = backing else {
         println!("BMLLM: INFER FAIL: no model available");
@@ -496,6 +514,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     inference_core::memory::fill_model_weights(&mut model, &mut ledger_bytes);
     inference_core::memory::fill_tokenizer_bytes(&tokenizer, &mut ledger_bytes);
     let config = model.config;
+    drop(loading);
     prof.record_model_load(
         model_bytes.len() as u64,
         clock.now_ns().saturating_sub(load_t.t0),
@@ -597,6 +616,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
                         allow_f32_matmul: true,
                         allow_q8_0_f32_matmul: false,
                         allow_numeric_change: true,
+                        allow_tq1_q8_k: false,
                         fallback: FallbackPolicy::DISABLED,
                         max_wait_ticks: 0,
                         device_buffer_alignment: Alignment::BYTE,
@@ -740,6 +760,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         return false;
     }
     prof.add_prefill(prompt_tokens.len() as u32, prefill_ns);
+    crate::thermal::phase(crate::thermal::Phase::Decode);
 
     let mut decode_ns = 0u64;
     let mut decode_steps = 0usize;
@@ -1019,6 +1040,7 @@ pub fn soak(platform: &mut KernelPlatform, seconds: u64) -> bool {
         println!("BMLLM: SOAK FAIL: {}", what);
         false
     };
+    let loading = crate::thermal::loading();
     let Some(mut backing) = crate::model_store::select(platform) else {
         return fail("no model available");
     };
@@ -1048,6 +1070,7 @@ pub fn soak(platform: &mut KernelPlatform, seconds: u64) -> bool {
         }
     }
     let config = model.config;
+    drop(loading);
     let context_len = config.max_seq_len.clamp(32, 512);
     let session_opts = SessionOptions {
         kv_type: inference_core::KvType::F32,
@@ -1103,6 +1126,7 @@ pub fn soak(platform: &mut KernelPlatform, seconds: u64) -> bool {
     let Some(mut guard) = crate::thermal::begin(platform, "soak", usize::MAX, 0) else {
         return fail("thermal admission refused");
     };
+    crate::thermal::phase(crate::thermal::Phase::Sustained);
     let start = platform.clock.now_ns();
     let end = start.saturating_add(seconds.saturating_mul(1_000_000_000));
     let mut next_report = start;

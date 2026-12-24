@@ -1,0 +1,56 @@
+BMLLM: gpu gfx.lvl levels [0, 48, 64, 128, 144, 192, 224, 256, 320, 384, 416]
+BMLLM: gpu cx.lvl levels [0, 16, 64, 128, 192, 256, 320, 384, 416]
+BMLLM: gpu mx.lvl levels [0, 16, 128, 192, 224, 256, 320, 384, 416]
+BMLLM: gpu speed 0: vote=0x00000000 khz=0
+BMLLM: gpu speed 1: vote=0x00400202 khz=305000
+BMLLM: gpu speed 2: vote=0x00800203 khz=400000
+BMLLM: gpu speed 3: vote=0x00900304 khz=441600
+BMLLM: gpu speed 4: vote=0x00c00305 khz=490000
+BMLLM: gpu speed 5: vote=0x00e00406 khz=525000
+BMLLM: gpu speed 6: vote=0x01000507 khz=587000
+BMLLM: gpu speed 7: vote=0x01400608 khz=670000
+BMLLM: gpu bus addresses [
+BMLLM: gpu gcc cfg_ahb 0x71004 = 0x00000001
+BMLLM: gpu gcc memnoc 0x7100c = 0x80004221
+BMLLM: gpu gcc snoc_dvm 0x71018 = 0x80000001
+BMLLM: gpu gcc ddrss_axi 0x71154 = 0x00100000
+BMLLM: gpu gcc gpll0 gates 0x52000 = 0x01206d7f
+BMLLM: gpu gpucc ahb 0x1078 = 0x80000001
+BMLLM: gpu gpucc cxo 0x109c = 0x80000001
+BMLLM: gpu gpucc cx_gmu 0x1098 = 0x80004220
+BMLLM: gpu gpucc gmu cfg 0x1124 = 0x00000001
+BMLLM: gpu gpucc cx gdscr 0x106c = 0x00222001
+BMLLM: gpu gpucc cx status 0x1540 = 0x00005ff4
+BMLLM: gpu GPU power is off: SMMU and GMU not read
+BMLLM: gpu temperature_mc=Some(33300) tables_ok=true zap_region_reserved=true
+BMLLM: gpu start: 33 C, pool 0x92800000
+BMLLM: gpu READY fences=1
+BMLLM: gpu suite at level 1
+BMLLM: gpu suite gemv_q4_0_dp2: 6 cases, 10958 words, 0 wrong, 8619 Mop/s, 34500 mC
+BMLLM: gpu suite gemm_q4_0_dp2: 7 cases, 86858 words, 0 wrong, 33718 Mop/s, 34500 mC
+BMLLM: gpu suite gemv_q8_0_dp2: 6 cases, 10958 words, 0 wrong, 10208 Mop/s, 34900 mC
+BMLLM: gpu suite gemm_q8_0_dp2: 7 cases, 86858 words, 0 wrong, 32345 Mop/s, 34900 mC
+BMLLM: gpu suite gemv_tq1_0_dp2: 6 cases, 10958 words, 0 wrong, 51861 Mop/s, 34900 mC
+BMLLM: gpu suite gemm_tq1_0_dp2: 7 cases, 86858 words, 0 wrong, 80927 Mop/s, 34900 mC
+BMLLM: gpu suite gemv_q4r4s_dp2: 4 cases, 211 words, 0 wrong, 0 Mop/s, 34500 mC
+BMLLM: gpu suite gemm_q4r4_dp2: 4 cases, 847 words, 0 wrong, 0 Mop/s, 34500 mC
+BMLLM: gpu suite gemv_t2r4s_dp2: 4 cases, 211 words, 0 wrong, 0 Mop/s, 34500 mC
+BMLLM: gpu suite gemm_t2r4_dp2: 4 cases, 847 words, 0 wrong, 0 Mop/s, 34500 mC
+BMLLM: gpu suite gemv_t2r4g_tex_dp2: 3 cases, 1287 words, 0 wrong, 0 Mop/s, 34500 mC
+BMLLM: gpu suite gemm_t2r4t4sw_tex_dp2: 4 cases, 847 words, 0 wrong, 0 Mop/s, 34100 mC
+BMLLM: gpu suite PASS at level 1, 62 submissions, hottest Some(34900) mC
+BMLLM: gpu suite at level 7
+BMLLM: gpu suite gemv_q4_0_dp2: 6 cases, 10958 words, 0 wrong, 8928 Mop/s, 36000 mC
+BMLLM: gpu suite gemm_q4_0_dp2: 7 cases, 86858 words, 0 wrong, 33884 Mop/s, 36400 mC
+BMLLM: gpu suite gemv_q8_0_dp2: 6 cases, 10958 words, 0 wrong, 10283 Mop/s, 36400 mC
+BMLLM: gpu suite gemm_q8_0_dp2: 7 cases, 86858 words, 0 wrong, 33350 Mop/s, 37200 mC
+BMLLM: gpu suite gemv_tq1_0_dp2: 6 cases, 10958 words, 0 wrong, 68061 Mop/s, 36400 mC
+BMLLM: gpu suite gemm_tq1_0_dp2: 7 cases, 86858 words, 0 wrong, 119890 Mop/s, 37200 mC
+BMLLM: gpu suite gemv_q4r4s_dp2: 4 cases, 211 words, 0 wrong, 0 Mop/s, 36400 mC
+BMLLM: gpu suite gemm_q4r4_dp2: 4 cases, 847 words, 0 wrong, 0 Mop/s, 36400 mC
+BMLLM: gpu suite gemv_t2r4s_dp2: 4 cases, 211 words, 0 wrong, 0 Mop/s, 36400 mC
+BMLLM: gpu suite gemm_t2r4_dp2: 4 cases, 847 words, 0 wrong, 0 Mop/s, 36400 mC
+BMLLM: gpu suite gemv_t2r4g_tex_dp2: 3 cases, 1287 words, 0 wrong, 0 Mop/s, 36400 mC
+BMLLM: gpu suite gemm_t2r4t4sw_tex_dp2: 4 cases, 847 words, 0 wrong, 0 Mop/s, 36400 mC
+BMLLM: gpu suite PASS at level 7, 124 submissions, hottest Some(37200) mC
+BMLLM: gpu refused_accesses=0; reset the phone after this boot

@@ -102,7 +102,7 @@ fn interrupt_at_every_point_marks_incomplete_and_next_run_is_clean() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let reference = run(&fx.model, &cfg, &env, &mut NoHook).unwrap();
     assert!(!reference.cancelled);
@@ -172,7 +172,7 @@ fn stepper_cancel_between_steps_then_fresh_stepper_is_clean() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let mut st = BenchStepper::new(&fx.model, &cfg, None);
     // Run through warm-up and into the first measured rep, then cancel.
@@ -237,7 +237,7 @@ fn thermal_stop_interrupts_run_then_clean_rerun() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let limits = ThermalLimits {
         poll_interval_ns: 1,

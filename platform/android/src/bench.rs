@@ -253,7 +253,7 @@ mod imp {
             freq: Some(&freq),
             alloc_peak: Some(&peak),
             alloc_reset_peak: Some(&reset),
-            largest_free_block: None,
+            free_blocks: None,
         };
         BENCH_CANCEL.store(false, Ordering::SeqCst);
         let mut hook = CancelFlag(&BENCH_CANCEL);

@@ -51,6 +51,10 @@ static DONE: AtomicBool = AtomicBool::new(false);
 static IN_RESET: AtomicBool = AtomicBool::new(false);
 /// CNTVCT value after which the deadline fires; 0 = no deadline.
 static DEADLINE: AtomicU64 = AtomicU64::new(0);
+/// CNTVCT value at which a hung GPU ends the run; 0: none hung.
+static HUNG_DEADLINE: AtomicU64 = AtomicU64::new(0);
+/// A hung GPU this warm ends the run at once, as an unreadable one does.
+const HUNG_STOP_MC: i32 = 65_000;
 static PSCI_SET: AtomicBool = AtomicBool::new(false);
 static mut PSCI: Option<Psci> = None;
 
@@ -122,10 +126,27 @@ pub fn mark_done() {
     DONE.store(true, Ordering::Release);
 }
 
+/// A GPU hung and nothing but a reset stops it: reset in `seconds`, or at the
+/// first tick that finds it too warm, whatever the boot arguments say.
+pub fn reset_after_hang(seconds: u64) {
+    let hz = crate::timer::read_frequency().max(1);
+    let at = crate::timer::counter_value().saturating_add(seconds.saturating_mul(hz));
+    HUNG_DEADLINE.store(at.max(1), Ordering::Release);
+}
+
 /// Called from the 100 Hz timer interrupt.
 pub fn on_tick() {
     if WDT_ARMED.load(Ordering::Acquire) && !IN_RESET.load(Ordering::Acquire) {
         wdt_write(WDT_RST, 1);
+    }
+    let hung = HUNG_DEADLINE.load(Ordering::Acquire);
+    if hung != 0
+        && (crate::timer::counter_value() >= hung
+            || crate::gpu::temperature().is_none_or(|t| t >= HUNG_STOP_MC))
+        && !IN_RESET.swap(true, Ordering::AcqRel)
+    {
+        crate::uart::try_print(format_args!("BMLLM: FAILSAFE GPU hung; resetting\n"));
+        system_reset_now();
     }
     let deadline = DEADLINE.load(Ordering::Acquire);
     if deadline != 0

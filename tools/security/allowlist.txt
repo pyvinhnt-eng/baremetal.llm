@@ -21,3 +21,9 @@ hardware-unit-id	tools/security/tests/test_sanitize.py	synthetic hardware-id fix
 email	tools/release/tests/test-stage-source-exclude.sh	reserved .invalid placeholder identity for a scratch git repo in the test
 gitleaks:generic-api-key	tools/release/tests/test-build-release-args.sh	fake marker values used to prove signing secrets never reach xtrace output
 store-password	tools/release/tests/test-export.sh	planted fake secret proving the verifier ignores an export-supplied allowlist
+private-ipv4	crates/web-chat/src/http.rs	fixed address of the phone's own USB network, the same on every phone
+private-ipv4	crates/web-chat/src/server.rs	fixed address of the phone's own USB network, the same on every phone
+private-ipv4	crates/web-chat/tests/page.rs	fixed address of the phone's own USB network, the same on every phone
+private-ipv4	docs/lfm3/REPORT.md	fixed address of the phone's own USB network, the same on every phone
+email	tests/vectors/lfm3_tokenizer.json	reserved example.com address as tokenizer input
+email	tools/lfm3/tok_vectors.py	reserved example.com address as tokenizer input

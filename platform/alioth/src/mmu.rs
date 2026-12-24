@@ -252,8 +252,13 @@ fn map_nc_range(fb: FramebufferRange) -> Result<(), MmuError> {
         let first_l2 = ((a >> 21) as usize) & (L2_ENTRIES - 1);
         let last_l2 = ((b - 1) >> 21) as usize & (L2_ENTRIES - 1);
         for l2 in first_l2..=last_l2 {
-            let table = split_block_to_pages(l1, l2)?;
             let block_base = ((l1 as u64) << 30) | ((l2 as u64) << 21);
+            let whole = a <= block_base && block_base + BLOCK_SIZE <= b;
+            if whole && read_entry(l2_ptr(), l1 * L2_ENTRIES + l2) & 0b11 == DESC_VALID {
+                map_block(block_base, ATTR_NC);
+                continue;
+            }
+            let table = split_block_to_pages(l1, l2)?;
             let pa = a.max(block_base);
             let pb = b.min(block_base + BLOCK_SIZE);
             let mut page = ((pa - block_base) / PAGE_SIZE) as usize;
@@ -310,12 +315,14 @@ fn enable_mmu() {
 /// * `extra_wb`: additional regions to map Normal-WB (kernel image, DTB).
 /// * `framebuffer`: region carved out as Normal-NC 4 KiB pages.
 /// * `dma_nc`: optional USB DMA pool mapped Normal-NC 4 KiB pages.
+/// * `gpu_nc`: optional GPU pool, mapped like `dma_nc`.
 /// * `usb_mmio`: optional DWC3 MMIO window mapped Device-nGnRE 2 MiB blocks.
 pub fn init(
     memory: &[MemoryRegion],
     extra_wb: &[MemoryRegion],
     framebuffer: FramebufferRange,
     dma_nc: Option<FramebufferRange>,
+    gpu_nc: Option<FramebufferRange>,
     usb_mmio: Option<FramebufferRange>,
 ) -> Result<(), MmuError> {
     zero_tables();
@@ -346,7 +353,7 @@ pub fn init(
         map_device_range(mmio.base, mmio.size)?;
     }
     map_nc_range(framebuffer)?;
-    if let Some(dma) = dma_nc {
+    for dma in [dma_nc, gpu_nc].into_iter().flatten() {
         map_nc_range(dma)?;
     }
 

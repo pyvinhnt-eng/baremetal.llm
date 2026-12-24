@@ -225,12 +225,41 @@ critical or mode emergency stop. It is documented with tests in
 `docs/phase16/thermal-safety.md`; hardware transition timing is still
 BLOCKED on a device window.
 
+The shared L3 cache gets the same LUT row as the CPU clusters, so a low CPU row
+also gives a slow cache (row 3: 614 MHz). `bmllm.l3=<0..10>` (diagnostic, only
+with `bmllm.cpufreq`) aims for another L3 row; row 10, 1324 MHz, is what the
+boot loader hands over with. The brake, governor and policy still lower it. The
+phone's own device tree pairs Gold 1056 / Prime 1190 MHz with up to 1017 MHz of
+L3 (row 7), and Gold 1766 / Prime 1977 MHz with 1324 MHz (row 10).
+
 Confounder for Android-vs-bare-metal comparisons: with no OS governor, the
 EPSS perf state is whatever firmware/ABL selected or the hardware autonomous
 DVFS last chose, and there is no thermal throttling by Linux. A bare-metal
 run may therefore observe a different (possibly fixed or unmanaged) frequency
 than Android schedutil on the same workload. Record `cpu_khz_start/end` as
 observed hardware state, not as a controlled frequency.
+
+## Opt-in brake before the rapid-rise stop (Phase 25B)
+
+`bmllm.brake=on` (with `bmllm.cpufreq=max|<index>`, default off) makes
+`RapidRise` two steps: first the recoverable `Braking` state at the lowest row,
+then the usual `EmergencyStop` if the clock is not confirmed low, the
+temperature keeps rising, or 65 C is reached. `bmllm.governor=on` adds the
+brake and caps the CPU row with the workload governor. All other limits are
+unchanged, and without either argument or without clock control `RapidRise`
+stops at once. States, constants, what has run on a phone and test commands:
+`docs/phase25/THERMAL.md`.
+
+### Model loading under the governor
+
+Reading, verifying, repacking and parsing a model is its own governor phase
+(`Loading`): the policy row, under the same temperature and rise caps as any
+load, for infer, soak, chat, bench and the touch UI's model load, switch and
+verify. It returns to `Idle` on every way out. The rise during loading does not
+count against the first prompt. Before this, loading ran as `Idle`, which caps
+the row at 2 from 45 C and at 0 from 52 C; a Loyal load on the phone took 98.9 s
+against about 80 s with `bmllm.ramp=on`. The phone log has no rows for the load
+itself, and the change has not run on a phone.
 
 ## 4. Quality gate
 

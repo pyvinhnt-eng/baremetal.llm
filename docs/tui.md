@@ -587,13 +587,13 @@ The Wave 2 TUI is integrated on top of the merged wave-1 modules from B/F/D/E/G.
   `[cancelled during prompt — not sent]` and greys/strikes the unsent user
   prompt so the transcript matches model memory. Only genuine `EngineError`
   failures render red `error: ...`.
-* Composer has cursor editing and touch buttons Send / Stop / New / Clear /
-  Telem. Clear uses Agent F's `ConfirmGesture` (tap twice within timeout).
-  The virtual keyboard uses `VirtualKeyboard` from Agent F with its minimum
-  target; it is hidden when dismissed (`UiAction::ToggleKeyboard` / HIDE key),
-  when a physical keyboard is active (`PhysicalKeyboardState` from the kernel
-  loop / `App::record_physical_key`), or in the layout's hidden state. Tapping
-  the prompt field re-shows it.
+* The toolbar above the composer has New, History and More; More holds Clear
+  (tap twice) and Details (the telemetry panel). One button is Send, and Stop
+  during a reply. A second tap within 400 ms of Send is not a Stop. The prompt
+  box grows to four lines. "Latest" appears when the chat is scrolled up.
+  The virtual keyboard is hidden when dismissed (HIDE key), or when a physical
+  keyboard is active; tapping the prompt shows it again.
+* Saved chats: [`phase27/CHAT-HISTORY.md`](phase27/CHAT-HISTORY.md).
 * `app::telemetry_expanded` toggles the collapsible telemetry panel on Chat;
   the landscape split right column hosts the perf monitor plus telemetry.
 

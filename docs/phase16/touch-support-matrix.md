@@ -84,7 +84,9 @@ without an RPMh/SPMI driver).
   reports the final init state. `KernelPlatform` has no input accessor yet:
   the UI integration (Agent E) calls `touch::take_input()` and feeds
   `InputSource::poll` into `tui::input::EventQueue` / `GestureRecognizer`.
-  After 8 consecutive bus errors the backend disables itself (logged).
+  The controller is read by the timer tick, not by the UI loop (see
+  `docs/input.md`, "Sampling on alioth"); `take_input` starts it. A timed-out
+  read, or 250 failed reads in a row, disables touch (logged).
 * Touch is `None`/`Unavailable` unless `bmllm.touch=on` was passed **and**
   `TouchInit::Ready` was reached; `bmllm.touch=probe` only logs the
   read-only register snapshot and leaves input unavailable.

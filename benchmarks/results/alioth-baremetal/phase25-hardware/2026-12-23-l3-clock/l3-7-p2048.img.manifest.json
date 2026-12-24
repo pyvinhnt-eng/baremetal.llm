@@ -1,0 +1,16 @@
+{
+  "build_time_utc": "2026-12-22T15:35:02Z",
+  "cargo_features": [
+    "alioth"
+  ],
+  "cmdline": "bmllm.stage=2 bmllm.smp=on bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.failsafe=reset bmllm.wdt=on bmllm.memclk=2092 bmllm.models=dsu bmllm.model=models/qwen3.5-0.8b-q4_k_m.gguf bmllm.cpufreq=3 bmllm.brake=on bmllm.mode=bench bmllm.bench.warmup=1 bmllm.bench.runs=3 bmllm.bench.ctx=4096 bmllm.deadline=900 bmllm.l3=7 bmllm.bench.prompt=2048 bmllm.bench.gen=32",
+  "dtb_sha256": "cf36e2c6257ec45c636fc8e5ddc53f4073fc85f8204d2bebc72e291399b3e163",
+  "git_commit": "468c7acf2b2756db801bb7733e87b147ed267069",
+  "git_dirty": false,
+  "image_sha256": "4354c1940b8f58288af8a4b9d413bbfc7766a0757625328469d031ed4a04ee9a",
+  "image_size_bytes": 11208704,
+  "kernel_image_sha256": "916e31efec6050ec3db8822bed5b7759258dd071d88a98325f1ec49120e02c94",
+  "kernel_manifest_sha256": "27fb8082af42126c1a1934c8321f60d60d796c1c72ed473cf5291c41d1f79980",
+  "platform": "alioth",
+  "schema": "bmllm-alioth-boot-image-manifest-v1"
+}

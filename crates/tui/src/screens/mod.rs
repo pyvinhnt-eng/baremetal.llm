@@ -4,6 +4,7 @@
 pub mod benchmark;
 pub mod chat;
 pub mod config;
+pub mod history;
 pub mod keyboard;
 pub mod models;
 pub mod storage;
@@ -25,6 +26,8 @@ pub struct LayoutOptions {
     pub split_pane: bool,
     pub keyboard_visible: bool,
     pub physical_keyboard: bool,
+    /// Text lines of the prompt box; 0 is one.
+    pub composer_rows: u32,
     pub min_touch_target_px: Option<u32>,
     pub dpi: Option<u32>,
 }
@@ -90,6 +93,7 @@ impl Layout {
             telemetry_expanded: opts.telemetry_expanded,
             split_pane: opts.split_pane,
             keyboard_visible: opts.keyboard_visible,
+            composer_rows: opts.composer_rows.max(1),
             physical_keyboard: opts.physical_keyboard,
         };
         let plan = compute_layout(&req);
@@ -209,6 +213,18 @@ pub fn draw_row(canvas: &mut Canvas, layout: &Layout, row: u32, text: &str, fg: 
     draw_text_line(canvas, layout, rect, text, fg, bg);
 }
 
+/// `rect` with the gap that keeps neighbouring buttons apart. Taps count on
+/// the whole of `rect`.
+pub(crate) fn inset(rect: Rect) -> Rect {
+    let gap = (rect.w.min(rect.h) / 24).min(4);
+    Rect {
+        x: rect.x + gap,
+        y: rect.y + gap,
+        w: rect.w - 2 * gap,
+        h: rect.h - 2 * gap,
+    }
+}
+
 /// Draws a thin-bordered button using the layout's active theme.
 pub fn draw_button_clipped(
     canvas: &mut Canvas,
@@ -232,7 +248,8 @@ pub fn draw_button_clipped(
     // Clamp the label to the button's available columns with an ellipsis.
     let max_cols = (rect.w / layout.font_w.max(1)).max(1) as usize;
     let clipped = ellipsize(label, max_cols);
-    crate::widgets::button(canvas, rect, layout.font, theme, &clipped, state);
+    let face = inset(rect);
+    crate::widgets::button(canvas, face, layout.font, theme, &clipped, state);
 }
 
 /// One labelled field for [`fit_fields`].
@@ -610,7 +627,8 @@ fn render_nav(app: &mut App, canvas: &mut Canvas, layout: &Layout) {
         if rect.w == 0 || rect.h == 0 {
             continue;
         }
-        let active = app.screen == screen;
+        let active =
+            app.screen == screen || (screen == Screen::Chat && app.screen == Screen::History);
         let bg = if active { theme.pressed } else { theme.surface };
         let fg = if active { theme.accent } else { theme.text_dim };
         canvas.fill_rect(rect, bg);
@@ -655,8 +673,12 @@ pub fn render(app: &mut App, canvas: &mut Canvas, layout: &Layout) {
         Screen::Benchmark => benchmark::render(app, canvas, layout),
         Screen::System => system::render(app, canvas, layout),
         Screen::Config => config::render(app, canvas, layout),
+        Screen::History => history::render(app, canvas, layout),
     }
-    render_status(app, canvas, layout);
+    // The chat has its own header there.
+    if app.screen != Screen::Chat {
+        render_status(app, canvas, layout);
+    }
     render_nav(app, canvas, layout);
     if app.cfg.synthetic_fixture {
         let marker = "SYNTHETIC FIXTURE";

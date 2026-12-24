@@ -11,6 +11,9 @@
 
 extern crate alloc;
 
+pub mod hadamard;
+pub mod lfm3;
+
 use alloc::vec::Vec;
 use compute::{GgmlType, WeightMatrix};
 
@@ -211,8 +214,12 @@ pub struct TensorInfo<'a> {
     pub dims: [u64; 4],
     pub n_dims: u32,
     pub ty: GgmlType,
-    /// Tensor bytes inside the owning shard's file buffer.
+    /// Tensor bytes inside the owning shard's file buffer. With
+    /// [`Gguf::parse_held`], the bytes its caller placed.
     pub data: &'a [u8],
+    /// For a matrix, the first row `data` holds; 0 unless [`Gguf::parse_held`]
+    /// left rows out.
+    pub first_row: usize,
     /// Zero-based shard index (`0` for a single-file model).
     pub shard: u32,
     /// Absolute byte offset of `data` inside that shard's file.
@@ -290,10 +297,11 @@ impl<'a> TensorInfo<'a> {
         if self.n_dims != 2 {
             return None;
         }
-        WeightMatrix::new(
+        WeightMatrix::held(
             self.ty,
             self.dims[1] as usize,
             self.dims[0] as usize,
+            self.first_row,
             self.data,
         )
     }
@@ -504,8 +512,31 @@ fn slice_range(bytes: &[u8], start: u64, end: u64) -> Option<&[u8]> {
     bytes.get(start..end)
 }
 
+/// Gives [`Gguf::parse_held`] a tensor's bytes and the first row they hold,
+/// from its name, dimensions, type and byte range in the file.
+pub type DataOf<'f, 'a> =
+    dyn FnMut(&'a str, &[u64], GgmlType, u64, u64) -> Option<(&'a [u8], usize)> + 'f;
+
 impl<'a> Gguf<'a> {
     pub fn parse(bytes: &'a [u8], limits: &Limits) -> Result<Self, GgufError> {
+        let end = bytes.len() as u64;
+        Self::parse_held(bytes, end, limits, &mut |_, _, _, start, end| {
+            slice_range(bytes, start, end).map(|data| (data, 0))
+        })
+    }
+
+    /// Parse the header and tensor table of a file of `file_len` bytes from
+    /// `header`, a prefix of it, taking each tensor's bytes from `data_of`
+    /// (name, dimensions, type, and the tensor's byte range in the file): a
+    /// loader may place them apart, and may leave out a matrix's first rows.
+    /// [`GgufError::Truncated`] if `header` ends inside the header.
+    pub fn parse_held(
+        header: &'a [u8],
+        file_len: u64,
+        limits: &Limits,
+        data_of: &mut DataOf<'_, 'a>,
+    ) -> Result<Self, GgufError> {
+        let bytes = header;
         let mut r = Reader::new(bytes);
         if r.take(4)? != b"GGUF" {
             return Err(GgufError::BadMagic);
@@ -606,7 +637,7 @@ impl<'a> Gguf<'a> {
 
         let data_start_u64 = align_up(r.pos as u64, alignment)
             .ok_or(GgufError::InvalidConfig("general.alignment"))?;
-        if !pending.is_empty() && data_start_u64 > bytes.len() as u64 {
+        if !pending.is_empty() && data_start_u64 > file_len {
             return Err(GgufError::Truncated);
         }
         let data_start = if pending.is_empty() {
@@ -632,17 +663,20 @@ impl<'a> Gguf<'a> {
             let end = start
                 .checked_add(p.bytes)
                 .ok_or(GgufError::TensorOutOfBounds)?;
-            if end > bytes.len() as u64 {
+            if end > file_len {
                 return Err(GgufError::TensorOutOfBounds);
             }
             ranges.push((start, end));
-            let data = slice_range(bytes, start, end).ok_or(GgufError::TensorOutOfBounds)?;
+            let dims = &p.dims[..p.n_dims as usize];
+            let (data, first_row) =
+                data_of(p.name, dims, p.ty, start, end).ok_or(GgufError::TensorOutOfBounds)?;
             tensors.push(TensorInfo {
                 name: p.name,
                 dims: p.dims,
                 n_dims: p.n_dims,
                 ty: p.ty,
                 data,
+                first_row,
                 shard: 0,
                 offset: start,
             });
@@ -1004,6 +1038,9 @@ pub enum ModelArch {
     /// `granitemoe` (Granite 3.x MoE: Llama-style attention + softmax
     /// top-k MoE FFN with Granite scalar multipliers): [`GraniteMoeConfig`].
     GraniteMoe,
+    /// `lfm3` (LFM3 text: short convolutions + sliding and full attention):
+    /// [`lfm3::Lfm3Config`].
+    Lfm3,
 }
 
 impl ModelArch {
@@ -1014,6 +1051,7 @@ impl ModelArch {
             MetaValue::Str("llama") => Ok(Self::Llama),
             MetaValue::Str("qwen35") => Ok(Self::Qwen35),
             MetaValue::Str("granitemoe") => Ok(Self::GraniteMoe),
+            MetaValue::Str("lfm3") => Ok(Self::Lfm3),
             MetaValue::Str(_) => Err(GgufError::UnsupportedArchitecture),
             _ => Err(GgufError::WrongKeyType("general.architecture")),
         }
@@ -1081,6 +1119,26 @@ pub struct TensorHeader<'a> {
     pub name: &'a str,
     pub dims: [u64; 4],
     pub n_dims: u32,
+}
+
+/// Which of the two accepted forms one recurrent layer uses for a projection:
+/// the merged tensor (`Ok(false)`) or the split pair (`Ok(true)`). `has`
+/// answers for `blk.{layer}.{suffix}`. Both forms together are refused, and
+/// half of a pair (or neither form) is a missing tensor.
+pub fn qwen35_split_form(
+    has: impl Fn(&str) -> bool,
+    merged: &str,
+    first: &str,
+    second: &str,
+) -> Result<bool, GgufError> {
+    match (has(merged), has(first), has(second)) {
+        (true, false, false) => Ok(false),
+        (false, true, true) => Ok(true),
+        (true, _, _) => Err(GgufError::InvalidConfig(
+            "qwen35 merged and split tensors both present",
+        )),
+        _ => Err(GgufError::MissingTensor),
+    }
 }
 
 /// Validates `qwen35` metadata and tensor shapes without requiring the full
@@ -1339,6 +1397,18 @@ where
         .checked_mul(2)
         .ok_or(GgufError::InvalidConfig("qwen35.attention.head_count"))?;
 
+    let split_form = |layer: usize, merged: &str, first: &str, second: &str| {
+        qwen35_split_form(
+            |suffix| {
+                let mut buf = [0u8; 64];
+                layer_tensor_name(&mut buf, layer, suffix).is_some_and(|n| tensor(n).is_some())
+            },
+            merged,
+            first,
+            second,
+        )
+    };
+
     for (layer, &is_recurrent) in recurrent.iter().enumerate().take(n_layers) {
         check_vector("attn_norm.weight", layer, dim)?;
         check_vector("post_attention_norm.weight", layer, dim)?;
@@ -1346,18 +1416,38 @@ where
         check_matrix("ffn_up.weight", layer, dim, hidden_dim)?;
         check_matrix("ffn_down.weight", layer, hidden_dim, dim)?;
         if is_recurrent {
-            check_matrix("attn_qkv_gate.weight", layer, dim, qkv_gate_rows)?;
+            if split_form(
+                layer,
+                "attn_qkv_gate.weight",
+                "attn_qkv.weight",
+                "attn_gate.weight",
+            )? {
+                check_matrix("attn_qkv.weight", layer, dim, conv_channels)?;
+                check_matrix("attn_gate.weight", layer, dim, inner)?;
+            } else {
+                check_matrix("attn_qkv_gate.weight", layer, dim, qkv_gate_rows)?;
+            }
             check_matrix("ssm_conv1d.weight", layer, conv_kernel, conv_channels)?;
             check_vector("ssm_a", layer, v_heads)?;
             check_vector("ssm_dt.bias", layer, v_heads)?;
-            check_matrix(
-                "ssm_beta_alpha.weight",
+            if split_form(
                 layer,
-                dim,
-                v_heads
-                    .checked_mul(2)
-                    .ok_or(GgufError::InvalidConfig("qwen35.ssm.time_step_rank"))?,
-            )?;
+                "ssm_beta_alpha.weight",
+                "ssm_beta.weight",
+                "ssm_alpha.weight",
+            )? {
+                check_matrix("ssm_beta.weight", layer, dim, v_heads)?;
+                check_matrix("ssm_alpha.weight", layer, dim, v_heads)?;
+            } else {
+                check_matrix(
+                    "ssm_beta_alpha.weight",
+                    layer,
+                    dim,
+                    v_heads
+                        .checked_mul(2)
+                        .ok_or(GgufError::InvalidConfig("qwen35.ssm.time_step_rank"))?,
+                )?;
+            }
             check_vector("ssm_norm.weight", layer, state_size)?;
             check_matrix("ssm_out.weight", layer, inner, dim)?;
         } else {
@@ -1457,7 +1547,9 @@ impl Qwen35Config {
                 |key| g.get(key),
                 |name| g.tensor(name).map(|t| (t.dims, t.n_dims)),
             ),
-            ModelArch::Llama | ModelArch::GraniteMoe => Err(GgufError::UnsupportedArchitecture),
+            ModelArch::Llama | ModelArch::GraniteMoe | ModelArch::Lfm3 => {
+                Err(GgufError::UnsupportedArchitecture)
+            }
         }
     }
 }
@@ -2119,6 +2211,7 @@ mod tests {
     fn n_elements_is_checked_and_ranges_must_not_overlap() {
         let empty: [u8; 0] = [];
         let t = TensorInfo {
+            first_row: 0,
             name: "t",
             dims: [u64::MAX, 2, 0, 0],
             n_dims: 2,
@@ -2317,6 +2410,7 @@ mod tests {
         // Checked element count helper reports overflow instead of a value.
         let empty: [u8; 0] = [];
         let t = TensorInfo {
+            first_row: 0,
             name: "t",
             dims: [u64::MAX, 2, 0, 0],
             n_dims: 2,
@@ -3152,6 +3246,19 @@ mod tests {
         spec.recurrent = Some(vec![true, false, false]);
         spec.override_tensor = Some(("blk.2.attn_q.weight".into(), vec![1, 1]));
         let _ = parse_qwen(&spec).unwrap();
+    }
+
+    #[test]
+    fn qwen35_split_form_accepts_exactly_one_form() {
+        let form = |present: &[&str]| qwen35_split_form(|n| present.contains(&n), "m", "a", "b");
+        assert_eq!(form(&["m"]), Ok(false));
+        assert_eq!(form(&["a", "b"]), Ok(true));
+        for both in [&["m", "a"][..], &["m", "b"], &["m", "a", "b"]] {
+            assert!(matches!(form(both), Err(GgufError::InvalidConfig(_))));
+        }
+        for missing in [&[][..], &["a"], &["b"]] {
+            assert_eq!(form(missing), Err(GgufError::MissingTensor));
+        }
     }
 
     #[test]

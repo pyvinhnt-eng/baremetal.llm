@@ -1,0 +1,32 @@
+# Its own workspace: it runs only on aarch64-linux-android and is not part of
+# the root workspace. Host tests drive it against a simulated GPU.
+[workspace]
+
+[package]
+name = "kgsl-run"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+adreno = { path = "../../drivers/adreno" }
+adreno-package = { path = "../../crates/adreno-package" }
+adreno-repack = { path = "../../crates/adreno-repack" }
+compute = { path = "../../crates/compute" }
+gpu-runner = { path = "../../crates/gpu-runner", features = ["std", "vectors"] }
+kgsl = { path = "../../crates/kgsl" }
+
+[dev-dependencies]
+gpu-offload = { path = "../../crates/gpu-offload" }
+adreno = { path = "../../drivers/adreno", features = ["decode"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+panic = "abort"
+strip = true

@@ -1,20 +1,33 @@
 {
   "schema": 1,
   "files": {
+    "backends/aarch64/examples/tq1_bench.rs": {
+      "counts": {
+        "unsafe_block": 2
+      },
+      "missing_safety": {}
+    },
+    "backends/aarch64/src/kquant_low.rs": {
+      "counts": {
+        "unsafe_block": 4,
+        "unsafe_fn": 7
+      },
+      "missing_safety": {}
+    },
     "backends/aarch64/src/lib.rs": {
       "counts": {
-        "unsafe_block": 36
+        "unsafe_block": 39,
+        "unsafe_fn": 1
       },
       "missing_safety": {}
     },
     "backends/aarch64/src/neon.rs": {
       "counts": {
-        "asm": 15,
-        "unsafe_block": 251,
-        "unsafe_fn": 94
+        "asm": 17,
+        "unsafe_block": 259,
+        "unsafe_fn": 98
       },
       "missing_safety": {
-        "unsafe_block": 1,
         "unsafe_fn": 16
       }
     },
@@ -26,9 +39,24 @@
       },
       "missing_safety": {}
     },
+    "backends/aarch64/src/ternary.rs": {
+      "counts": {
+        "asm": 2,
+        "unsafe_block": 16,
+        "unsafe_fn": 14
+      },
+      "missing_safety": {}
+    },
     "backends/aarch64/src/tests.rs": {
       "counts": {
-        "unsafe_block": 4
+        "unsafe_block": 6
+      },
+      "missing_safety": {}
+    },
+    "backends/aarch64/src/tq1_bench.rs": {
+      "counts": {
+        "unsafe_block": 5,
+        "unsafe_fn": 5
       },
       "missing_safety": {}
     },
@@ -42,10 +70,28 @@
         "unsafe_fn": 4
       }
     },
+    "crates/benchmark/src/sha256.rs": {
+      "counts": {
+        "asm": 1,
+        "unsafe_block": 3,
+        "unsafe_fn": 1
+      },
+      "missing_safety": {}
+    },
     "crates/inference-core/src/lib.rs": {
       "counts": {
         "raw_ptr": 1,
         "unsafe_block": 1
+      },
+      "missing_safety": {}
+    },
+    "crates/kgsl/src/device.rs": {
+      "counts": {
+        "ffi": 1,
+        "raw_ptr": 2,
+        "unsafe_block": 7,
+        "unsafe_impl": 1,
+        "volatile": 1
       },
       "missing_safety": {}
     },
@@ -57,6 +103,13 @@
       "missing_safety": {
         "unsafe_block": 2
       }
+    },
+    "crates/spin-mutex/src/lib.rs": {
+      "counts": {
+        "unsafe_block": 2,
+        "unsafe_impl": 2
+      },
+      "missing_safety": {}
     },
     "crates/tui/src/model_host.rs": {
       "counts": {
@@ -115,7 +168,6 @@
         "volatile": 3
       },
       "missing_safety": {
-        "unsafe_block": 1,
         "unsafe_fn": 2
       }
     },
@@ -132,7 +184,7 @@
     "drivers/sm8250/src/tsens.rs": {
       "counts": {
         "unsafe_block": 5,
-        "unsafe_fn": 4,
+        "unsafe_fn": 5,
         "volatile": 2
       },
       "missing_safety": {}
@@ -189,6 +241,15 @@
       },
       "missing_safety": {}
     },
+    "kernel/src/gpu_mode.rs": {
+      "counts": {
+        "raw_ptr": 1,
+        "unsafe_block": 3,
+        "unsafe_fn": 1,
+        "unsafe_impl": 1
+      },
+      "missing_safety": {}
+    },
     "kernel/src/lib.rs": {
       "counts": {
         "asm": 3,
@@ -208,8 +269,8 @@
     },
     "kernel/src/perf_probe.rs": {
       "counts": {
-        "asm": 11,
-        "unsafe_block": 9,
+        "asm": 16,
+        "unsafe_block": 19,
         "unsafe_fn": 2
       },
       "missing_safety": {
@@ -237,7 +298,7 @@
     "kernel/src/tui_mode.rs": {
       "counts": {
         "raw_ptr": 6,
-        "unsafe_block": 11
+        "unsafe_block": 13
       },
       "missing_safety": {
         "unsafe_block": 1
@@ -262,8 +323,8 @@
     },
     "platform/alioth/src/cpufreq.rs": {
       "counts": {
-        "static_mut": 2,
-        "unsafe_block": 6,
+        "static_mut": 3,
+        "unsafe_block": 7,
         "volatile": 2
       },
       "missing_safety": {
@@ -287,6 +348,36 @@
       },
       "missing_safety": {
         "static_mut": 1
+      }
+    },
+    "platform/alioth/src/gpu/compute.rs": {
+      "counts": {
+        "asm": 1,
+        "raw_ptr": 2,
+        "unsafe_block": 6,
+        "unsafe_fn": 2
+      },
+      "missing_safety": {}
+    },
+    "platform/alioth/src/gpu/mod.rs": {
+      "counts": {
+        "asm": 2,
+        "unsafe_block": 6,
+        "unsafe_fn": 2,
+        "volatile": 1
+      },
+      "missing_safety": {
+        "unsafe_block": 1
+      }
+    },
+    "platform/alioth/src/gpu/start.rs": {
+      "counts": {
+        "asm": 3,
+        "unsafe_block": 11,
+        "volatile": 5
+      },
+      "missing_safety": {
+        "unsafe_block": 2
       }
     },
     "platform/alioth/src/memclk.rs": {
@@ -365,8 +456,8 @@
     },
     "platform/alioth/src/ufs_dsu.rs": {
       "counts": {
-        "static_mut": 5,
-        "unsafe_block": 4
+        "static_mut": 8,
+        "unsafe_block": 6
       },
       "missing_safety": {
         "static_mut": 5
@@ -401,15 +492,16 @@
     },
     "platform/alioth/src/usb/dwc3.rs": {
       "counts": {
-        "unsafe_block": 6,
-        "volatile": 6
+        "unsafe_block": 8,
+        "volatile": 8
       },
       "missing_safety": {}
     },
     "platform/alioth/src/usb/mod.rs": {
       "counts": {
-        "static_mut": 1,
-        "unsafe_block": 5,
+        "asm": 1,
+        "static_mut": 4,
+        "unsafe_block": 8,
         "volatile": 2
       },
       "missing_safety": {
@@ -448,6 +540,21 @@
       "missing_safety": {
         "unsafe_fn": 28
       }
+    },
+    "platform/hosted/src/affinity.rs": {
+      "counts": {
+        "ffi": 1,
+        "unsafe_block": 1
+      },
+      "missing_safety": {}
+    },
+    "platform/hosted/src/gpu.rs": {
+      "counts": {
+        "ffi": 1,
+        "raw_ptr": 2,
+        "unsafe_block": 5
+      },
+      "missing_safety": {}
     },
     "platform/hosted/src/lib.rs": {
       "counts": {

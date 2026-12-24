@@ -1,0 +1,19 @@
+repack: q4_0x4 0 tensors, 0 bytes, 11 ms; q8_0x4 0 tensors, 0 bytes, 11 ms
+affinity: cores [4, 5, 6, 7], 4 workers
+[220, 220, 318, 220, 220, 11, 378, 220, 11, 11, 82, 378, 68, 470, 391, 62, 318, 348, 11, 11, 82, 220, 11, 220, 220, 11, 11, 198, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 1076, 220, 11, 220, 220, 11, 198, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220, 220]
+backend: aarch64-neon-dotprod-fp16
+workers: 4
+kv_type: f32
+prefill: 32.37 tok/s (65 tokens in 2008.144 ms)
+decode: 5.71 tok/s (96 tokens in 16825.671 ms)
+ttft: 2008.689 ms
+memory: kv_cache=35708928 B scratch=25932716 B session_total=61641644 B weights=1936480128 B
+memory_ledger: weights=1936480128 B tokenizer=17145630 B metadata=2042227 B kv-cache=6291456 B recurrent-state=28311552 B conv-history=1105920 B scratch=25932716 B live=2017309629 B peak=2017309629 B
+generated_tokens: 97
+soak: t=40 s decode=5.35 tok/s (192 tokens) gpu=none
+soak: t=87 s decode=4.54 tok/s (192 tokens) gpu=none
+soak: t=135 s decode=4.53 tok/s (192 tokens) gpu=none
+soak: t=182 s decode=4.54 tok/s (192 tokens) gpu=none
+soak: t=230 s decode=4.52 tok/s (192 tokens) gpu=none
+soak: t=277 s decode=4.54 tok/s (192 tokens) gpu=none
+soak: t=304 s decode=4.08 tok/s (96 tokens) gpu=none

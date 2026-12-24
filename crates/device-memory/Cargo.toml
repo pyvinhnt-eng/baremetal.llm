@@ -1,0 +1,15 @@
+[package]
+name = "device-memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared GPU/DSP device-memory ownership, cache maintenance and SMMU page tables (Phase 26E)"
+
+[dependencies]
+backend-api.workspace = true
+
+[dev-dependencies]
+telemetry.workspace = true
+
+[lints]
+workspace = true

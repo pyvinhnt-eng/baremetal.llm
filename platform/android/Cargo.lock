@@ -3,6 +3,21 @@
 version = 4
 
 [[package]]
+name = "adreno"
+version = "0.1.0"
+
+[[package]]
+name = "adreno-package"
+version = "0.1.0"
+
+[[package]]
+name = "adreno-repack"
+version = "0.1.0"
+dependencies = [
+ "compute",
+]
+
+[[package]]
 name = "backend-aarch64"
 version = "0.1.0"
 dependencies = [
@@ -99,6 +114,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpu-offload"
+version = "0.1.0"
+dependencies = [
+ "adreno",
+ "adreno-repack",
+ "compute",
+ "gpu-runner",
+ "model-format",
+ "model-store",
+ "platform-api",
+ "spin-mutex",
+ "split-load",
+]
+
+[[package]]
+name = "gpu-runner"
+version = "0.1.0"
+dependencies = [
+ "adreno",
+ "adreno-package",
+]
+
+[[package]]
 name = "inference-core"
 version = "0.1.0"
 dependencies = [
@@ -153,6 +191,14 @@ checksum = "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264"
 dependencies = [
  "quote",
  "syn",
+]
+
+[[package]]
+name = "kgsl"
+version = "0.1.0"
+dependencies = [
+ "adreno",
+ "gpu-runner",
 ]
 
 [[package]]
@@ -221,7 +267,9 @@ dependencies = [
  "backend-scalar",
  "benchmark",
  "compute",
+ "gpu-offload",
  "inference-core",
+ "kgsl",
  "model-format",
  "model-store",
  "paged-weights",
@@ -257,6 +305,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
+]
+
+[[package]]
+name = "spin-mutex"
+version = "0.1.0"
+
+[[package]]
+name = "split-load"
+version = "0.1.0"
+dependencies = [
+ "adreno-repack",
+ "benchmark",
+ "compute",
+ "model-format",
+ "model-store",
+ "platform-api",
+ "spin-mutex",
 ]
 
 [[package]]

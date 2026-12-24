@@ -16,6 +16,7 @@ touch-transform = { path = "../touch-transform" }
 platform-api.workspace = true
 benchmark.workspace = true
 compute.workspace = true
+backend-api.workspace = true
 model-format.workspace = true
 tokenizer.workspace = true
 inference-core.workspace = true
@@ -26,6 +27,15 @@ persist.workspace = true
 [dev-dependencies]
 backend-scalar.workspace = true
 backend-aarch64.workspace = true
+# The simulated GPU of gpu-offload, for tests/gpu_sim.rs.
+gpu-offload = { path = "../gpu-offload" }
+gpu-runner = { path = "../gpu-runner", features = ["alloc"] }
+kgsl = { path = "../kgsl" }
+adreno = { path = "../../drivers/adreno", features = ["decode"] }
+adreno-package = { path = "../adreno-package" }
+adreno-repack = { path = "../adreno-repack" }
+split-load = { path = "../split-load" }
+model-store = { path = "../model-store" }
 benchcmp = { path = "../../tools/benchcmp" }
 platform-hosted = { path = "../../platform/hosted" }
 

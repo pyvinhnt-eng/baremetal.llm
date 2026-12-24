@@ -173,7 +173,7 @@ pub unsafe fn init() -> AliothBoard {
     let khz = frequency.as_ref().and_then(|f| f.current_khz(0));
     let _ = writeln!(
         ramoops,
-        "BMLLM alioth: ramoops console base=0x{:x} zone={} total_region={} format=Linux persistent_ram DBGC; touch=opt-in (bmllm.touch=probe|on)",
+        "BMLLM alioth: ramoops console base=0x{:x} zone={} total_region={} format=Linux persistent_ram DBGC; touch=bmllm.touch=probe|on|off (default on with mode=tui)",
         RAMOOPS_BASE, RAMOOPS_CONSOLE_SIZE, RAMOOPS_SIZE
     );
     let _ = writeln!(

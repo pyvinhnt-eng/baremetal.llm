@@ -44,7 +44,7 @@ fn ffn_matrices<'a>(model: &Model<'a>) -> Vec<WeightMatrix<'a>> {
                 Ok(())
             });
         }
-        Arch::GraniteMoe(_) => {}
+        Arch::GraniteMoe(_) | Arch::Lfm3(_) => {}
     }
     out
 }

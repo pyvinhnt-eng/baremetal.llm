@@ -15,6 +15,7 @@ ignore = []
 version = 2
 # Allow-list compatible with Apache-2.0 binary and source distribution.
 allow = [
+    "0BSD",
     "Apache-2.0",
     "MIT",
     "Unicode-3.0",

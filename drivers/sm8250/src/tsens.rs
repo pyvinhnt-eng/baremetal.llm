@@ -90,6 +90,20 @@ pub struct Tsens {
 }
 
 impl Tsens {
+    /// A controller whose version [`Tsens::new`] has already accepted: the
+    /// register cannot change, so it is not read again.
+    ///
+    /// # Safety
+    ///
+    /// [`Tsens::new`] returned `Ok` for these arguments earlier.
+    pub const unsafe fn checked(tm_base: usize, srot_base: usize, sensors: u8) -> Self {
+        Self {
+            tm_base,
+            srot_base,
+            sensors,
+        }
+    }
+
     /// Binds a controller after validating the v2 hardware version register.
     ///
     /// # Safety
@@ -172,21 +186,27 @@ impl Tsens {
     /// the controller is not enabled, data is not ready, or the sensor's
     /// VALID bit is clear.
     pub fn read_sensor(&self, id: u8) -> Option<i32> {
+        self.read_sensor_counted(id).0
+    }
+
+    /// [`Tsens::read_sensor`], and how often it had to read again because no
+    /// sample was there.
+    pub fn read_sensor_counted(&self, id: u8) -> (Option<i32>, u32) {
         if id >= self.sensors || !self.enabled() {
-            return None;
+            return (None, 0);
         }
         // TRDY and a sensor's VALID bit read 0 briefly while a measurement
         // updates (the mainline Linux TSENS driver re-reads VALID until set);
         // retry both a bounded number of times (~1 us per MMIO pair).
-        for _ in 0..VALID_RETRIES {
+        for again in 0..VALID_RETRIES as u32 {
             if self.ready() {
                 if let Some(t) = decode_status(self.read_tm(TM_SN_STATUS + id as usize * 4)) {
-                    return Some(t);
+                    return (Some(t), again);
                 }
             }
             core::hint::spin_loop();
         }
-        None
+        (None, VALID_RETRIES as u32)
     }
 
     /// Hottest reading among `ids` when every selected sensor has a plausible

@@ -764,7 +764,26 @@ pub fn render_telemetry_panel(app: &App, canvas: &mut Canvas, layout: &Layout, r
         h: rect.h.saturating_sub(4),
     };
     let fh = layout.font_h;
-    if inner.h >= fh.saturating_mul(2) {
+    if inner.h >= fh.saturating_mul(4) {
+        let cols = (inner.w / layout.font_w.max(1)).max(1);
+        let line = super::chat::detail_line(app, cols as usize);
+        let at = (inner.x, inner.y);
+        draw_text(
+            canvas,
+            layout,
+            at,
+            cols,
+            &line,
+            theme.text_dim,
+            theme.surface,
+        );
+        let graphs = Rect {
+            y: inner.y.saturating_add(fh),
+            h: inner.h - fh,
+            ..inner
+        };
+        sparkline_grid(app, canvas, layout, graphs, 2, theme.surface);
+    } else if inner.h >= fh.saturating_mul(2) {
         sparkline_grid(app, canvas, layout, inner, 2, theme.surface);
     } else if inner.h > 0 {
         let line = fit_fields(
@@ -799,6 +818,7 @@ fn platform_lines(app: &App) -> Vec<String> {
     let f = p.cpu_features;
     let mut lines = Vec::new();
     lines.push(String::from("OVERVIEW"));
+    lines.extend(app.web_line.clone());
     lines.push(format!(
         "device: {}  env: {}",
         p.device,
@@ -1118,6 +1138,7 @@ fn diagnostics_lines(app: &App) -> Vec<String> {
     lines
 }
 
+#[derive(Debug)]
 enum OverviewKind {
     Text(String),
     Tile {
@@ -1135,6 +1156,7 @@ enum OverviewKind {
     },
 }
 
+#[derive(Debug)]
 struct OverviewItem {
     x: u32,
     y: i64,
@@ -1143,6 +1165,22 @@ struct OverviewItem {
     fg: u32,
     bg: u32,
     kind: OverviewKind,
+}
+
+/// Everything the current System view draws from telemetry, as text: equal
+/// signatures mean an identical picture. `None` for views with other sources.
+pub(crate) fn shown_text(app: &App, layout: &Layout) -> Option<String> {
+    let body = layout.content_rect();
+    match app.system_view {
+        SystemView::Overview => Some(format!(
+            "{:?}{:?}",
+            overview_visible_items(app, layout, app.system_scroll).1,
+            // The sparklines.
+            app.history
+        )),
+        SystemView::Diagnostics => Some(format!("{:?}{body:?}", diagnostics_lines(app))),
+        _ => None,
+    }
 }
 
 fn wrap_lines(lines: &[String], max_cols: u32) -> Vec<String> {

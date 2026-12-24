@@ -1,0 +1,18 @@
+cpu 1 4.95 3570047664 
+cpu-fast4 1 5.77 3570047664 
+share50 1 6.96 3570047664 off=false
+share50-fast4 1 7.41 3570047664 off=false
+share60-fast4 1 6.96 3570047664 off=false
+share60-fast3 1 6.09 3570047664 off=false
+cpu 2 4.94 3570047664 
+cpu-fast4 2 5.78 3570047664 
+share50 2 6.70 3570047664 off=false
+share50-fast4 2 7.35 3570047664 off=false
+share60-fast4 2 6.86 3570047664 off=false
+share60-fast3 2 6.10 3570047664 off=false
+cpu 3 5.07 3570047664 
+cpu-fast4 3 5.76 3570047664 
+share50 3 6.61 3570047664 off=false
+share50-fast4 3 7.26 3570047664 off=false
+share60-fast4 3 6.81 3570047664 off=false
+share60-fast3 3 5.95 3570047664 off=false

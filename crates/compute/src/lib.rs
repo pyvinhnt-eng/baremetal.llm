@@ -18,6 +18,10 @@
 //!   integer partials exact in i32 and use the canonical no-FMA f32 order of
 //!   `docs/phase21/k-quants.md` §3.1. `is_q8_activated` remains false for
 //!   these types: callers must select [`ActivationKind::Q8_K`].
+//! * `Q2_K` / `Q3_K` / `TQ1_0` weights also pair with `Q8_K` activations.
+//!   Dequantization and dot products follow GGML's generic (non-SIMD)
+//!   reference bit for bit, with no FMA; each type has its own f32 order
+//!   (see `backend-scalar` and `docs/phase24/CONTRACT.md`).
 //! * [`Backend::matmul`] (batched matvec) has the same numerical semantics
 //!   per token row as `matvec`: integer block sums are exact and only f32
 //!   accumulation order may differ, with the same per-backend tolerances as
@@ -33,6 +37,7 @@
 use core::ops::Range;
 
 pub mod f16;
+pub mod hadamard;
 pub mod math;
 pub mod timing;
 
@@ -63,6 +68,15 @@ pub enum GgmlType {
     /// K-quant 6-bit signed-scale super-block ([`Q6_K_BLOCK_BYTES`] bytes);
     /// pairs with [`ActivationKind::Q8_K`].
     Q6_K,
+    /// K-quant 2-bit affine super-block ([`Q2_K_BLOCK_BYTES`] bytes); pairs
+    /// with [`ActivationKind::Q8_K`].
+    Q2_K,
+    /// K-quant 3-bit signed-scale super-block ([`Q3_K_BLOCK_BYTES`] bytes);
+    /// pairs with [`ActivationKind::Q8_K`].
+    Q3_K,
+    /// Ternary super-block ([`TQ1_0_BLOCK_BYTES`] bytes); pairs with
+    /// [`ActivationKind::Q8_K`].
+    TQ1_0,
 }
 
 /// Quantized activation layout consumed by a weight type.
@@ -85,7 +99,10 @@ impl GgmlType {
     /// Whether matvec/matmul over this type consume Q8_K-quantized
     /// activations (`QK_K = 256` super-blocks).
     pub const fn is_q8_k_activated(self) -> bool {
-        matches!(self, Self::Q4_K | Self::Q5_K | Self::Q6_K)
+        matches!(
+            self,
+            Self::Q4_K | Self::Q5_K | Self::Q6_K | Self::Q2_K | Self::Q3_K | Self::TQ1_0
+        )
     }
     /// Quantized activation layout paired with this weight type, or `None`
     /// for F32/F16 weights.
@@ -93,7 +110,9 @@ impl GgmlType {
         match self {
             Self::F32 | Self::F16 => None,
             Self::Q4_0 | Self::Q8_0 | Self::Q4_0x4 | Self::Q8_0x4 => Some(ActivationKind::Q8_0),
-            Self::Q4_K | Self::Q5_K | Self::Q6_K => Some(ActivationKind::Q8_K),
+            Self::Q4_K | Self::Q5_K | Self::Q6_K | Self::Q2_K | Self::Q3_K | Self::TQ1_0 => {
+                Some(ActivationKind::Q8_K)
+            }
         }
     }
     /// Maps a GGUF `ggml_type` id; `None` for unsupported types.
@@ -103,9 +122,12 @@ impl GgmlType {
             1 => Some(Self::F16),
             2 => Some(Self::Q4_0),
             8 => Some(Self::Q8_0),
+            10 => Some(Self::Q2_K),
+            11 => Some(Self::Q3_K),
             12 => Some(Self::Q4_K),
             13 => Some(Self::Q5_K),
             14 => Some(Self::Q6_K),
+            34 => Some(Self::TQ1_0),
             _ => None,
         }
     }
@@ -119,6 +141,9 @@ impl GgmlType {
             Self::Q4_K => 12,
             Self::Q5_K => 13,
             Self::Q6_K => 14,
+            Self::Q2_K => 10,
+            Self::Q3_K => 11,
+            Self::TQ1_0 => 34,
         }
     }
     pub const fn name(self) -> &'static str {
@@ -132,6 +157,9 @@ impl GgmlType {
             Self::Q4_K => "Q4_K",
             Self::Q5_K => "Q5_K",
             Self::Q6_K => "Q6_K",
+            Self::Q2_K => "Q2_K",
+            Self::Q3_K => "Q3_K",
+            Self::TQ1_0 => "TQ1_0",
         }
     }
     /// Elements per block.
@@ -139,7 +167,7 @@ impl GgmlType {
         match self {
             Self::F32 | Self::F16 => 1,
             Self::Q4_0 | Self::Q8_0 | Self::Q4_0x4 | Self::Q8_0x4 => QK,
-            Self::Q4_K | Self::Q5_K | Self::Q6_K => QK_K,
+            Self::Q4_K | Self::Q5_K | Self::Q6_K | Self::Q2_K | Self::Q3_K | Self::TQ1_0 => QK_K,
         }
     }
     /// Bytes per block.
@@ -152,6 +180,9 @@ impl GgmlType {
             Self::Q4_K => Q4_K_BLOCK_BYTES,
             Self::Q5_K => Q5_K_BLOCK_BYTES,
             Self::Q6_K => Q6_K_BLOCK_BYTES,
+            Self::Q2_K => Q2_K_BLOCK_BYTES,
+            Self::Q3_K => Q3_K_BLOCK_BYTES,
+            Self::TQ1_0 => TQ1_0_BLOCK_BYTES,
         }
     }
     /// Bytes for one row of `n` elements; `None` if `n` is not a whole
@@ -183,6 +214,14 @@ pub const Q4_K_BLOCK_BYTES: usize = 2 * 2 + K_SCALE_SIZE + QK_K / 2;
 pub const Q5_K_BLOCK_BYTES: usize = 2 * 2 + K_SCALE_SIZE + QK_K / 8 + QK_K / 2;
 /// `Q6_K`: `u8 ql[128]`, `u8 qh[64]`, `i8 scales[16]`, `f16 d`.
 pub const Q6_K_BLOCK_BYTES: usize = QK_K / 2 + QK_K / 4 + QK_K / 16 + 2;
+/// `Q2_K`: `u8 scales[16]` (low nibble scale, high nibble min), `u8 qs[64]`,
+/// `f16 d`, `f16 dmin`.
+pub const Q2_K_BLOCK_BYTES: usize = QK_K / 16 + QK_K / 4 + 2 * 2;
+/// `Q3_K`: `u8 hmask[32]`, `u8 qs[64]`, `u8 scales[12]`, `f16 d`.
+pub const Q3_K_BLOCK_BYTES: usize = QK_K / 8 + QK_K / 4 + K_SCALE_SIZE + 2;
+/// `TQ1_0`: `u8 qs[48]` (5 trits per byte), `u8 qh[4]` (4 trits per byte),
+/// `f16 d`.
+pub const TQ1_0_BLOCK_BYTES: usize = 48 + 4 + 2;
 /// `Q8_K` activation super-block: `f32 d`, `i8 qs[256]`, `i16 bsums[16]`.
 pub const Q8_K_BLOCK_BYTES: usize = 4 + QK_K + 16 * 2;
 
@@ -200,14 +239,76 @@ pub fn get_scale_min_k4(j: usize, q: &[u8]) -> (u8, u8) {
     }
 }
 
+/// Unpacks the 16 six-bit scales of a `Q3_K` block from its 12 packed bytes.
+/// Bytes `0..8` carry the low nibbles; bytes `8..12` carry two high bits for
+/// each of four scales.
+#[inline]
+pub fn q3_k_scales(packed: &[u8]) -> [u8; 16] {
+    assert!(packed.len() >= K_SCALE_SIZE);
+    let mut s = [0u8; 16];
+    for j in 0..4 {
+        let h = packed[8 + j];
+        s[j] = (packed[j] & 0x0F) | ((h & 3) << 4);
+        s[4 + j] = (packed[4 + j] & 0x0F) | (((h >> 2) & 3) << 4);
+        s[8 + j] = (packed[j] >> 4) | (((h >> 4) & 3) << 4);
+        s[12 + j] = (packed[4 + j] >> 4) | (((h >> 6) & 3) << 4);
+    }
+    s
+}
+
+/// The 256 signed quants of a `Q3_K` block in element order, each in `-4..=3`
+/// (two bits of `qs` minus four unless the `hmask` bit is set).
+#[inline]
+pub fn q3_k_quants(block: &[u8]) -> [i8; QK_K] {
+    assert!(block.len() >= Q3_K_BLOCK_BYTES);
+    let hmask = &block[..QK_K / 8];
+    let qs = &block[QK_K / 8..QK_K / 8 + QK_K / 4];
+    let mut out = [0i8; QK_K];
+    for (n, o) in out.iter_mut().enumerate() {
+        let low = (qs[(n / 128) * 32 + n % 32] >> (2 * ((n / 32) % 4))) & 3;
+        let high = hmask[n % 32] & (1 << (n / 32)) != 0;
+        *o = low as i8 - if high { 0 } else { 4 };
+    }
+    out
+}
+
+/// Trit `n` (most significant first) of a `TQ1_0` byte, in `-1..=1`.
+#[inline]
+fn trit(byte: u8, n: usize) -> i8 {
+    const POW3: [u8; 5] = [1, 3, 9, 27, 81];
+    let q = byte.wrapping_mul(POW3[n]);
+    ((u16::from(q) * 3) >> 8) as i8 - 1
+}
+
+/// The 256 trits of a `TQ1_0` block in element order.
+#[inline]
+pub fn tq1_0_trits(block: &[u8]) -> [i8; QK_K] {
+    assert!(block.len() >= TQ1_0_BLOCK_BYTES);
+    let qs = &block[..48];
+    let qh = &block[48..52];
+    let mut out = [0i8; QK_K];
+    for (r, o) in out.iter_mut().enumerate() {
+        *o = if r < 160 {
+            trit(qs[r % 32], r / 32)
+        } else if r < 240 {
+            trit(qs[32 + (r - 160) % 16], (r - 160) / 16)
+        } else {
+            trit(qh[(r - 240) % 4], (r - 240) / 4)
+        };
+    }
+    out
+}
+
 /// Row-major 2-D weight matrix, `rows × cols`, viewed zero-copy from a model.
 #[derive(Clone, Copy, Debug)]
 pub struct WeightMatrix<'a> {
     ty: GgmlType,
     rows: usize,
     cols: usize,
-    /// `rows * ty.row_bytes(cols)` bytes, GGML layout.
+    /// Rows `first .. rows`, `ty.row_bytes(cols)` bytes each, GGML layout.
     data: &'a [u8],
+    /// Rows before this one are not in host memory ([`WeightMatrix::held`]).
+    first: usize,
 }
 
 impl<'a> WeightMatrix<'a> {
@@ -222,7 +323,59 @@ impl<'a> WeightMatrix<'a> {
             rows,
             cols,
             data,
+            first: 0,
         })
+    }
+    /// A matrix of which only rows `first .. rows` are in host memory, the
+    /// others being somewhere else (a GPU's copy). No kernel can read it:
+    /// [`WeightMatrix::data`] and the row accessors panic. A backend that knows
+    /// about it computes rows through [`WeightMatrix::part`]. Interleaved
+    /// types are refused.
+    pub fn held(
+        ty: GgmlType,
+        rows: usize,
+        cols: usize,
+        first: usize,
+        data: &'a [u8],
+    ) -> Option<Self> {
+        if first == 0 {
+            return Self::new(ty, rows, cols, data);
+        }
+        if ty == GgmlType::Q4_0x4 || ty == GgmlType::Q8_0x4 {
+            return None;
+        }
+        let rb = ty.row_bytes(cols)?;
+        if rows.checked_sub(first)?.checked_mul(rb)? != data.len() {
+            return None;
+        }
+        Some(Self {
+            ty,
+            rows,
+            cols,
+            data,
+            first,
+        })
+    }
+    /// The first row in host memory; 0 for a whole matrix.
+    pub const fn first_held(&self) -> usize {
+        self.first
+    }
+    /// The bytes in host memory: rows [`WeightMatrix::first_held`] on.
+    pub const fn held_data(&self) -> &'a [u8] {
+        self.data
+    }
+    /// Rows `rows` as a whole matrix of their own; `None` if some are not in
+    /// host memory, or the type is interleaved.
+    pub fn part(&self, rows: core::ops::Range<usize>) -> Option<WeightMatrix<'a>> {
+        if self.ty == GgmlType::Q4_0x4 || self.ty == GgmlType::Q8_0x4 {
+            return None;
+        }
+        if rows.start < self.first || rows.end > self.rows || rows.start > rows.end {
+            return None;
+        }
+        let rb = self.row_bytes();
+        let data = &self.data[(rows.start - self.first) * rb..(rows.end - self.first) * rb];
+        WeightMatrix::new(self.ty, rows.len(), self.cols, data)
     }
     /// Weight element type.
     pub const fn ty(&self) -> GgmlType {
@@ -236,8 +389,13 @@ impl<'a> WeightMatrix<'a> {
     pub const fn cols(&self) -> usize {
         self.cols
     }
-    /// Raw GGML-layout weight bytes (`rows * ty.row_bytes(cols)`).
+    /// Raw GGML-layout weight bytes (`rows * ty.row_bytes(cols)`). Panics for
+    /// a partly held matrix, so that no kernel reads it as a whole one.
     pub const fn data(&self) -> &'a [u8] {
+        assert!(
+            self.first == 0,
+            "WeightMatrix::data on a partly held matrix"
+        );
         self.data
     }
     pub fn row_bytes(&self) -> usize {
@@ -255,7 +413,7 @@ impl<'a> WeightMatrix<'a> {
             self.ty.name()
         );
         let rb = self.row_bytes();
-        &self.data[r * rb..(r + 1) * rb]
+        &self.data()[r * rb..(r + 1) * rb]
     }
 
     /// Block `b` of row `r` in GGUF `Q4_0` byte layout, for `Q4_0` and
@@ -267,21 +425,21 @@ impl<'a> WeightMatrix<'a> {
         match self.ty {
             GgmlType::Q4_0 => {
                 let o = r * rb + b * Q4_0_BLOCK_BYTES;
-                out.copy_from_slice(&self.data[o..o + Q4_0_BLOCK_BYTES]);
+                out.copy_from_slice(&self.data()[o..o + Q4_0_BLOCK_BYTES]);
             }
             GgmlType::Q4_0x4 => {
                 let groups = self.rows / 4;
                 if r >= groups * 4 {
                     // Tail rows keep the GGUF layout after the groups.
                     let o = r * rb + b * Q4_0_BLOCK_BYTES;
-                    out.copy_from_slice(&self.data[o..o + Q4_0_BLOCK_BYTES]);
+                    out.copy_from_slice(&self.data()[o..o + Q4_0_BLOCK_BYTES]);
                 } else {
                     let (g, i) = (r / 4, r % 4);
                     let o = g * 4 * rb + b * Q4_0X4_GROUP_BLOCK_BYTES;
-                    out[..2].copy_from_slice(&self.data[o + 2 * i..o + 2 * i + 2]);
+                    out[..2].copy_from_slice(&self.data()[o + 2 * i..o + 2 * i + 2]);
                     for k in 0..4 {
                         for j in 0..4 {
-                            out[2 + 4 * k + j] = self.data[o + 8 + 16 * k + 4 * i + j] ^ 0x88;
+                            out[2 + 4 * k + j] = self.data()[o + 8 + 16 * k + 4 * i + j] ^ 0x88;
                         }
                     }
                 }
@@ -300,21 +458,21 @@ impl<'a> WeightMatrix<'a> {
         match self.ty {
             GgmlType::Q8_0 => {
                 let o = r * rb + b * Q8_0_BLOCK_BYTES;
-                out.copy_from_slice(&self.data[o..o + Q8_0_BLOCK_BYTES]);
+                out.copy_from_slice(&self.data()[o..o + Q8_0_BLOCK_BYTES]);
             }
             GgmlType::Q8_0x4 => {
                 let groups = self.rows / 4;
                 if r >= groups * 4 {
                     // Tail rows keep the GGUF layout after the groups.
                     let o = r * rb + b * Q8_0_BLOCK_BYTES;
-                    out.copy_from_slice(&self.data[o..o + Q8_0_BLOCK_BYTES]);
+                    out.copy_from_slice(&self.data()[o..o + Q8_0_BLOCK_BYTES]);
                 } else {
                     let (g, i) = (r / 4, r % 4);
                     let o = g * 4 * rb + b * Q8_0X4_GROUP_BLOCK_BYTES;
-                    out[..2].copy_from_slice(&self.data[o + 2 * i..o + 2 * i + 2]);
+                    out[..2].copy_from_slice(&self.data()[o + 2 * i..o + 2 * i + 2]);
                     for k in 0..8 {
                         for j in 0..4 {
-                            out[2 + 4 * k + j] = self.data[o + 8 + 16 * k + 4 * i + j];
+                            out[2 + 4 * k + j] = self.data()[o + 8 + 16 * k + 4 * i + j];
                         }
                     }
                 }
@@ -479,13 +637,23 @@ pub fn repack_q8_0x4(
 /// An activation vector prepared for a matvec. `q8` holds `x` quantized to
 /// `Q8_0` (`cols / 32` blocks) and must be present for `Q8_0`/`Q4_0`/`Q4_0x4`/`Q8_0x4`
 /// weights; `q8_k` holds `x` quantized to `Q8_K` (`cols / 256` super-blocks)
-/// and must be present for `Q4_K`/`Q5_K`/`Q6_K` weights. Quantize once per
+/// and must be present for K-family weights
+/// ([`GgmlType::is_q8_k_activated`]). Quantize once per
 /// vector, then share across rows/workers.
 #[derive(Clone, Copy, Debug)]
 pub struct Activation<'a> {
     pub f32: &'a [f32],
     pub q8: Option<&'a [u8]>,
     pub q8_k: Option<&'a [u8]>,
+}
+
+/// What a session is doing, for backends whose choice of device depends on it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    /// A prompt chunk, or a speculative verification batch.
+    Prefill,
+    /// One generated token.
+    Decode,
 }
 
 /// Hot-path kernels. Every implementation must be numerically equivalent to
@@ -497,6 +665,61 @@ pub trait Backend: Sync {
     /// Stable identifier recorded in benchmark output, e.g. `"scalar"`,
     /// `"aarch64-neon-dotprod"`.
     fn name(&self) -> &'static str;
+
+    /// The calls that follow belong to `phase`. Only where each matmul runs
+    /// may depend on it, never its result: no state is moved between phases.
+    fn begin_phase(&self, _phase: Phase) {}
+
+    /// Whether `matmul` should get all rows of `w` in one call from the
+    /// dispatching thread instead of row ranges from the worker pool: true
+    /// for a backend that runs `w` on an accelerator.
+    fn takes_whole(&self, _w: &WeightMatrix<'_>) -> bool {
+        false
+    }
+
+    /// Whether an accelerator takes part of the rows of `w`: the dispatching
+    /// thread then uses [`Self::start_matmul`].
+    fn shares(&self, _w: &WeightMatrix<'_>) -> bool {
+        false
+    }
+
+    /// True when results written since the last [`Self::begin_phase`] may be
+    /// wrong or missing, because rows of a matrix could not be computed. A
+    /// matmul returns nothing, so whoever runs a model asks after each step
+    /// and uses none of it: no logits, keys, values or state.
+    ///
+    /// Without a default, so that no wrapper can forget to pass it on.
+    fn lost(&self) -> bool;
+
+    /// Start computing rows `0..n` of this `matmul` on an accelerator, without
+    /// waiting, and return `n` (0: nothing was started). The caller computes
+    /// rows `n..` and then calls [`Self::finish_matmul`] with the same
+    /// arguments, once.
+    fn start_matmul(
+        &self,
+        _w: &WeightMatrix<'_>,
+        _x: &[f32],
+        _xq: Option<&[u8]>,
+        _xq_k: Option<&[u8]>,
+        _tokens: usize,
+    ) -> usize {
+        0
+    }
+
+    /// Wait for the rows of [`Self::start_matmul`] and write them into `out`,
+    /// which holds all `tokens * w.rows()` results, token by token. False:
+    /// nothing was written and the caller must compute those rows.
+    fn finish_matmul(
+        &self,
+        _w: &WeightMatrix<'_>,
+        _x: &[f32],
+        _xq: Option<&[u8]>,
+        _xq_k: Option<&[u8]>,
+        _tokens: usize,
+        _out: &mut [f32],
+    ) -> bool {
+        false
+    }
 
     /// `out[i] = Σ_c W[rows.start + i, c] · x[c]` for every row in `rows`.
     /// Panics if `out.len() != rows.len()`, `rows.end > w.rows()`,
@@ -575,7 +798,8 @@ pub trait Backend: Sync {
     /// `x` is `tokens × w.cols()` row-major. `xq` is required for Q8_0-
     /// activated weights (`Q4_0`/`Q8_0`/`Q4_0x4`/`Q8_0x4`) and holds `tokens`
     /// consecutive Q8_0 rows (`w.cols() / 32 * Q8_0_BLOCK_BYTES` bytes each);
-    /// `xq_k` is required for Q8_K-activated weights (`Q4_K`/`Q5_K`/`Q6_K`)
+    /// `xq_k` is required for Q8_K-activated weights
+    /// ([`GgmlType::is_q8_k_activated`])
     /// and holds `tokens` consecutive Q8_K rows (`w.cols() / 256 *
     /// Q8_K_BLOCK_BYTES` bytes each). Both are ignored for F32/F16. `out` is
     /// `tokens × rows.len()` row-major. Panics on any shape mismatch
@@ -1008,6 +1232,61 @@ pub fn dequantize_row_q6_k(src: &[u8], out: &mut [f32]) {
     }
 }
 
+/// Dequantizes `Q2_K` blocks (GGML `dequantize_row_q2_K` operation order).
+pub fn dequantize_row_q2_k(src: &[u8], out: &mut [f32]) {
+    assert_eq!(out.len() % QK_K, 0);
+    assert_eq!(src.len(), out.len() / QK_K * Q2_K_BLOCK_BYTES);
+    for (blk, o) in src
+        .chunks_exact(Q2_K_BLOCK_BYTES)
+        .zip(out.chunks_exact_mut(QK_K))
+    {
+        let scales = &blk[..16];
+        let qs = &blk[16..80];
+        let d = f16::f16_to_f32(u16::from_le_bytes([blk[80], blk[81]]));
+        let min = f16::f16_to_f32(u16::from_le_bytes([blk[82], blk[83]]));
+        for (n, v) in o.iter_mut().enumerate() {
+            let sc = scales[n / 16];
+            let q = (qs[(n / 128) * 32 + n % 32] >> (2 * ((n / 32) % 4))) & 3;
+            let dl = d * f32::from(sc & 0x0F);
+            let ml = min * f32::from(sc >> 4);
+            *v = dl * f32::from(q) - ml;
+        }
+    }
+}
+
+/// Dequantizes `Q3_K` blocks (GGML `dequantize_row_q3_K` operation order).
+pub fn dequantize_row_q3_k(src: &[u8], out: &mut [f32]) {
+    assert_eq!(out.len() % QK_K, 0);
+    assert_eq!(src.len(), out.len() / QK_K * Q3_K_BLOCK_BYTES);
+    for (blk, o) in src
+        .chunks_exact(Q3_K_BLOCK_BYTES)
+        .zip(out.chunks_exact_mut(QK_K))
+    {
+        let scales = q3_k_scales(&blk[96..108]);
+        let quants = q3_k_quants(blk);
+        let d = f16::f16_to_f32(u16::from_le_bytes([blk[108], blk[109]]));
+        for (n, v) in o.iter_mut().enumerate() {
+            let dl = d * f32::from(i16::from(scales[n / 16]) - 32);
+            *v = dl * f32::from(quants[n]);
+        }
+    }
+}
+
+/// Dequantizes `TQ1_0` blocks (GGML `dequantize_row_tq1_0` operation order).
+pub fn dequantize_row_tq1_0(src: &[u8], out: &mut [f32]) {
+    assert_eq!(out.len() % QK_K, 0);
+    assert_eq!(src.len(), out.len() / QK_K * TQ1_0_BLOCK_BYTES);
+    for (blk, o) in src
+        .chunks_exact(TQ1_0_BLOCK_BYTES)
+        .zip(out.chunks_exact_mut(QK_K))
+    {
+        let d = f16::f16_to_f32(u16::from_le_bytes([blk[52], blk[53]]));
+        for (v, t) in o.iter_mut().zip(tq1_0_trits(blk)) {
+            *v = f32::from(t) * d;
+        }
+    }
+}
+
 /// Dequantizes one row of `n` elements of type `ty` into `out`.
 pub fn dequantize_row(ty: GgmlType, src: &[u8], out: &mut [f32]) {
     let n = out.len();
@@ -1049,6 +1328,9 @@ pub fn dequantize_row(ty: GgmlType, src: &[u8], out: &mut [f32]) {
         GgmlType::Q4_K => dequantize_row_q4_k(src, out),
         GgmlType::Q5_K => dequantize_row_q5_k(src, out),
         GgmlType::Q6_K => dequantize_row_q6_k(src, out),
+        GgmlType::Q2_K => dequantize_row_q2_k(src, out),
+        GgmlType::Q3_K => dequantize_row_q3_k(src, out),
+        GgmlType::TQ1_0 => dequantize_row_tq1_0(src, out),
     }
 }
 

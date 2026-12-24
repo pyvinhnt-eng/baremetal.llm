@@ -2,8 +2,8 @@ use persist::codec::{frame, Kind, MAGIC};
 use persist::testing::{CorruptingStore, CrashOutcome, Damage, MemStore};
 use persist::{
     BenchSummary, ConversationRecord, InferenceSettings, IssueKind, LogLevel, LogRecord, Message,
-    ModelSelection, ModelSource, PersistError, Quotas, Role, Store, UiPrefs, BENCH_DIR, LOG_DIR,
-    PREFS_PATH, QUARANTINE_DIR, ROOT, SETTINGS_PATH,
+    ModelSelection, ModelSource, PersistError, Quotas, RamStore, Role, Store, UiPrefs, BENCH_DIR,
+    LOG_DIR, PREFS_PATH, QUARANTINE_DIR, ROOT, SETTINGS_PATH,
 };
 use storage_api::{FileStore, StorageError};
 
@@ -32,6 +32,8 @@ fn conversation(id: u32, title: &str) -> ConversationRecord {
                 token_ids: vec![268_435_456, u32::MAX],
             },
         ],
+        tokens_saved: true,
+        template_tokens: vec![5, 300],
     }
 }
 
@@ -271,7 +273,7 @@ fn read_only_and_full_quarantine_keep_original_bytes() {
 }
 
 #[test]
-fn quotas_leave_conversations_and_settings_intact() {
+fn a_refused_save_leaves_conversations_and_settings_intact() {
     let chat = conversation(1, "short");
     let chat_size = chat.encode().unwrap().len();
     let mut files = MemStore::default();
@@ -282,7 +284,7 @@ fn quotas_leave_conversations_and_settings_intact() {
         store.save_conversation(&chat).unwrap();
     }
     let count_limit = Quotas {
-        conversation_files: 1,
+        conversation_files: 0,
         ..Quotas::default()
     };
     let file_limit = Quotas {
@@ -320,6 +322,107 @@ fn quotas_leave_conversations_and_settings_intact() {
     let mut store = Store::open(&mut files, Quotas::default());
     assert!(store.save_settings(&modified).unwrap_err().is_quota());
     assert_eq!(store.load_settings(), Ok(Some(settings)));
+}
+
+#[test]
+fn a_full_history_drops_the_chat_changed_longest_ago() {
+    let chat = |id, updated| ConversationRecord {
+        updated,
+        ..conversation(id, "chat")
+    };
+    let size = chat(1, 1).encode().unwrap().len();
+    let ids = |store: &mut Store<'_>| -> Vec<u32> {
+        let list = store.list_conversations().unwrap();
+        list.iter().map(|c| c.id).collect()
+    };
+    for quotas in [
+        Quotas {
+            conversation_files: 3,
+            ..Quotas::default()
+        },
+        Quotas {
+            conversations_total_bytes: 3 * size,
+            ..Quotas::default()
+        },
+    ] {
+        let mut files = MemStore::default();
+        let mut store = Store::open(&mut files, quotas);
+        for (id, updated) in [(1, 30), (2, 10), (3, 20)] {
+            store.save_conversation(&chat(id, updated)).unwrap();
+        }
+        // Not by number: 2 was changed longest ago.
+        store.save_conversation(&chat(4, 40)).unwrap();
+        assert_eq!(ids(&mut store), [1, 3, 4]);
+        // Saving a chat again removes nothing.
+        store.save_conversation(&chat(3, 50)).unwrap();
+        assert_eq!(ids(&mut store), [1, 3, 4]);
+        // The open chat stays although it is the oldest.
+        store
+            .save_conversation_keeping(&chat(5, 60), Some(1))
+            .unwrap();
+        assert_eq!(ids(&mut store), [1, 3, 5]);
+        assert_eq!(store.list_conversations().unwrap()[0].messages, 3);
+        // A newer build's record is never removed.
+        drop(store);
+        let newer = frame(Kind::Conversation, 99, b"future").unwrap();
+        for id in [1, 3] {
+            files
+                .write_atomic(&format!("bmllm/conv/c{id:08x}.bin"), &newer)
+                .unwrap();
+        }
+        let mut store = Store::open(
+            &mut files,
+            Quotas {
+                conversation_files: 3,
+                ..Quotas::default()
+            },
+        );
+        store.save_conversation(&chat(6, 70)).unwrap();
+        assert_eq!(ids(&mut store), [6]);
+        assert!(files.size("bmllm/conv/c00000001.bin").is_ok());
+    }
+}
+
+#[test]
+fn a_version_1_chat_opens_without_its_tokens() {
+    let chat = conversation(1, "old");
+    let v2 = chat.encode().unwrap();
+    // Version 1 ended after the messages: drop the flag, the count and the
+    // three bytes of the two template tokens.
+    let payload = &v2[persist::codec::HEADER_LEN..v2.len() - 4];
+    let v1 = frame(Kind::Conversation, 1, &payload[..payload.len() - 5]).unwrap();
+    let old = ConversationRecord::decode(&v1).unwrap();
+    assert!(!old.tokens_saved && old.template_tokens.is_empty());
+    assert_eq!(old.messages, chat.messages);
+}
+
+#[test]
+fn the_ram_store_is_bounded_and_replaces_whole_files() {
+    let mut files = RamStore::new(1000);
+    assert_eq!(files.write_atomic("a/b", b"x"), Err(StorageError::NotFound));
+    files.create_dir_all("a").unwrap();
+    files.write_atomic("a/b", &[1; 600]).unwrap();
+    // Both generations count while a file is replaced.
+    assert_eq!(
+        files.write_atomic("a/b", &[2; 600]),
+        Err(StorageError::QuotaExceeded)
+    );
+    assert_eq!(files.read_all("a/b").unwrap(), [1; 600]);
+    files.write_atomic("a/b", &[2; 300]).unwrap();
+    assert_eq!(files.info().free_bytes, Some(700));
+    assert_eq!(files.list("a").unwrap().len(), 1);
+    assert_eq!(files.write_atomic("a", b"x"), Err(StorageError::BadPath));
+    assert_eq!(files.create_dir_all("a/b"), Err(StorageError::BadPath));
+    files.remove("a/b").unwrap();
+    assert_eq!(files.remove("a/b"), Err(StorageError::NotFound));
+    assert_eq!(files.info().free_bytes, Some(1000));
+    // The typed store works over it.
+    let mut files = RamStore::new(1 << 20);
+    let mut store = Store::open(&mut files, Quotas::default());
+    let chat = conversation(7, "kept");
+    store.save_conversation(&chat).unwrap();
+    assert_eq!(store.load_conversation(7), Ok(Some(chat)));
+    assert!(store.take_issues().is_empty());
 }
 
 #[test]

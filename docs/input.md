@@ -15,7 +15,7 @@ Verification levels (per `docs/ARCHITECTURE.md` §5):
 | virtio-mmio input driver | `HostDevelopment`: FDT parsing and event decoding; no QEMU runtime run |
 | FT3658U report path | `HostDevelopment`: protocol/Crc/report decoding behind a mock SPI bus |
 | GENI SPI / TLMM register code | **PHYSICAL VERIFIED** 2026-12-16 (`bmllm.touch=on`) |
-| Physical alioth touch | **PHYSICAL VERIFIED** 2026-12-16: owner tapped through all TUI screens; see `docs/phase16/touch-support-matrix.md` §7 |
+| Physical alioth touch | **PHYSICAL VERIFIED** 2026-12-16: owner tapped through all TUI screens; see `docs/phase16/touch-support-matrix.md` §7. Retested 2026-12-22 after the pin driver change and the move to the timer tick: two-thumb typing, Stop, every page, with Qwen3.5 0.8B and Loyal 27B. On by default with `bmllm.mode=tui` since then |
 
 ## 1. TUI input stack (`crates/tui/src/input/`)
 
@@ -70,8 +70,8 @@ Tests include all rotations, alioth 8640x19200 -> 1080x2400 (and rotated
 ### Gestures
 
 `GestureRecognizer` consumes `platform_api::InputEvent::Touch` and tracks **slot
-0 only**; secondary contacts are ignored and do not disturb the primary
-gesture. Thresholds default to 12 px slop, 400 ms max tap, 500 ms long press,
+0 only**; `InputRouter` runs a second one for the other finger (see "Two thumbs
+and key feedback"). Thresholds default to 12 px slop, 400 ms max tap, 500 ms long press,
 100 ms long-press repeat and 40 ms debounce.
 
 * **Tap**: Up within slop and max duration.
@@ -292,6 +292,100 @@ For QEMU: discover the virtio slots from the DTB with `find_virtio_mmio`, skip
 non-input devices (the constructor returns `VirtioError::NotInput`), allocate
 the four DMA regions, construct `VirtioInput`, call
 `set_transform(qemu_transform(w, h))`, and poll.
+
+### Sampling on alioth (timer tick)
+
+The controller reports only its current state, so reading it from the UI loop
+lost taps made while a token was being computed. After init, the 100 Hz timer
+tick on core 0 (`touch::on_tick`, last after heat, failsafe, cpufreq and USB)
+owns the SPI engine and touch pins:
+
+* it reads on a latched edge, a low report line, or every 20 ms;
+* events are stamped with the time of the read and queued in a 256-entry
+  lock-free ring (`drivers/input/src/ring.rs`). Move events are refused once
+  the ring is half full; Down and Up stay paired;
+* one read is limited to 2 ms. A timeout disables touch at once, 250 failed
+  reads in a row also do; the kernel carries on;
+* the tick never prints. The UI loop prints the recorded errors and a
+  `BMLLM: TUI TOUCH` counter line (at most every 5 s);
+* the UI loop drains the ring up to each Up and redraws before the next one.
+
+The tick path was tested on the host with a mock chip; it has **not** run on the
+phone yet.
+
+### Stop during a slow answer
+
+With touch on, the engine step asks between model layers whether a tap on the
+Stop button is queued (`InputRouter::queued_tap_in`, using the current hit
+rectangle; other input stays queued in order). A prompt being processed is
+dropped, as before. A reply being generated is kept without processing
+anything again: the token being computed is finished, so that the model state
+stays usable, and then neither shown nor kept, and the two to four tokens that
+close the turn go in front of the next prompt. The same is done for a Stop
+between tokens when a token takes over 150 ms. No second state buffer and no
+work per token. A safety stop still abandons the step between layers.
+
+A prompt step is 32 tokens. For a model whose last measured time per token,
+scaled by the prime core's clock now, would make that pass 1 s it is fewer, in
+multiples of 8; a large model with nothing measured yet starts at 8. The target
+is 1 s and the floor of 8 wins over it: fewer tokens cost more each (tq1probe:
+3 tokens as 2+1 take longer than 4), so a very slow model's steps stay past
+1 s. Only steps of 8 or more are measured. The phone time of a Loyal step has
+not been measured with this. Input other than Stop waits for the step to end. While a prompt needs
+more than one step, or the model is slow enough for bounded steps, the line
+above the composer says `Reading your message 32/55`, and it is drawn before
+the step it describes starts. An earlier 2/4/8 ramp applied to every model
+was removed: on the phone the first token took 2.3-2.9 s instead of 0.3-1.2 s.
+That log does not settle why. The brake engaged during the first two of those
+prompts, which left row 0 until the next poll (now taken between layers), but
+the third had no brake before its first token; its clocks were still climbing
+from an earlier cap.
+`BMLLM: TUI PREFILL` logs the time of each prompt step. `BMLLM: TUI TOUCH stop_delay_ms=` is the time from the
+release of the tap to the engine being idle.
+
+### Two thumbs and key feedback
+
+The driver reports tracking ids 0 and 1 as slots 0 and 1. A finger that goes
+down on the on-screen keyboard lights its key at once and enters it on release,
+whatever the hold time; a second finger enters the held key first (rollover). A
+slide of up to a third of a key height stays on the key. Backspace repeats as
+before. Outside the keyboard the second finger can only tap. The tap tolerance
+follows the panel width (20 px on 1080); Clear, Reboot, Select and the storage
+clear buttons keep the earlier 12 px and their confirmation.
+
+A bounce (the same contact back on the same spot within 40 ms of leaving a
+key) is ignored. The other thumb is never held to that window.
+
+### Glide after a flick
+
+A flick (released at over 2000 px/s; a slower drag stops with the finger) lets the
+conversation, System or Benchmark list carry on and slow to a stop, in whole
+text lines as before. A new touch or a page change stops it. While the model is
+answering it redraws at most every 150 ms, and a long step never becomes one
+long jump.
+
+### No flashing on redraw (alioth)
+
+A redraw clears its rectangle before drawing the text. On alioth the app draws
+into a RAM buffer the size of the panel (about 10 MB, allocated once before a
+model is loaded) and copies only rows that changed to the screen, so the
+cleared state is never visible. If the allocation fails it draws directly. The
+System page redraws when a shown value changes, checked every telemetry refresh
+(500 ms by default); an idle page redraws only its status bar.
+
+### Config taps
+
+A tap or key on a Config control changes the shown value at once and says
+`applying...`; the engine is reconfigured once, 500 ms after the last tap, or
+when leaving the page, sending a prompt or starting a benchmark. A rebuild takes
+long and taps made during it are queued, so applying each one stalled the screen
+for seconds.
+
+### Waiting between answers
+
+A prompt entered during the pacing interval (or a cool-down) is kept in the
+composer, and a line above it counts down the seconds until it is sent. Stop or
+Escape drops the queued send. The pacing and temperature rules are unchanged.
 
 ## 6. Physical blockers (stated precisely)
 

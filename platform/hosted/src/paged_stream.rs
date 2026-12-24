@@ -394,18 +394,25 @@ fn stream_model(opts: &StreamOpts) -> Result<StreamReport, String> {
 
 const INFER_USAGE: &str = "\
 usage:
-  paged-bench run --model M [--budget-mib N] [--frame-kib N]
+  paged-bench run --model M [--budget-mib N | --ram-budget-mib N] [--frame-kib N]
+                  [--kv f32|f16|q8_0]
                   [--prompt-ids CSV] [--gen N] [--context N] [--workers N]
                   [--backend scalar|aarch64] [--policy lru|mru]
   Runs real Llama or Qwen3.5 inference through PagedWeights
   (Session::prefill_paged / decode_paged). Defaults: budget 4 MiB,
   frame 64 KiB, prompt ids 1,2,3,4, gen 16, greedy sampling, policy mru
-  (dense models scan every weight once per token; LRU never hits then).";
+  (dense models scan every weight once per token; LRU never hits then).
+  --budget-mib bounds the weight frame cache only. --ram-budget-mib bounds the
+  whole heap: the frame cache gets what the header estimate leaves over, and
+  the run is refused before loading when not even one frame fits; its default
+  frame is 1 MiB.";
 
 struct InferOpts {
     model: Option<String>,
-    budget_mib: u64,
-    frame_kib: usize,
+    budget_mib: Option<u64>,
+    ram_budget_mib: Option<u64>,
+    kv: inference_core::KvType,
+    frame_kib: Option<usize>,
     prompt_ids: Vec<u32>,
     gen: usize,
     context: Option<usize>,
@@ -418,8 +425,10 @@ struct InferOpts {
 fn parse_infer_args(args: &[String]) -> Result<InferOpts, String> {
     let mut o = InferOpts {
         model: None,
-        budget_mib: 4,
-        frame_kib: 64,
+        budget_mib: None,
+        ram_budget_mib: None,
+        kv: inference_core::KvType::F32,
+        frame_kib: None,
         prompt_ids: vec![1, 2, 3, 4],
         gen: 16,
         context: None,
@@ -442,15 +451,32 @@ fn parse_infer_args(args: &[String]) -> Result<InferOpts, String> {
             "--model" | "-m" => o.model = Some(take(a)?),
             "--budget-mib" => {
                 let v = take(a)?;
-                o.budget_mib = v
-                    .parse::<u64>()
-                    .map_err(|_| format!("invalid value for {a}: {v}"))?;
+                o.budget_mib = Some(
+                    v.parse::<u64>()
+                        .map_err(|_| format!("invalid value for {a}: {v}"))?,
+                );
+            }
+            "--ram-budget-mib" => {
+                let v = take(a)?;
+                o.ram_budget_mib = Some(
+                    v.parse::<u64>()
+                        .map_err(|_| format!("invalid value for {a}: {v}"))?,
+                );
+            }
+            "--kv" => {
+                o.kv = match take(a)?.as_str() {
+                    "f32" => inference_core::KvType::F32,
+                    "f16" => inference_core::KvType::F16,
+                    "q8_0" => inference_core::KvType::Q8_0,
+                    v => return Err(format!("invalid value for --kv: {v} (use f32|f16|q8_0)")),
+                };
             }
             "--frame-kib" | "--block-kib" => {
                 let v = take(a)?;
-                o.frame_kib = v
-                    .parse::<usize>()
-                    .map_err(|_| format!("invalid value for {a}: {v}"))?;
+                o.frame_kib = Some(
+                    v.parse::<usize>()
+                        .map_err(|_| format!("invalid value for {a}: {v}"))?,
+                );
             }
             "--prompt-ids" => {
                 let v = take(a)?;
@@ -524,20 +550,59 @@ pub fn run_paged_infer_cli(args: &[String]) -> Result<(), String> {
         .model
         .as_deref()
         .ok_or_else(|| format!("missing --model M\n{INFER_USAGE}"))?;
-    if o.budget_mib == 0 || o.frame_kib == 0 {
-        return Err("--budget-mib and --frame-kib must be >= 1".to_string());
+    if o.budget_mib == Some(0) || o.ram_budget_mib == Some(0) || o.frame_kib == Some(0) {
+        return Err("--budget-mib, --ram-budget-mib and --frame-kib must be >= 1".to_string());
+    }
+    if o.budget_mib.is_some() && o.ram_budget_mib.is_some() {
+        return Err("give --budget-mib or --ram-budget-mib, not both".to_string());
     }
     if o.gen == 0 {
         return Err("--gen must be >= 1".to_string());
     }
-    let budget_bytes = o.budget_mib.saturating_mul(1024 * 1024);
+    // A total budget holds thousands of small frames, and the cache searches
+    // them linearly, so it defaults to 1 MiB tiles.
     let frame_bytes = o
         .frame_kib
+        .unwrap_or(if o.ram_budget_mib.is_some() {
+            1024
+        } else {
+            64
+        })
         .checked_mul(1024)
         .ok_or_else(|| "--frame-kib overflow".to_string())?;
     let frame_u32 = u32::try_from(frame_bytes)
         .map_err(|_| "--frame-kib exceeds u32::MAX bytes".to_string())?;
     let (root, shard_names, shard_paths) = resolve_shards(model_path)?;
+    let needed = o.prompt_ids.len() + o.gen + 1;
+    let context_len = o.context.unwrap_or(needed.max(128));
+    if needed > context_len {
+        return Err(format!(
+            "--gen + prompt needs {needed} tokens but --context is {context_len}"
+        ));
+    }
+    let budget_bytes = match o.ram_budget_mib {
+        Some(mib) => {
+            let (cache, fixed) = crate::admission::paged(
+                &root,
+                &shard_names,
+                context_len,
+                o.kv,
+                frame_bytes as u64,
+                mib.saturating_mul(1024 * 1024),
+            )
+            .map_err(|e| format!("paged run {e}"))?;
+            println!(
+                "paged_memory_plan: ram_budget_bytes={} weights_resident={} kv_state={} runtime={} temporary={} frame_cache={cache}",
+                mib.saturating_mul(1024 * 1024),
+                fixed.weights,
+                fixed.kv_cache,
+                fixed.runtime_buffers,
+                fixed.temporary
+            );
+            cache
+        }
+        None => o.budget_mib.unwrap_or(4).saturating_mul(1024 * 1024),
+    };
     let mut fs_store = FsFileStore::new(&root);
     let backend_name = o
         .backend
@@ -578,21 +643,13 @@ pub fn run_paged_infer_cli(args: &[String]) -> Result<(), String> {
     let model_load_ms = t_model.elapsed().as_secs_f64() * 1e3;
     let model_weight_bytes = model.weight_bytes();
     let file_bytes: u64 = provider.header().shard_sizes().iter().copied().sum();
-    let needed = o.prompt_ids.len() + o.gen + 1;
-    let context_len = o.context.unwrap_or(needed.max(128));
-    if needed > context_len {
-        return Err(format!(
-            "--gen + prompt needs {needed} tokens but --context is {context_len}"
-        ));
-    }
-    // No session memory budget exists on this hosted CLI: --budget-mib bounds
-    // the paged weight frame cache, not KV/scratch/session buffers, and the
-    // host measures no contiguous free heap extent. Do not invent a session
-    // budget or admission observation; Session::new allocates fallibly.
+    // --budget-mib bounds the paged weight frame cache only; --ram-budget-mib
+    // admitted the session above. The host measures no contiguous free heap
+    // extent; Session::new allocates fallibly.
     let mut session = inference_core::Session::new(
         &model,
         inference_core::SessionOptions {
-            kv_type: inference_core::KvType::F32,
+            kv_type: o.kv,
             context_len,
             max_bytes: u64::MAX,
         },

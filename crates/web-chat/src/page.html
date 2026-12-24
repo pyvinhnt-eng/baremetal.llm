@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone chat</title>
+<style>
+:root { color-scheme: light dark; --bg:#fbfaf8; --side:#f1efea; --text:#1d1c1a; --dim:#6b675f; --line:#dedad2; --mine:#e6ebf5; --accent:#2f5bb7; --on:#fff; --bad:#a93226 }
+@media (prefers-color-scheme: dark) { :root { --bg:#181817; --side:#20201e; --text:#ecebe7; --dim:#a19d94; --line:#35342f; --mine:#28324a; --accent:#8fb0f5; --on:#10182a; --bad:#f0958a } }
+* { box-sizing: border-box }
+body { margin:0; height:100dvh; display:grid; grid-template-columns:15rem minmax(0,1fr); background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif }
+button, textarea, input, select { font:inherit; color:inherit }
+button { border:1px solid var(--line); background:transparent; border-radius:8px; padding:.4rem .8rem; cursor:pointer }
+button:disabled { opacity:.5; cursor:default }
+button.main { background:var(--accent); border-color:var(--accent); color:var(--on) }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+aside { background:var(--side); border-right:1px solid var(--line); padding:1rem; display:flex; flex-direction:column; gap:.75rem; min-height:0 }
+#chats { overflow:auto; display:flex; flex-direction:column; gap:.25rem }
+#chats button { border:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:none }
+#chats button[aria-current=true] { background:var(--line) }
+main { display:flex; flex-direction:column; min-width:0; min-height:0 }
+header { display:flex; gap:.75rem; align-items:center; padding:.75rem 1rem; border-bottom:1px solid var(--line) }
+header select { max-width:20rem; min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:.35rem .5rem }
+#facts { margin-left:auto; color:var(--dim); font-size:.875rem; font-variant-numeric:tabular-nums; white-space:nowrap }
+#log { flex:1; overflow:auto; padding:1.25rem 1rem }
+#log > div { max-width:44rem; margin:0 auto 1rem; white-space:pre-wrap; overflow-wrap:anywhere }
+#log .user { background:var(--mine); border-radius:12px; padding:.6rem .9rem }
+[hidden] { display:none !important }
+#log .note { color:var(--dim); font-size:.875rem }
+#log .error { color:var(--bad) }
+#log .struck { opacity:.55; text-decoration:line-through }
+#say { max-width:44rem; width:100%; margin:0 auto; padding:0 1rem; min-height:1.5rem; color:var(--dim); font-size:.875rem }
+#say.bad { color:var(--bad) }
+form.write { display:flex; gap:.5rem; align-items:end; max-width:46rem; width:100%; margin:0 auto; padding:.5rem 1rem 1rem }
+#shot { max-width:46rem; width:100%; margin:0 auto; padding:.25rem 1rem 0; display:flex; gap:.5rem; align-items:center }
+#voice { max-width:46rem; width:100%; margin:0 auto; padding:.25rem 1rem 0; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap }
+#shot img { height:4rem; border-radius:8px }
+textarea { flex:1; min-width:0; resize:none; max-height:12rem; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:.55rem .75rem }
+dialog { border:1px solid var(--line); border-radius:12px; background:var(--bg); color:var(--text); max-width:22rem; padding:1.25rem }
+dialog::backdrop { background:rgb(0 0 0 / .45) }
+dialog p { margin:.25rem 0 1rem }
+dialog form { display:flex; gap:.5rem }
+dialog input { flex:1; min-width:0; letter-spacing:.2em; font-variant-numeric:tabular-nums; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:.4rem .6rem }
+@media (max-width: 44rem) { body { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) } #new { white-space:nowrap; flex:none } aside { flex-direction:row; border-right:0; border-bottom:1px solid var(--line); padding:.5rem 1rem } #chats { flex-direction:row; min-width:0 } #chats button { max-width:10rem } #facts { display:none } }
+</style>
+</head>
+<body>
+<aside>
+  <button id="new">New chat</button>
+  <nav id="chats" aria-label="Saved chats"></nav>
+</aside>
+<main>
+  <header>
+    <select id="model" aria-label="Model" disabled></select>
+    <span id="facts"></span>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <div id="say" role="status"></div>
+  <div id="voice" hidden><button id="speak" type="button">Speak the reply</button><audio controls hidden></audio></div>
+  <div id="shot" hidden><img alt="Picture to send"><span></span><button id="unshot">Remove</button></div>
+  <form class="write">
+    <input id="file" type="file" accept="image/*,audio/*" hidden>
+    <button id="add" type="button" hidden>Attach</button>
+    <textarea id="text" rows="1" placeholder="Message" aria-label="Message"></textarea>
+    <button id="go" class="main">Send</button>
+  </form>
+</main>
+<dialog id="ask" aria-labelledby="askhead">
+  <strong id="askhead">Enter the code from the phone</strong>
+  <p id="askwhy">It is on the phone's System page.</p>
+  <form method="dialog">
+    <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Code">
+    <button class="main">Open</button>
+  </form>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(done => setTimeout(done, ms));
+let code = sessionStorage.getItem('code') || '';
+let chat = { v: '0', have: 0, keep: '0' };   // where the phone's news goes on
+let busy = false, loading = '', running = false;
+let played = null, replied = false;   // the sound last played, by its number
+let shot = null;   // what goes with the next message: a canvas, or samples
+const MAX_PIXELS = 1 << 20, PIECE = 60000, RATE = 16000, MAX_SECONDS = 60;
+
+function say(text, bad) { $('say').textContent = text || ''; $('say').className = bad ? 'bad' : ''; }
+
+async function call(path, body) {
+  const post = body !== undefined;
+  const r = await fetch('/api/' + path, { method: post ? 'POST' : 'GET', body: post ? body : undefined, headers: { 'X-Code': code }, cache: 'no-store' });
+  if (r.status === 401 || r.status === 429) { askCode(r.status === 429 ? 'Too many wrong codes. Wait a minute.' : code ? 'That code is not right.' : ''); throw 'code'; }
+  const data = await r.json();
+  if (!r.ok) throw data.error || 'The phone refused that.';
+  return data;
+}
+
+function askCode(why) {
+  running = false;
+  $('askwhy').textContent = why || "It is on the phone's System page.";
+  if (!$('ask').open) { $('code').value = ''; $('ask').showModal(); }
+}
+
+$('ask').addEventListener('close', () => {
+  code = $('code').value.trim();
+  sessionStorage.setItem('code', code);
+  start();
+});
+
+function act(work) {
+  return work.catch(e => { if (e !== 'code') say(typeof e === 'string' ? e : 'The phone cannot be reached.', true); });
+}
+
+function show(s) {
+  const log = $('log'), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+  while (log.children.length > s.from) log.lastChild.remove();
+  for (const l of s.lines) {
+    const d = document.createElement('div');
+    d.className = l.role + (l.struck ? ' struck' : '');
+    d.hidden = l.role === 'note' && l.text.startsWith('[end: EOS');
+    d.textContent = l.text;
+    log.append(d);
+  }
+  if (atEnd || s.from === 0) log.scrollTop = log.scrollHeight;
+  const ended = busy && !s.busy, other = loading && s.ready;
+  chat = s; busy = s.busy;
+  if (other) loading = '';
+  $('go').textContent = busy ? 'Stop' : 'Send';
+  $('go').disabled = !s.ready;
+  $('model').disabled = busy;
+  $('new').disabled = busy;
+  $('add').hidden = !s.sees;
+  if (!s.sees) drop();
+  $('facts').textContent = (s.rate ? s.rate + ' tokens/s · ' : '') + s.used + ' of ' + s.room + ' tokens used';
+  say(s.note || (s.speaking ? 'Making the sound. This takes longer than the speech lasts.' : busy ? 'Answering…' : ''));
+  if (s.lines.some(l => l.role === 'user')) { $('voice').children[1].pause(); $('voice').children[1].hidden = true; }
+  replied = s.from === 0 ? s.lines.some(l => l.role === 'reply' && l.text) : replied || s.lines.some(l => l.role === 'reply' && l.text);
+  $('voice').hidden = !s.sees || !replied;
+  $('speak').disabled = busy;
+  // One made before this page was opened is not played.
+  if (s.said && played !== null && s.said !== played) act(hear());
+  played = s.said;
+  if (ended || other) lists();
+}
+
+function lists() {
+  return act((async () => {
+    const models = await call('models');
+    $('model').replaceChildren(...models.map(m => {
+      const o = new Option(m.name.replace(/\.gguf$/, '') + ' (' + (m.size / 1e9).toFixed(1) + ' GB)', m.id, false, m.current);
+      o.disabled = !m.supported;
+      return o;
+    }));
+    const chats = await call('chats');
+    $('chats').replaceChildren(...chats.map(c => {
+      const b = document.createElement('button');
+      b.textContent = c.title || 'Untitled'; b.title = b.textContent;
+      b.setAttribute('aria-current', c.open);
+      b.onclick = () => act(call('open', String(c.id)).then(lists));
+      return b;
+    }));
+  })());
+}
+
+async function start() {
+  if (running) return;
+  running = true;
+  chat = { v: '0', have: 0, keep: '0' };
+  let lost = false;
+  await lists();
+  while (running) {
+    try {
+      const s = await call('chat?v=' + chat.v + '&n=' + chat.have + '&h=' + chat.keep);
+      if (lost) { lost = false; lists(); }
+      show(s);
+    } catch (e) {
+      if (e === 'code') return;
+      lost = true;
+      say(loading || 'The phone cannot be reached. Trying again…', !loading);
+      await wait(1000);
+    }
+  }
+}
+
+$('new').onclick = () => act(call('new', '').then(lists));
+$('model').onchange = e => {
+  loading = 'Loading ' + e.target.selectedOptions[0].text + '. This takes up to a minute.';
+  say(loading);
+  act(call('model', e.target.value).catch(x => { loading = ''; lists(); throw x; }));
+};
+$('text').oninput = e => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 2 + 'px'; };
+$('text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
+document.querySelector('form.write').onsubmit = e => { e.preventDefault(); busy ? act(call('stop', '')) : send(); };
+
+async function hear() {
+  const r = await fetch('/api/said', { headers: { 'X-Code': code } });
+  if (!r.ok) throw 'The sound could not be fetched.';
+  const a = $('voice').children[1];
+  URL.revokeObjectURL(a.src);
+  a.src = URL.createObjectURL(await r.blob());
+  a.hidden = false;
+  a.play().catch(() => {});
+}
+$('speak').onclick = () => act(call('speak', ''));
+
+function drop() { shot = null; $('shot').hidden = true; $('file').value = ''; }
+$('unshot').onclick = drop;
+$('add').onclick = () => $('file').click();
+$('file').onchange = e => act(take(e.target.files[0]));
+$('text').onpaste = e => { const f = [...e.clipboardData.files][0]; if (f && !$('add').hidden) { e.preventDefault(); act(take(f)); } };
+
+// The computer opens the file; the phone only gets pixels or samples.
+async function take(file) {
+  if (!file) return;
+  if (file.type.startsWith('audio/')) return listen(file);
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); } catch { throw 'That file is not a picture this browser can open.'; }
+  const scale = Math.min(1, Math.sqrt(MAX_PIXELS / (bitmap.width * bitmap.height)));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.floor(bitmap.width * scale));
+  c.height = Math.max(1, Math.floor(bitmap.height * scale));
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bitmap, 0, 0, c.width, c.height);
+  shot = c;
+  $('shot').firstElementChild.src = c.toDataURL('image/jpeg');
+  attached('');
+  $('text').focus();
+}
+
+function attached(words) {
+  $('shot').firstElementChild.hidden = !!words;
+  $('shot').children[1].textContent = words;
+  $('shot').hidden = false;
+}
+
+async function listen(file) {
+  let sound;
+  try { sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await file.arrayBuffer()); }
+  catch { throw 'That file is not a sound this browser can open.'; }
+  if (sound.duration > MAX_SECONDS) throw 'A sound can be at most ' + MAX_SECONDS + ' seconds long.';
+  const mono = new Int16Array(Math.min(sound.length, RATE * MAX_SECONDS));
+  const parts = Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i));
+  for (let i = 0; i < mono.length; i++) {
+    const v = parts.reduce((sum, p) => sum + p[i], 0) / parts.length;
+    mono[i] = Math.max(-32768, Math.min(32767, Math.round(v * 32768)));
+  }
+  shot = mono;
+  attached('Sound, ' + sound.duration.toFixed(1) + ' seconds');
+  $('text').focus();
+}
+
+async function pieces(path, bytes) {
+  for (let at = 0; at < bytes.length; at += PIECE)
+    await call(path + '&at=' + at, bytes.subarray(at, at + PIECE));
+}
+
+async function upload(c) {
+  if (c instanceof Int16Array) return pieces('sound?n=' + c.length, new Uint8Array(c.buffer));
+  const rgba = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  const rgb = new Uint8Array(rgba.length / 4 * 3);
+  for (let i = 0, o = 0; i < rgba.length; i += 4) { rgb[o++] = rgba[i]; rgb[o++] = rgba[i + 1]; rgb[o++] = rgba[i + 2]; }
+  await pieces('picture?w=' + c.width + '&h=' + c.height, rgb);
+}
+
+async function send() {
+  let text = $('text').value;
+  if (!text.trim() && shot instanceof Int16Array) text = 'Answer what is said.';
+  if (busy || !text.trim()) return;
+  await act((async () => {
+    if (shot) { say('Sending it…'); await upload(shot); }
+    await call('send' + (shot ? '?with=1' : ''), text);
+    drop();
+    $('text').value = '';
+    $('text').oninput({ target: $('text') });
+  })());
+}
+
+code ? start() : askCode();
+</script>
+</body>
+</html>

@@ -25,7 +25,27 @@ stage2 = []
 # SMC. Implies stage2. Hardware-risk experiment only.
 smp = ["stage2"]
 
+# Hardware-risk opt-in: compile the code that starts the GPU without Android
+# (`bmllm.gpu=start`). Off by default; `bmllm.gpu=probe` only reads.
+gpu-start = []
+# Local builds only: put the owner's firmware files from the directory in
+# BMLLM_GPU_FW (absolute path) into the image instead of reading them from the
+# model disk. The files are proprietary: never publish such an image.
+gpu-fw-embedded = ["gpu-start"]
+
+# After a start, run the offloaded kernels against their test vectors
+# (4 MB in the image). Speed: `bmllm.gpu_level=`.
+gpu-suite = ["gpu-infer", "gpu-runner/vectors", "dep:adreno-package"]
+# Lend the GPU to the kernel (`bmllm.gpu=infer`, `gpu::start::with_device`).
+gpu-infer = ["gpu-start", "dep:gpu-runner"]
+
 [dependencies]
+gpu-runner = { path = "../../crates/gpu-runner", features = ["alloc"], optional = true }
+spin-mutex = { path = "../../crates/spin-mutex" }
+adreno-package = { path = "../../crates/adreno-package", optional = true }
+adreno = { path = "../../drivers/adreno" }
+device-memory = { path = "../../crates/device-memory" }
+storage-api = { path = "../../crates/storage-api" }
 benchmark = { path = "../../crates/benchmark" }
 platform-api = { path = "../../crates/platform-api" }
 platform-qemu-virt = { path = "../qemu-virt" }

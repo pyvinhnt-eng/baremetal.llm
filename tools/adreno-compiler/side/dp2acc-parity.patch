@@ -1,0 +1,185 @@
+--- a/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -5838,10 +5838,174 @@
+          ir3_dst_create(dummy, 0, 0);
+          ir3_instr_move_before(dummy, end);
+          break;
++      }
++   }
++}
++
++/* A650 dp2acc (measured, docs/phase26/GPU-SESSION-3.md): when the numbers
++ * (4 * reg + comp) of its three sources are all even or all odd, it reads the
++ * half register with the number of src3 in place of src3. Copy one source to a
++ * full register of the other parity. Runs after RA, so registers are physical,
++ * and before postsched and legalize, which order the copy and give it its
++ * delays and sync flags. Registers are tracked in half-register units, as they
++ * are merged; shared, address and predicate registers are not candidates.
++ */
++#define PARITY_UNITS (2 * SHARED_REG_START)
++
++/* Sets (or clears) the units a register operand covers. */
++static void
++parity_units(BITSET_WORD *units, struct ir3_instruction *instr,
++             struct ir3_register *reg, bool is_dst, bool value)
++{
++   if (reg->flags & (IR3_REG_CONST | IR3_REG_IMMED | IR3_REG_PREDICATE |
++                     IR3_REG_RT | IR3_REG_SHARED))
++      return;
++   /* A relative write may leave any element as it was: it ends no lifetime. */
++   if (!value && (reg->flags & IR3_REG_RELATIV))
++      return;
++
++   unsigned num = post_ra_reg_num(reg);
++   unsigned elems = post_ra_reg_elems(reg);
++   unsigned mask = BITFIELD_MASK(MIN2(elems, 16));
++   if (is_dst && !(reg->flags & IR3_REG_RELATIV))
++      mask = reg->wrmask;
++   if (instr->repeat && (is_dst || (reg->flags & IR3_REG_R))) {
++      elems = MAX2(elems, instr->repeat + 1);
++      mask = BITFIELD_MASK(elems);
++   }
++
++   unsigned size = (reg->flags & IR3_REG_HALF) ? 1 : 2;
++   for (unsigned i = 0; i < elems; i++) {
++      if ((reg->flags & IR3_REG_RELATIV) == 0 && !(mask & (1u << i)))
++         continue;
++      for (unsigned h = 0; h < size; h++) {
++         unsigned unit = (num + i) * size + h;
++         if (unit >= PARITY_UNITS || num + i >= SHARED_REG_START)
++            continue;
++         if (value)
++            BITSET_SET(units, unit);
++         else
++            BITSET_CLEAR(units, unit);
+       }
+    }
+ }
+ 
++/* Live units before `instr`, from the live units after it. */
++static void
++parity_step(BITSET_WORD *live, struct ir3_instruction *instr)
++{
++   foreach_dst (dst, instr)
++      parity_units(live, instr, dst, true, false);
++   foreach_src (src, instr)
++      parity_units(live, instr, src, false, true);
++}
++
++static void
++parity_live_out(BITSET_WORD *live, struct ir3_block *block)
++{
++   memset(live, 0, BITSET_WORDS(PARITY_UNITS) * sizeof(BITSET_WORD));
++   for (unsigned i = 0; i < ARRAY_SIZE(block->successors); i++) {
++      if (!block->successors[i])
++         continue;
++      BITSET_WORD *in = block->successors[i]->data;
++      for (unsigned w = 0; w < BITSET_WORDS(PARITY_UNITS); w++)
++         live[w] |= in[w];
++   }
++}
++
++static void
++fix_dp2acc_parity(struct ir3 *ir, bool mergedregs)
++{
++   void *mem = ralloc_context(NULL);
++   BITSET_DECLARE(live, PARITY_UNITS);
++   BITSET_DECLARE(used, PARITY_UNITS);
++   memset(used, 0, sizeof(used));
++
++   foreach_block (block, &ir->block_list) {
++      block->data = rzalloc_array(mem, BITSET_WORD, BITSET_WORDS(PARITY_UNITS));
++      foreach_instr (instr, &block->instr_list) {
++         foreach_dst (dst, instr)
++            parity_units(used, instr, dst, true, true);
++         foreach_src (src, instr)
++            parity_units(used, instr, src, false, true);
++      }
++   }
++
++   /* The first full register above everything the shader touches. */
++   unsigned footprint = 0;
++   for (unsigned unit = 0; unit < PARITY_UNITS; unit++) {
++      if (BITSET_TEST(used, unit))
++         footprint = unit / 2 + 1;
++   }
++
++   bool changed;
++   do {
++      changed = false;
++      foreach_block_rev (block, &ir->block_list) {
++         parity_live_out(live, block);
++         foreach_instr_rev (instr, &block->instr_list)
++            parity_step(live, instr);
++         if (memcmp(block->data, live, sizeof(live))) {
++            memcpy(block->data, live, sizeof(live));
++            changed = true;
++         }
++      }
++   } while (changed);
++
++   foreach_block (block, &ir->block_list) {
++      parity_live_out(live, block);
++      foreach_instr_rev (instr, &block->instr_list) {
++         parity_step(live, instr);
++         if (instr->opc != OPC_DP2ACC)
++            continue;
++
++         struct ir3_register **s = instr->srcs;
++         for (unsigned i = 0; i < 3; i++) {
++            if (!mergedregs ||
++                (s[i]->flags & (IR3_REG_CONST | IR3_REG_IMMED |
++                                IR3_REG_RELATIV | IR3_REG_HALF)))
++               UNREACHABLE("dp2acc source the parity rule does not cover");
++         }
++         unsigned parity = s[0]->num & 1;
++         if ((s[1]->num & 1) != parity || (s[2]->num & 1) != parity)
++            continue;
++
++         /* `live` is what must survive up to and including `instr`: a full
++          * register outside it can be written just before. None below the
++          * footprint: take the first above it.
++          */
++         unsigned scratch = !parity;
++         while (scratch < footprint && (BITSET_TEST(live, 2 * scratch) ||
++                                        BITSET_TEST(live, 2 * scratch + 1)))
++            scratch += 2;
++         if (scratch >= footprint)
++            scratch = footprint + ((footprint & 1) == parity);
++         if (scratch >= SHARED_REG_START)
++            UNREACHABLE("no register left for the dp2acc copy");
++
++         /* src1, not the accumulator: it is rarely the previous result. */
++         struct ir3_instruction *mov =
++            ir3_instr_create_at(ir3_before_instr(instr), OPC_MOV, 1, 1);
++         mov->cat1.src_type = TYPE_U32;
++         mov->cat1.dst_type = TYPE_U32;
++         struct ir3_register *dst =
++            ir3_dst_create(mov, scratch, s[0]->flags & IR3_REG_SSA);
++         dst->wrmask = 1;
++         struct ir3_register *src = ir3_src_create(
++            mov, s[0]->num, s[0]->flags & (IR3_REG_SSA | IR3_REG_SHARED));
++         src->wrmask = 1;
++         src->def = s[0]->def;
++
++         s[0]->num = scratch;
++         s[0]->flags &= IR3_REG_SSA;
++         if (s[0]->flags & IR3_REG_SSA)
++            s[0]->def = dst;
++      }
++   }
++
++   ralloc_free(mem);
++}
++
+ int
+ ir3_compile_shader_nir(struct ir3_compiler *compiler,
+                        struct ir3_shader *shader,
+@@ -6186,6 +6350,7 @@
+    }
+ 
+    IR3_PASS(ir, ir3_remove_noop_subreg_moves);
++   fix_dp2acc_parity(ir, so->mergedregs);
+    IR3_PASS(ir, ir3_postsched, so);
+    IR3_PASS(ir, ir3_merge_rpt, so);
+ 

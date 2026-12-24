@@ -1,0 +1,54 @@
+{
+  "gpu_id": 650,
+  "gpu_gen": 6,
+  "code_bytes": 25088,
+  "instr_bytes": 25088,
+  "instr_count": 3136,
+  "instr_count_expanded": 5344,
+  "preamble_instr_count": 0,
+  "instrlen": 196,
+  "full_regs": 13,
+  "half_regs": 0,
+  "branchstack": 0,
+  "constlen_vec4": 4,
+  "local_size_x": 64,
+  "local_size_y": 1,
+  "local_size_z": 1,
+  "shared_bytes": 0,
+  "pvt_bytes_per_fiber": 0,
+  "pvt_per_wave": 1,
+  "double_threadsize": 0,
+  "merged_regs": 1,
+  "early_preamble": 0,
+  "has_barrier": 0,
+  "local_id_regid": 48,
+  "workgroup_id_regid": 252,
+  "instr_align_bytes": 128,
+  "max_shared_bytes": 32768,
+  "fibers_per_sp": 4096,
+  "num_sp_cores": 3,
+  "push_bytes": 24,
+  "push_const_dword": 0,
+  "imm_const_dword": 0,
+  "immediates": [],
+  "push_members": [
+    {
+      "name": "x",
+      "offset": 0,
+      "size": 8
+    },
+    {
+      "name": "m",
+      "offset": 8,
+      "size": 8
+    },
+    {
+      "name": "y",
+      "offset": 16,
+      "size": 8
+    }
+  ],
+  "source_sha256": "6cb0636d1afd1a773798c088665a3c6aa583c5d9117855b750cb2490d6a8420c",
+  "compiler_revision": "40a359a51b1b8cd939bf219f84947b5291c5f11aec4b6e7275fc39487fbc2962",
+  "package_bytes": 25280
+}

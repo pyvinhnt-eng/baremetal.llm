@@ -24,7 +24,7 @@ use benchmark::{
 };
 use compute::Backend;
 use core::sync::atomic::{AtomicBool, Ordering};
-use inference_core::{Model, StepHook};
+use inference_core::{InferenceError, Model, StepHook};
 use platform_api::{BootEnvironment, Clock, CpuFrequency, PlatformInfo, ThermalSensor, WorkerPool};
 use tokenizer::Tokenizer;
 
@@ -92,13 +92,17 @@ fn target_features() -> String {
     }
 }
 
-struct GateHook<'a> {
+struct GateHook<'a, 'p> {
     guard: &'a mut ThermalGuard<'static>,
     cancel: &'a AtomicBool,
+    poll: &'p mut dyn FnMut() -> bool,
 }
 
-impl StepHook for GateHook<'_> {
+impl StepHook for GateHook<'_, '_> {
     fn between_layers(&mut self, layer: usize) -> bool {
+        if (self.poll)() {
+            self.cancel.store(true, Ordering::Relaxed);
+        }
         if self.cancel.load(Ordering::Relaxed) {
             return false;
         }
@@ -120,13 +124,16 @@ struct ActiveBench {
 pub struct RealBenchRunner {
     platform: PlatformInfo,
     models: Vec<BenchModel>,
-    backends: Vec<&'static dyn Backend>,
+    /// With the name each was added under: what the app asks for, even if
+    /// an accelerator is turned off later and the backend then renames itself.
+    backends: Vec<(&'static str, &'static dyn Backend)>,
     pool: &'static dyn WorkerPool,
     clock: &'static dyn Clock,
     thermal: Option<&'static dyn ThermalSensor>,
     thermal_policy: ThermalPolicy,
     freq: Option<&'static dyn CpuFrequency>,
     memory_budget_bytes: u64,
+    free_blocks: Option<inference_core::memory::FreeBlocksFn>,
     active: Option<ActiveBench>,
     cancel_requested: AtomicBool,
 }
@@ -160,6 +167,7 @@ impl RealBenchRunner {
             thermal_policy: ThermalPolicy::default(),
             freq: None,
             memory_budget_bytes: DEFAULT_MEMORY_BUDGET_BYTES,
+            free_blocks: None,
             active: None,
             cancel_requested: AtomicBool::new(false),
         }
@@ -185,12 +193,19 @@ impl RealBenchRunner {
         self
     }
 
+    /// The heap's largest free extent, asked before each benchmark session is
+    /// allocated: it is a second session beside the conversation's.
+    pub fn with_free_blocks_fn(mut self, blocks: inference_core::memory::FreeBlocksFn) -> Self {
+        self.free_blocks = Some(blocks);
+        self
+    }
+
     pub fn add_model(&mut self, model: BenchModel) {
         self.models.push(model);
     }
 
     pub fn add_backend(&mut self, backend: &'static dyn Backend) {
-        self.backends.push(backend);
+        self.backends.push((backend.name(), backend));
     }
 
     fn prepare(&self, request: &BenchRequest) -> Result<ActiveBench, String> {
@@ -221,8 +236,8 @@ impl RealBenchRunner {
         let backend = self
             .backends
             .iter()
-            .copied()
-            .find(|b| b.name() == request.backend)
+            .find(|(name, _)| *name == request.backend)
+            .map(|&(_, backend)| backend)
             .ok_or_else(|| format!("backend not available: {}", request.backend))?;
         let max_ctx = model.model.config.max_seq_len;
         if request.context_len > max_ctx {
@@ -390,7 +405,11 @@ impl BenchRunner for RealBenchRunner {
         Ok(())
     }
 
-    fn step(&mut self, _now_ns: u64) -> BenchStatus {
+    fn step(&mut self, now_ns: u64) -> BenchStatus {
+        self.step_polled(now_ns, &mut || false)
+    }
+
+    fn step_polled(&mut self, _now_ns: u64, poll: &mut dyn FnMut() -> bool) -> BenchStatus {
         if self.cancel_requested.load(Ordering::Relaxed) {
             self.active = None;
             return BenchStatus::Cancelled;
@@ -407,13 +426,18 @@ impl BenchRunner for RealBenchRunner {
             freq: self.freq,
             alloc_peak: None,
             alloc_reset_peak: None,
-            largest_free_block: None,
+            free_blocks: self.free_blocks,
         };
         let mut hook = GateHook {
             guard: &mut active.guard,
             cancel: &self.cancel_requested,
+            poll,
         };
         let outcome = active.stepper.step(&env, &mut hook);
+        // Given up from inside the step.
+        if self.cancel_requested.swap(false, Ordering::Relaxed) {
+            return BenchStatus::Cancelled;
+        }
         match outcome {
             Ok(StepOutcome::InProgress(progress)) => {
                 let phase = phase_label(progress);
@@ -447,6 +471,12 @@ impl BenchRunner for RealBenchRunner {
                     record_json: json,
                     summary,
                 })
+            }
+            Err(InferenceError::OutOfMemoryBudget { requested, .. }) => {
+                BenchStatus::Failed(format!(
+                    "benchmark error: OutOfMemoryBudget: the benchmark needs a session of its own of {} MB beside the chat's; lower the context on Config",
+                    requested >> 20
+                ))
             }
             Err(e) => BenchStatus::Failed(format!("benchmark error: {:?}", e)),
         }

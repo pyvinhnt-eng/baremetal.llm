@@ -49,6 +49,7 @@ From the Phase 22 capability matrix (internal record):
 | Prepared regions | HOST TESTED, F32 only | HOST TESTED, Q8_0 only, CPU device class | other types are refused with a typed reason; speed NOT TESTED |
 | Quarantine of memory after a failed submission | HOST TESTED + EMULATED | HOST TESTED | gate G-A open for host work only |
 | Thermal limits and rapid-rise stop | PHYSICAL VERIFIED: limits enforced during bare-metal runs; two Phase 22 phone runs stopped with `RapidRise` (see `benchmarks/results/phase22-device/2026-12-20-qwen-decode/README.md` and `2026-12-20-fixed-clock/README.md`) | Android controls its own limits | limits unchanged since Phase 21 |
+| Ternary Loyal 6GB (TQ1_0, rotated) | BARE-METAL HARDWARE VERIFIED, CPU alone and with the GPU (`docs/phase27/SESSION-15.md`) | does not fit in full; 12 layers of it were run | HOST TESTED on a Mac (`docs/phase24/PARITY.md`) |
 | Mixture of experts | see `docs/phase20/moe.md` (Granite) | same | Phase 22 added nothing: no such model on this machine; no Qwen 35B A3B claim |
 
 ### Hardware facts (alioth)
@@ -67,7 +68,7 @@ From the Phase 22 capability matrix (internal record):
 | USB | DWC3 at `0xa600000`, `maximum-speed="high-speed"` (USB 2.0 only); CDC-ACM console path | device-verified (hardware) + external-device-verified + committed physical log |
 | Charger / gauge | PM8150B SMB5 main path; bare-metal charger/gauge support | device-verified + source-verified; bare-metal unsupported |
 | Thermal sensors / limits | 93 thermal zones exposed by Android; bare-metal monitoring with fixed limits and a rapid-rise stop (no frequency throttling) | device-verified (zones/temps) + source-verified (DT) + physical-verified (bare-metal thermal stops, `benchmarks/results/alioth-baremetal/phase21-hardware/2026-12-19-memclk/README.md`) |
-| Adreno 650 GPU | Requires Xiaomi-signed `a650_zap.mbn` and other firmware; no open-source bare-metal GPU stack | source-verified + external-device-verified; bare-metal LLM use unsupported for bare-metal Phase 1; source-verified on Android |
+| Adreno 650 GPU | Requires Xiaomi-signed `a650_zap.mbn` and other firmware; `drivers/adreno` starts it with the phone's own firmware | BARE-METAL HARDWARE VERIFIED for the ternary Loyal model; the firmware is not in this repository |
 | Hexagon DSP / FastRPC / NPU | cDSP/ADSP/NPU present; Android FastRPC/HVX verified externally; bare-metal loading needs signed firmware and transport | external-device-verified / source-verified (Android); bare-metal unsupported/unresolved |
 | APSS watchdog at bootloader handoff | No device evidence that ABL leaves a short-bark reset watchdog running; exact handoff register state unread | unresolved (handoff register state); source-verified/external-device-verified for behavior |
 | Fingerprint, haptics, WiFi/BT, NFC, audio, camera | Peripherals listed in `docs/hardware/alioth-capability-matrix.md` §11 | device-verified / source-verified / external-device-verified; mainline support unsupported for several |

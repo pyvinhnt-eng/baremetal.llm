@@ -1,0 +1,9 @@
+soak: t=38 s decode=5.69 tok/s (192 tokens) gpu=none | GPU 55400 mC 305 MHz, CPU 83700 mC
+soak: t=79 s decode=5.16 tok/s (192 tokens) gpu=none | GPU 51200 mC 305 MHz, CPU 76000 mC
+soak: t=125 s decode=4.70 tok/s (192 tokens) gpu=none | GPU 50400 mC 305 MHz, CPU 72100 mC
+soak: t=172 s decode=4.57 tok/s (192 tokens) gpu=none | GPU 50800 mC 305 MHz, CPU 65100 mC
+soak: t=42 s decode=7.43 tok/s (288 tokens) gpu=on | GPU 57700 mC 670 MHz, CPU 68600 mC
+soak: t=85 s decode=7.42 tok/s (288 tokens) gpu=on | GPU 57000 mC 587 MHz, CPU 67800 mC
+soak: t=116 s decode=6.83 tok/s (192 tokens) gpu=on | GPU 59300 mC 587 MHz, CPU 69400 mC
+soak: t=148 s decode=6.58 tok/s (192 tokens) gpu=on | GPU 55400 mC 587 MHz, CPU 65900 mC
+soak: t=182 s decode=6.32 tok/s (192 tokens) gpu=on | GPU 53900 mC 587 MHz, CPU 61600 mC

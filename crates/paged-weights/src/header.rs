@@ -524,7 +524,31 @@ impl<'a> HeaderWindow<'a> {
         self.skip(len)
     }
 
-    fn value(&mut self, limits: &HeaderLimits) -> Result<OwnedVal, PagedError> {
+    /// A string array's elements as stored (`u64` length, bytes), for keys
+    /// whose values are read back after parsing.
+    fn string_array(&mut self, len: usize, limits: &HeaderLimits) -> Result<Vec<u8>, PagedError> {
+        let mut raw = Vec::new();
+        for _ in 0..len {
+            let n = self.u64()?;
+            if n > limits.max_string_len {
+                return Err(PagedError::BadHeader("string_len"));
+            }
+            let n = usize::try_from(n).map_err(|_| PagedError::BadHeader("string_len"))?;
+            let start = raw.len() + 8;
+            raw.try_reserve(8 + n)
+                .map_err(|_| PagedError::AllocFailed {
+                    needed: (start + n) as u64,
+                })?;
+            raw.extend_from_slice(&(n as u64).to_le_bytes());
+            raw.resize(start + n, 0);
+            self.read_into(&mut raw[start..])?;
+        }
+        Ok(raw)
+    }
+
+    /// `keep` retains array contents whatever their size or element type;
+    /// otherwise string arrays and large arrays keep only their length.
+    fn value(&mut self, limits: &HeaderLimits, keep: bool) -> Result<OwnedVal, PagedError> {
         let ty = self.u32()?;
         Ok(match ty {
             0 => OwnedVal::U8(self.u8()?),
@@ -544,7 +568,13 @@ impl<'a> HeaderWindow<'a> {
                 }
                 let len =
                     usize::try_from(len_u64).map_err(|_| PagedError::BadHeader("array_len"))?;
-                if elem_type == 8 {
+                if elem_type == 8 && keep {
+                    OwnedVal::Array {
+                        elem_type,
+                        len,
+                        raw: self.string_array(len, limits)?,
+                    }
+                } else if elem_type == 8 {
                     for _ in 0..len {
                         self.skip_string(limits)?;
                     }
@@ -557,7 +587,11 @@ impl<'a> HeaderWindow<'a> {
                     let total = (len as u64)
                         .checked_mul(size)
                         .ok_or(PagedError::BadHeader("array_len"))?;
-                    if total <= RETAIN_ARRAY_BYTES {
+                    if keep || total <= RETAIN_ARRAY_BYTES {
+                        // Do not allocate for more than the header may hold.
+                        if total > limits.max_header_bytes {
+                            return Err(PagedError::BadHeader("array_len"));
+                        }
                         let n = total as usize;
                         let mut raw = Vec::new();
                         raw.try_reserve_exact(n)
@@ -641,7 +675,8 @@ fn parse_shard(
             .saturating_add(tensor_count_raw.saturating_mul(MIN_TENSOR_BYTES));
         w.set_reserve(after);
         let key = w.string(limits)?;
-        let val = w.value(limits)?;
+        // The rotation's name and sign lists are read after parsing.
+        let val = w.value(limits, key.starts_with("prism.hadamard."))?;
         metadata.push(OwnedMeta { key, val });
     }
 
@@ -1221,6 +1256,13 @@ impl HeaderModel {
         let views = self.meta_views()?;
         let headers = self.tensor_headers()?;
         qwen35_config_from_header(&views, &headers).map_err(map_gguf_error)
+    }
+
+    /// Activation rotation (`prism.hadamard.*`), `None` when not declared.
+    pub fn hadamard(&self) -> Result<Option<model_format::hadamard::Hadamard>, PagedError> {
+        let views = self.meta_views()?;
+        let headers = self.tensor_headers()?;
+        model_format::hadamard::from_header(&views, &headers).map_err(map_gguf_error)
     }
 
     /// Granite MoE config derived from shard-0 metadata + descriptors.

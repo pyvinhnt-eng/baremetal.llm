@@ -722,3 +722,56 @@ fn restored_history_without_template_copy_is_never_replayed() {
         assert!(conv.template_history_complete());
     });
 }
+
+/// A Llama session made smaller in place behaves as one made at that size.
+#[test]
+fn a_shrunk_llama_session_is_a_fresh_one_of_that_size() {
+    let bytes = build_gguf();
+    let gguf = Gguf::parse(&bytes, &Limits::default()).unwrap();
+    let model = Model::load(&gguf).unwrap();
+    let make = |context_len| {
+        let opts = SessionOptions {
+            kv_type: inference_core::KvType::F32,
+            context_len,
+            max_bytes: u64::MAX,
+        };
+        Session::new(&model, opts).unwrap()
+    };
+    let (mut shrunk, mut fresh) = (make(MAX_SEQ), make(8));
+    shrunk
+        .prefill(&[4, 5, 6], &Scalar, &InlinePool, &mut NoHook)
+        .unwrap();
+    assert!(
+        shrunk.resize_context(8, u64::MAX).is_err(),
+        "it holds tokens"
+    );
+    shrunk.reset();
+    shrunk.resize_context(8, u64::MAX).unwrap();
+    assert_eq!(shrunk.context_len(), 8);
+    let (a, b) = (shrunk.memory(), fresh.memory());
+    assert_eq!(
+        (a.kv_cache_bytes, a.scratch_bytes),
+        (b.kv_cache_bytes, b.scratch_bytes)
+    );
+    for session in [&mut shrunk, &mut fresh] {
+        session
+            .prefill(&[1, 2], &Scalar, &InlinePool, &mut NoHook)
+            .unwrap();
+    }
+    for token in [3u32, 4, 5, 6, 7, 1] {
+        for session in [&mut shrunk, &mut fresh] {
+            session
+                .decode(token, &Scalar, &InlinePool, &mut NoHook)
+                .unwrap();
+        }
+        assert!(shrunk
+            .logits()
+            .iter()
+            .zip(fresh.logits())
+            .all(|(x, y)| x.to_bits() == y.to_bits()));
+    }
+    assert!(matches!(
+        shrunk.decode(1, &Scalar, &InlinePool, &mut NoHook),
+        Err(InferenceError::ContextExhausted)
+    ));
+}

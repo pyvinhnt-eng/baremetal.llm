@@ -15,7 +15,7 @@
 //! disabled.
 
 use sm8250::geni_spi::{
-    GeniError, GeniSpi, GeniSpiConfig, ALIOTH_QUPV3_0_WRAPPER_BASE, ALIOTH_SE4_BASE,
+    Deadline, GeniError, GeniSpi, GeniSpiConfig, ALIOTH_QUPV3_0_WRAPPER_BASE, ALIOTH_SE4_BASE,
 };
 use sm8250::tlmm::TlmmPin;
 use sm8250::tlmm::{GpioError, Pull, Tlmm, TLMM_BASE};
@@ -57,7 +57,10 @@ impl From<GpioError> for AliothError {
 
 impl SpiBus for GeniSpi {
     fn transfer(&mut self, tx: &[u8], rx: &mut [u8]) -> Result<(), BusError> {
-        GeniSpi::transfer(self, tx, rx).map_err(|_| BusError::Io)
+        GeniSpi::transfer(self, tx, rx).map_err(|e| match e {
+            GeniError::Timeout => BusError::Timeout,
+            _ => BusError::Io,
+        })
     }
 }
 
@@ -168,6 +171,12 @@ impl AliothTouch {
     ) -> Result<usize, BusError> {
         self.ft
             .poll(&mut self.bus, &self.transform, self.slot, t_ns, sink)
+    }
+
+    /// Time limit for the following transfers (see
+    /// [`GeniSpi::set_deadline`]).
+    pub fn set_deadline(&mut self, deadline: Option<Deadline>) {
+        self.bus.set_deadline(deadline);
     }
 
     /// Reads and decodes one raw report without emitting events.

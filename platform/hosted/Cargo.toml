@@ -35,6 +35,8 @@ backend-scalar.workspace = true
 backend-aarch64.workspace = true
 telemetry.workspace = true
 persist.workspace = true
+gpu-offload = { path = "../../crates/gpu-offload" }
+kgsl = { path = "../../crates/kgsl" }
 
 [lints]
 workspace = true

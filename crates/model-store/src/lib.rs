@@ -32,7 +32,8 @@ use storage_api::StorageError;
 pub use cache::{BlockCache, CacheStats};
 pub use catalog::{CatalogEntry, ModelCatalog, ModelSource};
 pub use estimate::{
-    estimate, estimate_within_budget, EstimateError, MemoryEstimate, RuntimeConfig,
+    estimate, estimate_paged, estimate_within_budget, paged_frame_budget, paged_min_cache_bytes,
+    EstimateError, KvPrecision, MemoryEstimate, RuntimeConfig,
 };
 pub use identity::{split_fingerprint, ModelIdentity};
 pub use inspect::{

@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "adreno"
+version = "0.1.0"
+
+[[package]]
 name = "backend-aarch64"
 version = "0.1.0"
 dependencies = [
@@ -70,6 +74,13 @@ dependencies = [
 [[package]]
 name = "compute"
 version = "0.1.0"
+
+[[package]]
+name = "device-memory"
+version = "0.1.0"
+dependencies = [
+ "backend-api",
+]
 
 [[package]]
 name = "exec-graph"
@@ -213,8 +224,10 @@ dependencies = [
 name = "platform-alioth"
 version = "0.1.0"
 dependencies = [
+ "adreno",
  "benchmark",
  "block-device",
+ "device-memory",
  "fs-fat32",
  "fs-mount",
  "gpt",
@@ -222,6 +235,8 @@ dependencies = [
  "platform-api",
  "platform-qemu-virt",
  "sm8250",
+ "spin-mutex",
+ "storage-api",
  "telemetry",
  "touch-transform",
  "tui",
@@ -240,6 +255,7 @@ dependencies = [
  "platform-api",
  "storage-api",
  "telemetry",
+ "worker-sync",
 ]
 
 [[package]]
@@ -248,6 +264,10 @@ version = "0.1.0"
 dependencies = [
  "platform-api",
 ]
+
+[[package]]
+name = "spin-mutex"
+version = "0.1.0"
 
 [[package]]
 name = "storage-api"
@@ -292,4 +312,8 @@ dependencies = [
 
 [[package]]
 name = "usb-acm"
+version = "0.1.0"
+
+[[package]]
+name = "worker-sync"
 version = "0.1.0"

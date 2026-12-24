@@ -3,7 +3,11 @@
 //! store, runtime CPU feature detection. Also used by the Android JNI library.
 //! OWNER: Agent D (CLI + pool), shared with Agent E (Android reuses this crate).
 
+pub mod admission;
+pub mod affinity;
 pub mod fs_store;
+pub mod gpu;
+pub mod gpu_stats;
 pub mod paged;
 pub use fs_store::FsFileStore;
 
@@ -12,6 +16,7 @@ use platform_api::{
     PlatformInfo, WorkerPool, WorkerStat,
 };
 use std::any::Any;
+use std::cell::Cell;
 use std::fmt;
 use std::io::Write;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
@@ -267,6 +272,9 @@ const JOIN_SPIN: Duration = Duration::from_millis(5);
 const SPIN_CHECK_EVERY: u32 = 64;
 
 struct Shared {
+    /// How long an idle worker spins before parking, [`WORKER_SPIN`] unless
+    /// [`ThreadPool::set_worker_spin`] changed it.
+    spin_ns: AtomicU64,
     /// Serialises cold-path parking/waking only; the hot task path uses
     /// atomics and never touches this mutex.
     wait_lock: Mutex<()>,
@@ -309,7 +317,31 @@ fn record_panic(shared: &Shared, payload: Box<dyn Any + Send>) {
     }
 }
 
+thread_local! {
+    /// The pool (its `Shared` address) whose tasks this thread is running, or
+    /// 0. `run` takes a non-reentrant lock that the outer run holds until this
+    /// thread's task returns, so a nested run must be refused (Lb-4).
+    static IN_POOL: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Marks the thread as inside `pool` until dropped.
+struct InPool(usize);
+
+impl InPool {
+    fn enter(shared: &Shared) -> Self {
+        Self(IN_POOL.replace(core::ptr::from_ref(shared) as usize))
+    }
+}
+
+impl Drop for InPool {
+    fn drop(&mut self) {
+        IN_POOL.set(self.0);
+    }
+}
+
 fn worker_loop(shared: Arc<Shared>, worker_index: usize) {
+    // A worker only ever runs this pool's tasks.
+    let _in_pool = InPool::enter(&shared);
     let mut seen_generation = 0u64;
     let mut idle_since: Option<Instant> = None;
     loop {
@@ -337,7 +369,8 @@ fn worker_loop(shared: Arc<Shared>, worker_index: usize) {
                     spin_start = None;
                     continue;
                 }
-                if !spin_exhausted(&mut spins, &mut spin_start, WORKER_SPIN) {
+                let spin = Duration::from_nanos(shared.spin_ns.load(Ordering::Relaxed));
+                if !spin_exhausted(&mut spins, &mut spin_start, spin) {
                     continue;
                 }
                 let guard = shared.wait_lock.lock().unwrap();
@@ -468,6 +501,7 @@ impl ThreadPool {
     pub fn new(workers: usize) -> Self {
         let workers = workers.max(1);
         let shared = Arc::new(Shared {
+            spin_ns: AtomicU64::new(WORKER_SPIN.as_nanos() as u64),
             wait_lock: Mutex::new(()),
             cv_work: Condvar::new(),
             cv_done: Condvar::new(),
@@ -515,6 +549,13 @@ impl ThreadPool {
             handles,
             run_lock: Mutex::new(()),
         }
+    }
+
+    /// How long idle workers spin before they sleep. Longer keeps their cores
+    /// clocked up across a wait for an accelerator, at the cost of power.
+    pub fn set_worker_spin(&self, spin: std::time::Duration) {
+        let ns = u64::try_from(spin.as_nanos()).unwrap_or(u64::MAX);
+        self.shared.spin_ns.store(ns, Ordering::Relaxed);
     }
 
     /// Enables/disables statistics collection at runtime (default: enabled).
@@ -571,8 +612,14 @@ impl WorkerPool for ThreadPool {
             return;
         }
         let enabled = self.shared.stats_enabled.load(Ordering::Relaxed);
+        assert!(
+            IN_POOL.get() != Arc::as_ptr(&self.shared) as usize,
+            "WorkerPool::run is not re-entrant"
+        );
         let dispatch_start = enabled.then(Instant::now);
         let _serialize = self.run_lock.lock().unwrap();
+        // Tasks the caller runs itself are inside the pool too.
+        let _in_pool = InPool::enter(&self.shared);
         if self.workers == 1 {
             let caller = &self.shared.stats[0];
             let mut busy_ns = 0u64;

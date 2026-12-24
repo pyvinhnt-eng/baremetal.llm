@@ -16,8 +16,8 @@ use platform_api::{
 use telemetry::{History, InferenceMetrics, MemoryBreakdown, MemorySource};
 use tui::app::{App, AppConfig, FontChoice, Screen};
 use tui::engine::{
-    BenchRequest, BenchResult, BenchRunner, BenchStatus, Engine, EngineConfig, EngineError,
-    EngineStats, EngineStep, ReconfigError, ReconfigOutcome,
+    BenchRequest, BenchResult, BenchRunner, BenchStatus, ChatTokens, Engine, EngineConfig,
+    EngineError, EngineStats, EngineStep, ReconfigError, ReconfigOutcome,
 };
 use tui::input::UiAction;
 use tui::layout::LayoutRequest;
@@ -145,6 +145,14 @@ impl DemoEngine {
 }
 
 impl Engine for DemoEngine {
+    fn chat_tokens(&self) -> Option<ChatTokens> {
+        Some(ChatTokens::default())
+    }
+
+    fn check_chat(&self, _tokens: &ChatTokens) -> Result<(), EngineError> {
+        Ok(())
+    }
+
     fn start(&mut self, prompt: &str, _now_ns: u64) -> Result<(), EngineError> {
         if self.active {
             return Err(EngineError::Busy);
@@ -413,6 +421,7 @@ fn demo_app() -> App {
     cfg.cpu_frequency = Some(&DEMO_FREQ);
     cfg.memory_source = Some(&DEMO_MEMORY);
     cfg.synthetic_fixture = true;
+    cfg.store_host = Some(Box::new(tui::storage::RamHost::new()));
     App::new(cfg)
 }
 
@@ -471,6 +480,39 @@ fn render_chat_landscape(dir: &Path) -> String {
     app.on_action(UiAction::ToggleKeyboard);
     app.render(&mut fb);
     write_ppm(dir, "chat-landscape-split-2400x1080", &fb)
+}
+
+/// The chat with no panel open, a long prompt being typed, and the saved chats.
+fn render_history(dir: &Path) -> Vec<String> {
+    let mut app = demo_app();
+    let mut now = 5_000_000_000u64;
+    tick(&mut app, &mut now, 1);
+    for prompt in [
+        "Explain ARM NEON in one line.",
+        "What is a page table?",
+        "Write a short poem about a phone that runs its own model",
+    ] {
+        send_prompt(&mut app, &mut now, "/new", 1);
+        send_prompt(&mut app, &mut now, prompt, 16);
+        send_prompt(&mut app, &mut now, "And in other words?", 16);
+    }
+    for ch in "A longer question that does not fit on one line, so the box grows \
+               with it instead of scrolling sideways."
+        .chars()
+    {
+        app.on_action(UiAction::Insert(ch));
+    }
+    let mut out = Vec::new();
+    for (w, h) in [(1080, 2400), (2400, 1080)] {
+        let mut fb = MemFb::new(w, h);
+        app.navigate(Screen::Chat);
+        app.render(&mut fb);
+        out.push(write_ppm(dir, &format!("chat-typing-{w}x{h}"), &fb));
+        app.navigate(Screen::History);
+        app.render(&mut fb);
+        out.push(write_ppm(dir, &format!("history-{w}x{h}"), &fb));
+    }
+    out
 }
 
 fn render_benchmark(dir: &Path) -> String {
@@ -543,6 +585,7 @@ fn main() {
         let name = format!("theme-{}-chat-1080x2400", id.name().replace(' ', "-"));
         writes.push(render_chat(1080, 2400, Some(id), &dir, &name));
     }
+    writes.extend(render_history(&dir));
     writes.extend(render_unicode(&dir));
 
     // Keep the layout helper/types referenced (compile-time check that the

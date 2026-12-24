@@ -30,7 +30,6 @@ fn snapshot_lines(snapshot: &StorageSnapshot) -> Vec<String> {
         ));
         return lines;
     }
-    lines.push(String::from("disk: present"));
     lines.push(format!(
         "total: {}  free: {}  read-only: {}",
         format_opt_bytes(snapshot.total_bytes),
@@ -112,6 +111,7 @@ pub fn render(app: &mut App, canvas: &mut Canvas, layout: &Layout, body: Rect) {
     };
 
     let disk = match app.storage_snapshot.as_ref() {
+        Some(snapshot) if snapshot.present && app.chats_are_volatile() => "memory only",
         Some(snapshot) if snapshot.present => "present",
         Some(_) => "no storage",
         None => "no storage",
@@ -137,7 +137,11 @@ pub fn render(app: &mut App, canvas: &mut Canvas, layout: &Layout, body: Rect) {
         )
     } else {
         (
-            String::from("usage is measured from the mounted FAT32 store; quotas from persist"),
+            String::from(if app.chats_are_volatile() {
+                "kept in memory until restart; the phone's storage is never written"
+            } else {
+                "usage is measured from the mounted FAT32 store; quotas from persist"
+            }),
             theme.text_dim,
         )
     };

@@ -39,7 +39,9 @@ const KEYBOARD_BAND_UNITS: u32 = 5;
 /// Compact performance overview strip height, in text rows.
 const PERF_STRIP_ROWS: u32 = 2;
 /// Preferred expanded telemetry panel height, in text rows.
-const TELEMETRY_ROWS: u32 = 8;
+const TELEMETRY_ROWS: u32 = 10;
+/// Conversation rows kept in sight above the buttons and a long prompt.
+const CONVERSATION_MIN_ROWS: u32 = 4;
 /// Minimum conversation reserve, in text rows, when telemetry is expanded.
 const TELEMETRY_CONVERSATION_RESERVE_ROWS: u32 = 2;
 /// The split-pane performance monitor takes 2/5 of the width in landscape.
@@ -114,6 +116,8 @@ pub struct LayoutRequest {
     pub split_pane: bool,
     /// Whether the virtual keyboard is requested (composer focused).
     pub keyboard_visible: bool,
+    /// Text lines of the prompt, for the height of the composer.
+    pub composer_rows: u32,
     /// True when the physical keyboard is active; forces the virtual keyboard
     /// hidden regardless of `keyboard_visible`.
     pub physical_keyboard: bool,
@@ -139,6 +143,7 @@ impl LayoutRequest {
             telemetry_expanded: false,
             split_pane: landscape,
             keyboard_visible: false,
+            composer_rows: 1,
             physical_keyboard: false,
         }
     }
@@ -186,6 +191,9 @@ pub struct LayoutPlan {
     pub telemetry: Rect,
     /// Prompt composer / input line.
     pub composer: Rect,
+    /// Row of chat buttons above the composer. Zero height in landscape and
+    /// on short screens, where the composer holds them.
+    pub toolbar: Rect,
     /// Virtual keyboard area (zero height when hidden).
     pub keyboard: Rect,
     /// Landscape split-pane performance monitor (zero size otherwise).
@@ -212,7 +220,7 @@ impl LayoutPlan {
 
     /// All primary regions in a fixed order, excluding the whole screen and
     /// the individual navigation items.
-    pub const fn regions(&self) -> [Rect; 8] {
+    pub const fn regions(&self) -> [Rect; 9] {
         [
             self.status,
             self.nav,
@@ -220,6 +228,7 @@ impl LayoutPlan {
             self.conversation,
             self.telemetry,
             self.composer,
+            self.toolbar,
             self.keyboard,
             self.perf_panel,
         ]
@@ -294,10 +303,30 @@ pub fn compute_layout(req: &LayoutRequest) -> LayoutPlan {
     let keyboard = zero_rect(0, keyboard_y, width, keyboard_h);
 
     let avail_after_keyboard = avail_after_nav.saturating_sub(keyboard_h);
-    let composer_h = composer_desired.min(avail_after_keyboard);
+    // Taller for a longer prompt, as long as some of the chat stays in sight.
+    let chat_min = cell_h.saturating_mul(PERF_STRIP_ROWS + CONVERSATION_MIN_ROWS);
+    let composer_grown = composer_desired
+        .max(
+            cell_h
+                .saturating_mul(req.composer_rows)
+                .saturating_add(cell_h / 2),
+        )
+        .min(avail_after_keyboard.saturating_sub(chat_min));
+    let composer_h = composer_desired
+        .min(avail_after_keyboard)
+        .max(composer_grown);
     let composer_y = keyboard_y - composer_h;
     let content_y = status_h;
-    let content_h = composer_y.saturating_sub(content_y);
+    let above_composer = composer_y.saturating_sub(content_y);
+    let toolbar_h = if orientation == Orientation::Portrait
+        && above_composer >= composer_desired.saturating_add(chat_min)
+    {
+        composer_desired
+    } else {
+        0
+    };
+    let toolbar = zero_rect(0, composer_y - toolbar_h, width, toolbar_h);
+    let content_h = above_composer - toolbar_h;
 
     let min_pane = min_touch.max(cell_w).max(1);
     let can_split = orientation == Orientation::Landscape
@@ -351,6 +380,7 @@ pub fn compute_layout(req: &LayoutRequest) -> LayoutPlan {
             conversation,
             telemetry,
             composer,
+            toolbar,
             keyboard,
             perf_panel,
         }
@@ -389,6 +419,7 @@ pub fn compute_layout(req: &LayoutRequest) -> LayoutPlan {
             conversation,
             telemetry,
             composer,
+            toolbar,
             keyboard,
             perf_panel,
         }
@@ -708,6 +739,7 @@ mod tests {
                                         telemetry_expanded: tel,
                                         split_pane: split,
                                         keyboard_visible: kb,
+                                        composer_rows: if split { 4 } else { 1 },
                                         physical_keyboard: phys,
                                     };
                                     let plan = compute_layout(&req);

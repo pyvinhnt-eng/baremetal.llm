@@ -264,7 +264,7 @@ impl ModelSelection {
     }
 }
 
-// ---- conversations (v1) ------------------------------------------------
+// ---- conversations (v2) ------------------------------------------------
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
@@ -292,10 +292,17 @@ pub struct ConversationRecord {
     pub created: u64,
     pub updated: u64,
     pub messages: Vec<Message>,
+    /// Whether the token ids are what the model held at the last save (none
+    /// if it held nothing). False for a v1 record: its text can be shown, but
+    /// the chat cannot be continued.
+    pub tokens_saved: bool,
+    /// The chat as the model's template renders its history, for a model that
+    /// drops the reasoning of earlier turns; else empty.
+    pub template_tokens: Vec<u32>,
 }
 
 impl ConversationRecord {
-    pub const CURRENT_VERSION: u16 = 1;
+    pub const CURRENT_VERSION: u16 = 2;
 
     pub fn encode(&self) -> Result<Vec<u8>, PersistError> {
         if self.messages.len() > MAX_MESSAGES as usize {
@@ -323,6 +330,14 @@ impl ConversationRecord {
                 }
             }
         }
+        if self.template_tokens.len() > MAX_TOKENS_PER_MESSAGE as usize {
+            return Err(PersistError::TooLarge("template tokens"));
+        }
+        w.u8(u8::from(self.tokens_saved));
+        w.varint(self.template_tokens.len() as u32);
+        for &t in &self.template_tokens {
+            w.varint(t);
+        }
         frame(Kind::Conversation, Self::CURRENT_VERSION, &w.buf)
     }
 
@@ -349,22 +364,23 @@ impl ConversationRecord {
                 _ => return Err(PersistError::Corrupt("unknown role")),
             };
             let text = r.text()?;
-            let count = r.varint()?;
-            // Each token needs >= 1 byte: reject counts the payload cannot hold
-            // before allocating.
-            if count > MAX_TOKENS_PER_MESSAGE || count as usize > r.remaining() {
-                return Err(PersistError::Corrupt("token count out of range"));
-            }
-            let mut token_ids = Vec::with_capacity(count as usize);
-            for _ in 0..count {
-                token_ids.push(r.varint()?);
-            }
+            let token_ids = read_tokens(&mut r)?;
             messages.push(Message {
                 role,
                 text,
                 token_ids,
             });
         }
+        let (tokens_saved, template_tokens) = if version >= 2 {
+            let saved = match r.u8()? {
+                0 => false,
+                1 => true,
+                _ => return Err(PersistError::Corrupt("unknown token state")),
+            };
+            (saved, read_tokens(&mut r)?)
+        } else {
+            (false, Vec::new())
+        };
         r.finish()?;
         Ok(Self {
             id,
@@ -374,8 +390,24 @@ impl ConversationRecord {
             created,
             updated,
             messages,
+            tokens_saved,
+            template_tokens,
         })
     }
+}
+
+fn read_tokens(r: &mut Reader<'_>) -> Result<Vec<u32>, PersistError> {
+    let count = r.varint()?;
+    // Each token needs >= 1 byte: reject counts the payload cannot hold
+    // before allocating.
+    if count > MAX_TOKENS_PER_MESSAGE || count as usize > r.remaining() {
+        return Err(PersistError::Corrupt("token count out of range"));
+    }
+    let mut tokens = Vec::with_capacity(count as usize);
+    for _ in 0..count {
+        tokens.push(r.varint()?);
+    }
+    Ok(tokens)
 }
 
 // ---- benchmark history (v1) --------------------------------------------

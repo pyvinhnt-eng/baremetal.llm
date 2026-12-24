@@ -12,7 +12,10 @@ use crate::ModelError;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use compute::GgmlType;
-use model_format::{qwen35_config_from_header, MetaArray, MetaValue, TensorHeader};
+use model_format::lfm3::Lfm3Config;
+use model_format::{
+    hadamard, qwen35_config_from_header, GgufError, MetaArray, MetaValue, TensorHeader,
+};
 use storage_api::FileStore;
 
 /// Bounds for untrusted headers (mirror `model_format::Limits`, plus a cap on
@@ -103,6 +106,9 @@ pub struct ModelInfo {
     /// Header-only flag used to add the conditional Q8_K scratch term to the
     /// runtime estimate.
     pub has_k_quant: bool,
+    /// Heap bytes of the `prism.hadamard.*` sign tables and weight names;
+    /// `None` when the model is not rotated (or its metadata is refused).
+    pub rotation_bytes: Option<u64>,
 }
 
 /// Inspect a file in a `FileStore`.
@@ -174,7 +180,7 @@ fn read_shard_header(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<SplitH
             .saturating_add(declared_tensors.saturating_mul(MIN_TENSOR_BYTES));
         w.set_reserve(after);
         let key = w.string(lim, 512)?.ok_or(ModelError::Limit("key_len"))?;
-        let v = read_value(&mut w, lim, false, false)?;
+        let v = read_value(&mut w, lim, false, false, false)?;
         match key.as_str() {
             "split.no" => {
                 let n = match v.kind {
@@ -466,6 +472,7 @@ fn read_value(
     lim: &InspectLimits,
     keep_string: bool,
     keep_raw: bool,
+    keep_strings_array: bool,
 ) -> Result<Val, ModelError> {
     let ty = w.u32()?;
     let mut raw = Vec::new();
@@ -549,13 +556,25 @@ fn read_value(
             let mut string_bytes = 0u64;
             if et == 8 {
                 let after_array = w.reserve;
+                if keep_strings_array {
+                    keep(&mut raw, &et_b)?;
+                    keep(&mut raw, &n_b)?;
+                }
                 for index in 0..n {
                     w.set_reserve(after_array.saturating_add((n - index).saturating_mul(8)));
                     let l = w.u64()?;
                     if l > lim.max_string_len {
                         return Err(ModelError::Limit("string_len"));
                     }
-                    w.skip(l)?;
+                    if keep_strings_array {
+                        let len =
+                            usize::try_from(l).map_err(|_| ModelError::Limit("string_len"))?;
+                        let bytes = w.read_bytes_vec(len)?;
+                        keep(&mut raw, &l.to_le_bytes())?;
+                        keep(&mut raw, &bytes)?;
+                    } else {
+                        w.skip(l)?;
+                    }
                     string_bytes = string_bytes
                         .checked_add(l)
                         .ok_or(ModelError::Limit("array_len"))?;
@@ -630,6 +649,90 @@ fn foreign_type(id: u32) -> Option<(&'static str, u64, u64)> {
     })
 }
 
+const ROTATION_PREFIX: &str = "prism.hadamard.";
+
+/// Header-only mirror of the engine's rotation rules (`docs/phase24/CONTRACT.md`
+/// §2 and §3): the metadata must parse, and every listed weight must be one a
+/// trunk quantize step consumes. Returns the heap bytes the loaded tables and
+/// names need.
+fn rotation_support(
+    metas: &[(&str, MetaValue<'_>)],
+    headers: &[TensorHeader<'_>],
+    types: &[u32],
+    trunk_layers: usize,
+) -> Result<u64, &'static str> {
+    let h = match hadamard::from_header(metas, headers) {
+        Ok(Some(h)) => h,
+        Ok(None) => return Ok(0),
+        Err(GgufError::InvalidConfig(reason)) => return Err(reason),
+        Err(_) => return Err("prism.hadamard: invalid metadata"),
+    };
+    let type_of = |name: &str| {
+        let i = headers.iter().position(|t| t.name == name)?;
+        types.get(i).copied()
+    };
+    let has_mtp = headers.iter().any(|t| t.name.contains(".nextn."));
+    let mut name_bytes = 0u64;
+    for name in h.names() {
+        name_bytes = name_bytes.saturating_add(name.len() as u64);
+        if matches!(
+            type_of(name).and_then(GgmlType::from_id),
+            Some(GgmlType::F32 | GgmlType::F16)
+        ) {
+            return Err("prism.hadamard: rotated weight is not quantized");
+        }
+        if name == "output.weight" {
+            if has_mtp {
+                return Err("prism.hadamard: a rotated output weight with MTP");
+            }
+            continue;
+        }
+        let layer = name
+            .strip_prefix("blk.")
+            .and_then(|r| r.split_once('.'))
+            .and_then(|(n, _)| n.parse::<usize>().ok());
+        if layer.is_none_or(|n| n >= trunk_layers) {
+            return Err("prism.hadamard: a rotated weight is not supported by the engine");
+        }
+    }
+    const GROUPS: [&[&str]; 5] = [
+        &["attn_qkv_gate", "attn_qkv", "attn_gate"],
+        &["attn_q", "attn_k", "attn_v"],
+        &["ffn_gate", "ffn_up"],
+        &["ssm_out"],
+        &["attn_output"],
+    ];
+    for layer in 0..trunk_layers {
+        for group in GROUPS {
+            let mut first = None;
+            for kind in group {
+                let name = alloc::format!("blk.{layer}.{kind}.weight");
+                if type_of(&name).is_none() {
+                    continue;
+                }
+                let rotation = h.rotation(&name);
+                if *first.get_or_insert(rotation) != rotation {
+                    return Err("prism.hadamard: weights sharing an input differ in rotation");
+                }
+            }
+        }
+    }
+    // Sign tables: one byte per value. Each name entry is a `String`, a width
+    // and an optional head permutation in a doubling `Vec`.
+    let signs = metas
+        .iter()
+        .find(|(k, _)| *k == "prism.hadamard.sign_values")
+        .map_or(0, |(_, v)| match v {
+            MetaValue::Array(a) => a.len as u64,
+            _ => 0,
+        });
+    let entries = (h.names().count() as u64).max(4).next_power_of_two();
+    Ok(signs
+        .saturating_add(name_bytes)
+        .saturating_add(entries.saturating_mul(64))
+        .saturating_add(512))
+}
+
 fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, ModelError> {
     let file_size = src.size()?;
     let window = ReadWindow::new(src, lim.chunk.clamp(1, MAX_READ_WINDOW))?;
@@ -671,6 +774,8 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
     let mut arch_ints: Vec<(String, u64)> = Vec::new();
     let mut qwen_meta: Vec<OwnedMeta> = Vec::new();
     let mut qwen_tensors: Vec<(String, [u64; 4], u32)> = Vec::new();
+    let mut qwen_types: Vec<u32> = Vec::new();
+    let mut has_rotation = false;
 
     for index in 0..kv_count {
         let after = (kv_count - 1 - index)
@@ -678,14 +783,19 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
             .saturating_add(tensor_count.saturating_mul(MIN_TENSOR_BYTES));
         w.set_reserve(after);
         let key = w.string(lim, 512)?.ok_or(ModelError::Limit("key_len"))?;
-        let keep_string = matches!(
-            key.as_str(),
-            "general.name" | "general.architecture" | "tokenizer.ggml.model"
-        );
-        let keep_qwen = key.starts_with("qwen35.")
+        let is_rotation = key.starts_with(ROTATION_PREFIX);
+        has_rotation |= is_rotation;
+        let keep_string = is_rotation
+            || matches!(
+                key.as_str(),
+                "general.name" | "general.architecture" | "tokenizer.ggml.model"
+            );
+        let keep_qwen = is_rotation
+            || key.starts_with("qwen35.")
+            || key.starts_with("lfm3.")
             || key == "general.architecture"
             || key == "tokenizer.ggml.tokens";
-        let v = read_value(&mut w, lim, keep_string, keep_qwen)?;
+        let v = read_value(&mut w, lim, keep_string, keep_qwen, is_rotation)?;
         if keep_qwen {
             let (str_val, array, raw_copy) = match &v.kind {
                 ValKind::Str(s) => (s.clone(), None, Vec::new()),
@@ -758,6 +868,7 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
         }
     }
     let qwen35_arch = arch.as_deref() == Some("qwen35");
+    let lfm3_arch = arch.as_deref() == Some("lfm3");
 
     let mut params = 0u64;
     let mut by_type: Vec<(u32, &'static str, u64)> = Vec::new(); // (id, name, bytes)
@@ -771,7 +882,7 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
         if l > lim.max_string_len {
             return Err(ModelError::Limit("string_len"));
         }
-        let tensor_name = if qwen35_arch {
+        let tensor_name = if qwen35_arch || lfm3_arch {
             let len = usize::try_from(l).map_err(|_| ModelError::Limit("string_len"))?;
             let bytes = w.read_bytes_vec(len)?;
             Some(String::from_utf8(bytes).map_err(|_| ModelError::InvalidUtf8)?)
@@ -802,6 +913,10 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
                     needed: core::mem::size_of::<(String, [u64; 4], u32)>() as u64,
                 })?;
             qwen_tensors.push((tname, dims, n_dims));
+            qwen_types
+                .try_reserve(1)
+                .map_err(|_| ModelError::AllocFailed { needed: 4 })?;
+            qwen_types.push(ty);
         }
         let mut elems = 1u64;
         for &d in &dims {
@@ -888,7 +1003,9 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
             .map(|(_, v)| *v)
     };
     let mut qwen_cfg = None;
-    if qwen35_arch {
+    let mut lfm3_cfg = None;
+    let mut rotation = Ok(None);
+    if qwen35_arch || lfm3_arch {
         let mut metas: Vec<(&str, MetaValue)> = Vec::new();
         for m in &qwen_meta {
             let value = if let Some(s) = &m.str_val {
@@ -925,17 +1042,35 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
                 n_dims: *n_dims,
             })
             .collect();
-        qwen_cfg = qwen35_config_from_header(&metas, &headers).ok();
+        if lfm3_arch {
+            lfm3_cfg = Lfm3Config::from_header(&metas, &headers).ok();
+            if has_rotation {
+                rotation = Err("prism.hadamard: unsupported architecture");
+            }
+        } else {
+            qwen_cfg = qwen35_config_from_header(&metas, &headers).ok();
+        }
+        if let (true, Some(cfg)) = (has_rotation, qwen_cfg.as_ref()) {
+            rotation = rotation_support(&metas, &headers, &qwen_types, cfg.n_layers).map(Some);
+        }
+    } else if has_rotation {
+        rotation = Err("prism.hadamard: unsupported architecture");
     }
 
-    let (supported, unsupported_reason) = if arch.as_deref() == Some("qwen35") {
+    let (supported, unsupported_reason) = if qwen35_arch || lfm3_arch {
         if !runnable_types {
             (false, Some("tensor type not supported by this engine"))
-        } else if qwen_cfg.is_none() {
+        } else if qwen35_arch && qwen_cfg.is_none() {
             (false, Some("invalid qwen35 config"))
+        } else if lfm3_arch && lfm3_cfg.is_none() {
+            (false, Some("invalid lfm3 config"))
+        } else if let Err(reason) = rotation {
+            (false, Some(reason))
         } else {
             (true, None)
         }
+    } else if let Err(reason) = rotation {
+        (false, Some(reason))
     } else if arch.as_deref() != Some("llama") {
         (false, Some("architecture is not llama"))
     } else if !runnable_types {
@@ -943,6 +1078,7 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
     } else {
         (true, None)
     };
+    let rotation_bytes = rotation.ok().flatten();
     let mut context_len = pick(".context_length");
     let mut embedding = pick(".embedding_length");
     let mut hidden_dim = pick(".feed_forward_length");
@@ -979,6 +1115,18 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
         ssm_v_heads = Some(cfg.ssm.v_heads as u64);
         ssm_inner = Some(cfg.ssm.inner as u64);
     }
+    if let Some(cfg) = lfm3_cfg {
+        vocab = Some(cfg.vocab_size as u64);
+        context_len = Some(cfg.max_seq_len as u64);
+        embedding = Some(cfg.dim as u64);
+        hidden_dim = Some(cfg.hidden_dim as u64);
+        layers = Some(cfg.n_layers as u64);
+        n_heads = Some(cfg.n_heads as u64);
+        n_kv_heads = Some(cfg.n_kv_heads as u64);
+        head_dim = Some(cfg.head_dim as u64);
+        attention_layers = Some(cfg.attention_layers() as u64);
+        ssm_conv_kernel = Some(cfg.conv_width as u64);
+    }
     Ok(ModelInfo {
         gguf_version: version,
         name,
@@ -1014,5 +1162,6 @@ fn inspect(src: &mut dyn ReadAt, lim: &InspectLimits) -> Result<ModelInfo, Model
         supported,
         unsupported_reason,
         has_k_quant,
+        rotation_bytes,
     })
 }

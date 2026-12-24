@@ -16,7 +16,9 @@ const BLOCK_SIZE: u64 = 2 * 1024 * 1024;
 const L1_ENTRIES: usize = 512;
 const L2_ENTRIES: usize = 512;
 const L3_ENTRIES: usize = 512;
-const MAX_L1_TABLES: usize = 4; // covers 0..4 GiB
+const MAX_L1_TABLES: usize = 8;
+/// First address outside the identity map. The heap must stay below it.
+pub const MAPPED_END: u64 = (MAX_L1_TABLES as u64) << 30;
 const L3_POOL_TABLES: usize = 32;
 
 const DESC_VALID: u64 = 0b01;
@@ -176,8 +178,8 @@ fn map_framebuffer(fb: FramebufferRange) -> Result<(), MmuError> {
     }
     let start = fb.base & !(PAGE_SIZE - 1);
     let end = fb.base.saturating_add(fb.size);
-    if end <= start || end > (u64::from(u32::MAX) + 1) {
-        // Outside the 4 GiB identity map: report an error instead of leaving
+    if end <= start || end > MAPPED_END {
+        // Outside the identity map: report an error instead of leaving
         // an orphan translation table.
         return Err(MmuError::FramebufferOutsideMappedMemory);
     }
@@ -255,7 +257,7 @@ pub fn init(
 ) -> Result<(), MmuError> {
     zero_tables();
 
-    // Wire L1 entries 0..3 to the four static L2 tables.
+    // Wire the first L1 entries to the static L2 tables.
     for i in 0..MAX_L1_TABLES {
         let l2_addr = l2_ptr() as u64 + (i * L2_ENTRIES * 8) as u64;
         write_entry(l1_ptr(), i, table_desc(l2_addr));
@@ -279,8 +281,7 @@ pub fn init(
         if end <= start {
             continue;
         }
-        let limit = (MAX_L1_TABLES as u64) << 30;
-        while start < end && start < limit {
+        while start < end && start < MAPPED_END {
             map_block(start, ATTR_WB);
             start += BLOCK_SIZE;
         }

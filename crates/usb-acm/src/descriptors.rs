@@ -27,6 +27,23 @@ pub const LANGID_EN_US: u16 = 0x0409;
 /// 9 config + 8 IAD + 9 comm interface + 5 header + 5 call mgmt + 4 ACM +
 /// 5 union + 7 notify endpoint + 9 data interface + 7 bulk OUT + 7 bulk IN.
 pub const CONFIG_LEN: usize = 75;
+/// What the network function adds: 8 IAD + 9 comm interface + 5 header +
+/// 5 union + 13 Ethernet + 7 notify endpoint + 9 + 9 data interface without and
+/// with endpoints + 7 bulk OUT + 7 bulk IN.
+pub const NET_LEN: usize = 79;
+/// The longest configuration descriptor.
+pub const CONFIG_MAX: usize = CONFIG_LEN + NET_LEN;
+
+/// The network function's interfaces and endpoints.
+pub const NET_COMM_INTERFACE: u8 = 2;
+pub const NET_DATA_INTERFACE: u8 = 3;
+pub const NET_NOTIFY: u8 = 0x84;
+pub const NET_OUT: u8 = 0x03;
+pub const NET_IN: u8 = 0x83;
+/// The longest Ethernet frame, without its checksum.
+pub const NET_FRAME: usize = 1514;
+/// String index of the MAC address the host is to use.
+const MAC_STRING: u8 = 4;
 
 /// Link speed selected for the configuration descriptor's bulk max packet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +64,9 @@ pub struct Descriptors {
     pub manufacturer: &'static str,
     pub product: &'static str,
     pub serial: &'static str,
+    /// The host's MAC address as 12 hexadecimal digits: also be a CDC-ECM
+    /// network device.
+    pub network: Option<&'static str>,
 }
 
 impl Descriptors {
@@ -66,6 +86,23 @@ impl Descriptors {
             manufacturer,
             product,
             serial,
+            network: None,
+        }
+    }
+
+    /// The same device with a network function beside the serial port. Its
+    /// release number differs, for a host that remembers the interfaces.
+    pub const fn with_network(mut self, host_mac: &'static str) -> Self {
+        self.network = Some(host_mac);
+        self.bcd_device = 0x0200;
+        self
+    }
+
+    /// Interfaces of the configuration.
+    pub const fn interfaces(&self) -> u8 {
+        match self.network {
+            Some(_) => 4,
+            None => 2,
         }
     }
 
@@ -122,19 +159,18 @@ impl Descriptors {
 
     /// Configuration descriptor (IAD + CDC comm + ACM + data interfaces,
     /// notification interrupt IN and bulk IN/OUT endpoints).
-    pub fn config(&self, speed: Speed) -> ([u8; CONFIG_LEN], usize) {
+    pub fn config(&self, speed: Speed) -> ([u8; CONFIG_MAX], usize) {
         let max_packet: u16 = match speed {
             Speed::High => 512,
             Speed::Full => 64,
         };
-        let mut d = [0u8; CONFIG_LEN];
+        let mut d = [0u8; CONFIG_MAX];
         let mut o = 0usize;
 
         // Configuration (9)
         d[o] = 9;
         d[o + 1] = DT_CONFIGURATION;
-        put_u16(&mut d, o + 2, CONFIG_LEN as u16);
-        d[o + 4] = 2; // bNumInterfaces
+        d[o + 4] = self.interfaces();
         d[o + 5] = 1; // bConfigurationValue
         d[o + 6] = 0; // iConfiguration
         d[o + 7] = 0x80; // bus powered, no remote wakeup
@@ -214,12 +250,17 @@ impl Descriptors {
         o = endpoint(&mut d, o, 0x82, 0x02, max_packet, 0);
 
         debug_assert_eq!(o, CONFIG_LEN);
+        if self.network.is_some() {
+            o = network(&mut d, o, max_packet);
+            debug_assert_eq!(o, CONFIG_MAX);
+        }
+        put_u16(&mut d, 2, o as u16);
         (d, o)
     }
 
     /// Other-speed configuration descriptor (type 7): same layout with
     /// full-speed bulk max packet size 64.
-    pub fn other_speed_config(&self) -> ([u8; CONFIG_LEN], usize) {
+    pub fn other_speed_config(&self) -> ([u8; CONFIG_MAX], usize) {
         let (mut d, len) = self.config(Speed::Full);
         d[1] = DT_OTHER_SPEED_CONFIGURATION;
         (d, len)
@@ -233,6 +274,7 @@ impl Descriptors {
             1 => Some(2 + 2 * self.manufacturer.chars().count()),
             2 => Some(2 + 2 * self.product.chars().count()),
             3 => Some(2 + 2 * self.serial.chars().count()),
+            MAC_STRING => self.network.map(|mac| 2 + 2 * mac.len()),
             _ => None,
         }
     }
@@ -253,6 +295,7 @@ impl Descriptors {
         let text = match index {
             1 => self.manufacturer,
             2 => self.product,
+            MAC_STRING => self.network?,
             _ => self.serial,
         };
         let mut o = 2;
@@ -262,6 +305,45 @@ impl Descriptors {
         }
         Some(o)
     }
+}
+
+/// Appends the CDC-ECM function (USB CDC 1.2 and ECM 1.2 subclass layouts).
+fn network(d: &mut [u8; CONFIG_MAX], mut o: usize, max_packet: u16) -> usize {
+    let (comm, data) = (NET_COMM_INTERFACE, NET_DATA_INTERFACE);
+    let mut put = |bytes: &[u8]| {
+        d[o..o + bytes.len()].copy_from_slice(bytes);
+        o += bytes.len();
+    };
+    // Association: communication (2), Ethernet (6), no protocol.
+    put(&[8, DT_INTERFACE_ASSOCIATION, comm, 2, 0x02, 0x06, 0, 0]);
+    put(&[9, DT_INTERFACE, comm, 0, 1, 0x02, 0x06, 0, 0]);
+    put(&[5, DT_CS_INTERFACE, 0x00, 0x20, 0x01]); // header, CDC 1.20
+    put(&[5, DT_CS_INTERFACE, 0x06, comm, data]); // union
+    let [lo, hi] = (NET_FRAME as u16).to_le_bytes();
+    // Ethernet: MAC string, no statistics, frame size, no filters.
+    put(&[
+        13,
+        DT_CS_INTERFACE,
+        0x0f,
+        MAC_STRING,
+        0,
+        0,
+        0,
+        0,
+        lo,
+        hi,
+        0,
+        0,
+        0,
+    ]);
+    let [lo, hi] = max_packet.to_le_bytes();
+    put(&[7, DT_ENDPOINT, NET_NOTIFY, 0x03, 16, 0, 9]);
+    // Setting 0 has no endpoints: the host picks 1 to start the network.
+    put(&[9, DT_INTERFACE, data, 0, 0, 0x0a, 0, 0, 0]);
+    put(&[9, DT_INTERFACE, data, 1, 2, 0x0a, 0, 0, 0]);
+    put(&[7, DT_ENDPOINT, NET_OUT, 0x02, lo, hi, 0]);
+    put(&[7, DT_ENDPOINT, NET_IN, 0x02, lo, hi, 0]);
+    o
 }
 
 fn put_u16(buf: &mut [u8], offset: usize, value: u16) {
@@ -289,7 +371,9 @@ fn endpoint(
 
 #[cfg(test)]
 mod tests {
+    extern crate std;
     use super::*;
+    use std::vec::Vec;
 
     #[test]
     fn device_descriptor_fields() {
@@ -398,5 +482,45 @@ mod tests {
         assert_eq!(u16::from_le_bytes([q[2], q[3]]), 0x0200);
         assert_eq!((q[4], q[5], q[6]), (0xEF, 0x02, 0x01));
         assert_eq!((q[7], q[8], q[9]), (64, 1, 0));
+    }
+
+    #[test]
+    fn network_function_follows_the_serial_port() {
+        let plain = Descriptors::test_device();
+        let net = plain.with_network("02424D4C4C01");
+        for (speed, packet) in [(Speed::High, 512), (Speed::Full, 64)] {
+            let (a, a_len) = plain.config(speed);
+            let (b, b_len) = net.config(speed);
+            assert_eq!((a_len, b_len), (CONFIG_LEN, CONFIG_MAX));
+            // The serial port is as before, but for the length and the count.
+            assert_eq!(a[5..a_len], b[5..a_len]);
+            assert_eq!((a[4], b[4]), (2, 4));
+            let (mut o, mut interfaces, mut endpoints) = (0, Vec::new(), Vec::new());
+            while o < b_len {
+                let l = b[o] as usize;
+                assert!(l >= 2 && o + l <= b_len);
+                match b[o + 1] {
+                    DT_INTERFACE => interfaces.push((b[o + 2], b[o + 3], b[o + 4])),
+                    DT_ENDPOINT => {
+                        endpoints.push((b[o + 2], u16::from_le_bytes([b[o + 4], b[o + 5]])))
+                    }
+                    _ => {}
+                }
+                o += l;
+            }
+            assert_eq!(o, b_len);
+            assert_eq!(
+                interfaces,
+                [(0, 0, 1), (1, 0, 2), (2, 0, 1), (3, 0, 0), (3, 1, 2)]
+            );
+            assert_eq!(
+                endpoints[3..],
+                [(NET_NOTIFY, 16), (NET_OUT, packet), (NET_IN, packet)]
+            );
+        }
+        let mut out = [0u8; 64];
+        assert_eq!(net.string(4, &mut out), Some(26));
+        assert_eq!((out[2], out[4], out[24]), (b'0', b'2', b'1'));
+        assert_eq!(plain.string(4, &mut out), None);
     }
 }

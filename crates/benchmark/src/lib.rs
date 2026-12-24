@@ -12,8 +12,13 @@
 extern crate alloc;
 
 pub mod alloc_counter;
+pub mod brake;
 pub mod governor;
 pub mod json;
+#[cfg(test)]
+mod phone_sim;
+#[cfg(test)]
+mod phone_sim_tests;
 pub mod prompt;
 pub mod provenance;
 pub mod result_frame;

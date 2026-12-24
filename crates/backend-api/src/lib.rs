@@ -63,6 +63,7 @@ pub mod fallback;
 pub mod graph;
 pub mod scalar_adapter;
 pub mod sync;
+pub mod tq1;
 
 pub use backend::{AcceleratorBackend, PreparedRegionRequest, WeightRequest};
 pub use buffer::{
@@ -84,6 +85,7 @@ pub use graph::{
 };
 pub use scalar_adapter::{execute_scalar_op, CpuAdapter, ScalarAdapter};
 pub use sync::{FenceId, FenceState, Submission, TickClock, Timeout};
+pub use tq1::{Tq1Q8KMatmul, Tq1Q8KWeight};
 
 #[cfg(test)]
 mod tests;

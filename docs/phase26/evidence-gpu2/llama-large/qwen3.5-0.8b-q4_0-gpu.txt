@@ -1,0 +1,24 @@
+start_mC cpu 42600 gpu 40300
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) (OpenCL 2.0 Adreno(TM) 650)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) (OpenCL 2.0 Adreno(TM) 650)'
+ggml_opencl: clEnqueueNDRangeKernel(queue, kernel, work_dim, NULL, global_work_size, local_work_size, 0, NULL, NULL) error -54 at src/ggml/src/ggml-opencl/ops/../cl-common.h:861
+| model                          |       size |     params | backend    | ngl | threads | cpu_mask   |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | --: | ------: | ---------- | --------------: | -------------------: |
+src/ggml/src/ggml-opencl/ops/../cl-common.h:861: GGML_ASSERT(0) failed
+0: 0x5db9c50394 
+1: 0x5db9c502a0 
+2: 0x5db9c50524 
+3: 0x5db9b7c724 
+4: 0x5db9b6aaf0 
+5: 0x5db9b05bdc 
+6: 0x5db9c69a6c 
+7: 0x5db98325c0 
+8: 0x5db9832020 
+9: 0x5db9833cb4 
+10: 0x5db9774aa4 
+11: 0x5db976e9c0 
+12: 0x73834b8c20 __libc_init
+exit 134 max_mC cpu 60800 gpu 42600
+Aborted 

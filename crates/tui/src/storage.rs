@@ -9,8 +9,8 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use persist::{
-    ConversationRecord, ModelSelection, Quotas, Store, TuiSettings, BENCH_DIR, CONV_DIR, LOG_DIR,
-    MODEL_PATH, PREFS_PATH, QUARANTINE_DIR, ROOT, SETTINGS_PATH,
+    ConversationInfo, ConversationRecord, ModelSelection, Quotas, Store, TuiSettings, BENCH_DIR,
+    CONV_DIR, LOG_DIR, MODEL_PATH, PREFS_PATH, QUARANTINE_DIR, ROOT, SETTINGS_PATH,
 };
 use storage_api::{FileStore, StorageError};
 
@@ -19,12 +19,54 @@ use storage_api::{FileStore, StorageError};
 pub trait StoreHost {
     fn with_store(&mut self, f: &mut dyn FnMut(&mut dyn FileStore)) -> bool;
 
+    /// Whether everything is lost at a restart.
+    fn is_volatile(&self) -> bool {
+        false
+    }
+
     /// Mount for persistence writes/reads of small records. Hosts may skip
     /// expensive capacity probing in `FileStore::info()` here (FAT32 free
     /// space scans the whole FAT) while keeping read-only enforcement; the
     /// default delegates to `with_store` for simple hosts.
     fn with_store_persist(&mut self, f: &mut dyn FnMut(&mut dyn FileStore)) -> bool {
         self.with_store(f)
+    }
+}
+
+/// Keeps everything in memory until the restart, for a device whose storage
+/// must not be written.
+#[derive(Debug)]
+pub struct RamHost(persist::RamStore);
+
+impl RamHost {
+    /// Room for every category at its quota, and for a second copy of one
+    /// chat while it is replaced. Allocated as it is used.
+    pub fn new() -> Self {
+        let q = Quotas::default();
+        let logs = q.log_segments * q.log_segment_bytes;
+        Self(persist::RamStore::new(
+            q.conversations_total_bytes
+                + 2 * q.conversation_bytes
+                + q.benchmarks_total_bytes
+                + 2 * logs,
+        ))
+    }
+}
+
+impl Default for RamHost {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl StoreHost for RamHost {
+    fn with_store(&mut self, f: &mut dyn FnMut(&mut dyn FileStore)) -> bool {
+        f(&mut self.0);
+        true
+    }
+
+    fn is_volatile(&self) -> bool {
+        true
     }
 }
 
@@ -249,13 +291,37 @@ pub fn next_conversation_id(store: &mut dyn FileStore) -> Result<u32, String> {
         .map_err(|error| error.ui_message())
 }
 
-/// Save one conversation atomically (text turns; no KV cache).
+/// Save one conversation atomically (text turns; no KV cache). Over the
+/// quota the oldest make way, except `keep`.
 pub fn save_conversation(
     store: &mut dyn FileStore,
     record: &ConversationRecord,
+    keep: Option<u32>,
 ) -> Result<(), String> {
     let mut persisted = Store::open(store, Quotas::default());
-    map_persist(persisted.save_conversation(record))
+    map_persist(persisted.save_conversation_keeping(record, keep))
+}
+
+/// The saved conversations, by number.
+pub fn list_conversations(store: &mut dyn FileStore) -> Result<Vec<ConversationInfo>, String> {
+    let mut persisted = Store::open(store, Quotas::default());
+    persisted
+        .list_conversations()
+        .map_err(|error| error.ui_message())
+}
+
+pub fn load_conversation(store: &mut dyn FileStore, id: u32) -> Result<ConversationRecord, String> {
+    let mut persisted = Store::open(store, Quotas::default());
+    match persisted.load_conversation(id) {
+        Ok(Some(record)) => Ok(record),
+        Ok(None) => Err(String::from("it is gone or damaged")),
+        Err(error) => Err(error.ui_message()),
+    }
+}
+
+pub fn remove_conversation(store: &mut dyn FileStore, id: u32) -> Result<(), String> {
+    let mut persisted = Store::open(store, Quotas::default());
+    map_persist(persisted.remove_conversation(id))
 }
 
 /// Files in the persist root directory (helper for diagnostics/tests).

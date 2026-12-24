@@ -82,6 +82,7 @@ if [ "$strict" -eq 1 ]; then
 fi
 stage "fmt"            cargo fmt --all -- --check
 stage "clippy"         cargo clippy --workspace --all-targets -- -D warnings
+stage "unsafe inventory drift" python3 tools/security/unsafe_inventory.py --check tools/security/unsafe-baseline.json
 stage "host tests"     cargo test --workspace
 stage "platform host tests (qemu-virt, alioth)" \
     bash -c 'cd platform/qemu-virt && cargo test --quiet && cd ../alioth && cargo test --quiet'
@@ -96,6 +97,7 @@ stage "deployment safety mocks" tests/deploy/run.sh
 stage "ounpu isolation (C21-2)" tools/ci/ounpu-isolation.sh
 if [ -f kernel/Cargo.toml ]; then
   stage "kernel build" tools/ci/nostd.sh kernel-build
+  stage "kernel byte-load check" tools/ci/nostd.sh kernel-byte-loads
 else skip "kernel build" "kernel not present"; fi
 if [ -x tools/qemu-smoke.sh ] && command -v qemu-system-aarch64 >/dev/null; then
   script_stage "qemu smoke"    tools/qemu-smoke.sh
@@ -122,6 +124,9 @@ if [ -f models/qwen3.5-0.8b-q4_0.gguf ] && command -v qemu-system-aarch64 >/dev/
   script_stage "qemu model switch lifecycle (qwen3.5)" env BMLLM_LIFECYCLE_MODEL=models/qwen3.5-0.8b-q4_0.gguf \
     BMLLM_LIFECYCLE_DISK_MIB=600 BMLLM_LIFECYCLE_ITERATIONS=2 BMLLM_QEMU_TIMEOUT=1200 tools/qemu-disk-lifecycle.sh
 else skip "qemu qwen3.5" "model or qemu missing"; fi
+if [ -f models/lfm3/LFM3-Omni-2B-Q4_0.gguf ] && command -v qemu-system-aarch64 >/dev/null; then
+  script_stage "qemu lfm3 infer + chat" tools/qemu-lfm3.sh
+else skip "qemu lfm3" "model or qemu missing"; fi
 # Phase 21 Q6: Qwen3.5 Q4_K_M (EMULATED) — 547 MB K-quant model from a 700 MiB
 # FAT32 disk: resident 16-token parity (kernel token cap; thermal unchanged)
 # and estimator/ledger bounds. Paged mode is NOT SUPPORTED by the kernel.

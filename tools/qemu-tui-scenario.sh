@@ -397,7 +397,7 @@ try:
     scenario.tap_hit("nav_chat")
     scenario.wait_sub("BMLLM: TUI screen=chat", 15.0)
     scenario.wait_keycaps()
-    scenario.wait_hit("chat_stop")
+    scenario.wait_hit("chat_send")
     time.sleep(0.2)
     scenario.screendump("chat-boot")
 
@@ -444,7 +444,7 @@ try:
     scenario.tap_hit("nav_chat")
     scenario.wait_sub("BMLLM: TUI screen=chat", 15.0)
     scenario.wait_keycaps()
-    scenario.wait_hit("chat_stop")
+    scenario.wait_hit("chat_send")
 
     # 4. Live telemetry on System during and after generation.
     mark = scenario.mark()
@@ -467,7 +467,7 @@ try:
     # 5. Cancellation via touch Stop.
     scenario.tap_hit("nav_chat")
     scenario.wait_sub("BMLLM: TUI screen=chat", 15.0)
-    scenario.wait_hit("chat_stop")
+    scenario.wait_hit("chat_send")
     mark = scenario.mark()
     scenario.type_text("once upon a time there was")
     scenario.key("ENTER")

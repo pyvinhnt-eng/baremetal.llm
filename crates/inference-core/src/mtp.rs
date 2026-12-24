@@ -1065,8 +1065,40 @@ impl MtpState {
         Ok(greedy_argmax(self.scratch.logits.as_slice()))
     }
 
+    /// [`Self::forward_unchecked`], refused if the backend lost rows: the
+    /// prefix then stays.
     #[allow(clippy::too_many_arguments)]
     fn forward(
+        &mut self,
+        weights: &MtpWeights<'_>,
+        tokens: &[u32],
+        h_rows: &[f32],
+        base_pos: usize,
+        exec: &CpuExecutor<'_, dyn Backend + '_>,
+        pool: &dyn WorkerPool,
+        hook: &mut dyn StepHook,
+        out_hidden: Option<&mut [f32]>,
+        want_logits: bool,
+    ) -> Result<(), InferenceError> {
+        let r = self.forward_unchecked(
+            weights,
+            tokens,
+            h_rows,
+            base_pos,
+            exec,
+            pool,
+            hook,
+            out_hidden,
+            want_logits,
+        );
+        if exec.kernel().lost() {
+            return Err(crate::BACKEND_LOST);
+        }
+        r
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn forward_unchecked(
         &mut self,
         weights: &MtpWeights<'_>,
         tokens: &[u32],

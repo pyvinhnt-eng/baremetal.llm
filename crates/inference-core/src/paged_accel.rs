@@ -241,7 +241,10 @@ pub(crate) fn paged_contract(
         | GgmlType::Q8_0x4
         | GgmlType::Q4_K
         | GgmlType::Q5_K
-        | GgmlType::Q6_K => return None,
+        | GgmlType::Q6_K
+        | GgmlType::Q2_K
+        | GgmlType::Q3_K
+        | GgmlType::TQ1_0 => return None,
     };
     if !caps.supports_weight(weight_ty)
         || !caps.supports_activation(DType::F32)

@@ -1,0 +1,49 @@
+# QEMU -icount shift=0, bare-metal alioth kernel: retired instructions are exact; times and clocks mean nothing.
+# Temporary sizes: 4 stage passes, 64 rows, 1 rep.
+stage unpack-elements ins_per_block=373.2
+stage dot1-macs ins_per_block=193.2
+stage dot4-macs ins_per_block=506.2
+stage reduce-terms ins_per_block=59.2
+core rows=64 tokens=1 bytewise ins_per_kmac=1523.0 same=true
+core rows=64 tokens=1 inter4 ins_per_kmac=452.4 same=true
+core rows=64 tokens=1 inter2 ins_per_kmac=467.4 same=true
+core rows=64 tokens=1 tiled4x4 ins_per_kmac=631.2 same=true
+core rows=64 tokens=1 tiled2x8 ins_per_kmac=690.8 same=true
+core rows=64 tokens=2 bytewise ins_per_kmac=1143.8 same=true
+core rows=64 tokens=2 inter4 ins_per_kmac=300.1 same=true
+core rows=64 tokens=2 inter2 ins_per_kmac=327.8 same=true
+core rows=64 tokens=2 tiled4x4 ins_per_kmac=406.9 same=true
+core rows=64 tokens=2 tiled2x8 ins_per_kmac=435.9 same=true
+core rows=64 tokens=4 bytewise ins_per_kmac=958.7 same=true
+core rows=64 tokens=4 inter4 ins_per_kmac=268.1 same=true
+core rows=64 tokens=4 inter2 ins_per_kmac=254.2 same=true
+core rows=64 tokens=4 tiled4x4 ins_per_kmac=243.4 same=true
+core rows=64 tokens=4 tiled2x8 ins_per_kmac=308.5 same=true
+core rows=64 tokens=5 bytewise ins_per_kmac=1071.4 same=true
+core rows=64 tokens=5 inter4 ins_per_kmac=304.9 same=true
+core rows=64 tokens=5 inter2 ins_per_kmac=296.8 same=true
+core rows=64 tokens=5 tiled4x4 ins_per_kmac=232.2 same=true
+core rows=64 tokens=5 tiled2x8 ins_per_kmac=283.0 same=true
+core rows=64 tokens=8 bytewise ins_per_kmac=958.6 same=true
+core rows=64 tokens=8 inter4 ins_per_kmac=268.0 same=true
+core rows=64 tokens=8 inter2 ins_per_kmac=254.2 same=true
+core rows=64 tokens=8 tiled4x4 ins_per_kmac=187.3 same=true
+core rows=64 tokens=8 tiled2x8 ins_per_kmac=237.2 same=true
+core rows=64 tokens=16 bytewise ins_per_kmac=958.5 same=true
+core rows=64 tokens=16 inter4 ins_per_kmac=268.0 same=true
+core rows=64 tokens=16 inter2 ins_per_kmac=254.1 same=true
+core rows=64 tokens=16 tiled4x4 ins_per_kmac=159.3 same=true
+core rows=64 tokens=16 tiled2x8 ins_per_kmac=205.2 same=true
+core rows=64 tokens=32 bytewise ins_per_kmac=958.5 same=true
+core rows=64 tokens=32 inter4 ins_per_kmac=268.0 same=true
+core rows=64 tokens=32 inter2 ins_per_kmac=254.1 same=true
+core rows=64 tokens=32 tiled4x4 ins_per_kmac=145.3 same=true
+core rows=64 tokens=32 tiled2x8 ins_per_kmac=189.2 same=true
+
+# Q3_K (phase 25 section 7), 31 rows, one core
+## before
+BMLLM: TQ1PROBE q3k rows=31 tokens=1 us=442.4 gmac_s=0.36 mac_per_cycle=0.36 ins_per_kmac=2787.5 mhz=999/1000/1000
+BMLLM: TQ1PROBE q3k rows=31 tokens=4 us=1044.2 gmac_s=0.61 mac_per_cycle=0.61 ins_per_kmac=1644.7 mhz=1000/1000/999
+## after
+BMLLM: TQ1PROBE q3k rows=31 tokens=1 us=161.7 gmac_s=0.98 mac_per_cycle=0.98 ins_per_kmac=1019.2 mhz=999/1000/1000
+BMLLM: TQ1PROBE q3k rows=31 tokens=4 us=397.6 gmac_s=1.60 mac_per_cycle=1.60 ins_per_kmac=626.3 mhz=999/1000/1000

@@ -1,0 +1,282 @@
+chip_id 0x06050002
+memwrite: read 0x600dcafe, expected 0x600dcafe
+noop [] finite: exact 0, nan_bits 0, denormal 0, wrong 0
+add_i32 [1] finite: exact 1, nan_bits 0, denormal 0, wrong 0
+add_i32 [1] edge: exact 1, nan_bits 0, denormal 0, wrong 0
+add_i32 [63] finite: exact 63, nan_bits 0, denormal 0, wrong 0
+add_i32 [63] edge: exact 63, nan_bits 0, denormal 0, wrong 0
+add_i32 [64] finite: exact 64, nan_bits 0, denormal 0, wrong 0
+add_i32 [64] edge: exact 64, nan_bits 0, denormal 0, wrong 0
+add_i32 [65] finite: exact 65, nan_bits 0, denormal 0, wrong 0
+add_i32 [65] edge: exact 65, nan_bits 0, denormal 0, wrong 0
+add_i32 [4099] finite: exact 4099, nan_bits 0, denormal 0, wrong 0
+add_i32 [4099] edge: exact 4099, nan_bits 0, denormal 0, wrong 0
+add_f32 [1] finite: exact 1, nan_bits 0, denormal 0, wrong 0
+add_f32 [1] edge: exact 1, nan_bits 0, denormal 0, wrong 0
+add_f32 [63] finite: exact 63, nan_bits 0, denormal 0, wrong 0
+add_f32 [63] edge: exact 35, nan_bits 9, denormal 19, wrong 0
+  {"buffer":2,"index":2,"class":"denormal","got":"0x00000000","expected":"0x00000001"}
+  {"buffer":2,"index":3,"class":"denormal","got":"0x00000000","expected":"0x80000001"}
+  {"buffer":2,"index":4,"class":"denormal","got":"0x00000000","expected":"0x007fffff"}
+  {"buffer":2,"index":9,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":10,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":11,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":15,"class":"denormal","got":"0x00000000","expected":"0x006ce3ee"}
+  {"buffer":2,"index":21,"class":"denormal","got":"0x00000000","expected":"0x00000001"}
+add_f32 [64] finite: exact 64, nan_bits 0, denormal 0, wrong 0
+add_f32 [64] edge: exact 36, nan_bits 9, denormal 19, wrong 0
+  {"buffer":2,"index":2,"class":"denormal","got":"0x00000000","expected":"0x00000001"}
+  {"buffer":2,"index":3,"class":"denormal","got":"0x00000000","expected":"0x80000001"}
+  {"buffer":2,"index":4,"class":"denormal","got":"0x00000000","expected":"0x007fffff"}
+  {"buffer":2,"index":9,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":10,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":11,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":15,"class":"denormal","got":"0x00000000","expected":"0x006ce3ee"}
+  {"buffer":2,"index":21,"class":"denormal","got":"0x00000000","expected":"0x00000001"}
+add_f32 [65] finite: exact 65, nan_bits 0, denormal 0, wrong 0
+add_f32 [65] edge: exact 37, nan_bits 9, denormal 19, wrong 0
+  {"buffer":2,"index":2,"class":"denormal","got":"0x00000000","expected":"0x00000001"}
+  {"buffer":2,"index":3,"class":"denormal","got":"0x00000000","expected":"0x80000001"}
+  {"buffer":2,"index":4,"class":"denormal","got":"0x00000000","expected":"0x007fffff"}
+  {"buffer":2,"index":9,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":10,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":11,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":15,"class":"denormal","got":"0x00000000","expected":"0x006ce3ee"}
+  {"buffer":2,"index":21,"class":"denormal","got":"0x00000000","expected":"0x00000001"}
+add_f32 [4099] finite: exact 4099, nan_bits 0, denormal 0, wrong 0
+add_f32 [4099] edge: exact 2496, nan_bits 1154, denormal 449, wrong 0
+  {"buffer":2,"index":2,"class":"denormal","got":"0x00000000","expected":"0x00000001"}
+  {"buffer":2,"index":3,"class":"denormal","got":"0x00000000","expected":"0x80000001"}
+  {"buffer":2,"index":4,"class":"denormal","got":"0x00000000","expected":"0x007fffff"}
+  {"buffer":2,"index":9,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":10,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":11,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":15,"class":"denormal","got":"0x00000000","expected":"0x006ce3ee"}
+  {"buffer":2,"index":21,"class":"denormal","got":"0x00000000","expected":"0x00000001"}
+mul_f32 [1] finite: exact 1, nan_bits 0, denormal 0, wrong 0
+mul_f32 [1] edge: exact 1, nan_bits 0, denormal 0, wrong 0
+mul_f32 [63] finite: exact 63, nan_bits 0, denormal 0, wrong 0
+mul_f32 [63] edge: exact 46, nan_bits 9, denormal 8, wrong 0
+  {"buffer":2,"index":9,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":10,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":11,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":28,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":29,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":30,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":44,"class":"denormal","got":"0x7fc00000","expected":"0x7f800000"}
+  {"buffer":2,"index":45,"class":"denormal","got":"0x7fc00000","expected":"0xff800000"}
+mul_f32 [64] finite: exact 64, nan_bits 0, denormal 0, wrong 0
+mul_f32 [64] edge: exact 46, nan_bits 9, denormal 9, wrong 0
+  {"buffer":2,"index":9,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":10,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":11,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":28,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":29,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":30,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":44,"class":"denormal","got":"0x7fc00000","expected":"0x7f800000"}
+  {"buffer":2,"index":45,"class":"denormal","got":"0x7fc00000","expected":"0xff800000"}
+mul_f32 [65] finite: exact 65, nan_bits 0, denormal 0, wrong 0
+mul_f32 [65] edge: exact 46, nan_bits 9, denormal 10, wrong 0
+  {"buffer":2,"index":9,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":10,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":11,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":28,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":29,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":30,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":44,"class":"denormal","got":"0x7fc00000","expected":"0x7f800000"}
+  {"buffer":2,"index":45,"class":"denormal","got":"0x7fc00000","expected":"0xff800000"}
+mul_f32 [4099] finite: exact 4099, nan_bits 0, denormal 0, wrong 0
+mul_f32 [4099] edge: exact 2214, nan_bits 1154, denormal 731, wrong 0
+  {"buffer":2,"index":9,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":10,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":11,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":28,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":29,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":30,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":44,"class":"denormal","got":"0x7fc00000","expected":"0x7f800000"}
+  {"buffer":2,"index":45,"class":"denormal","got":"0x7fc00000","expected":"0xff800000"}
+dot_f32 [1] finite: exact 1, nan_bits 0, denormal 0, wrong 0
+dot_f32 [1] edge: exact 1, nan_bits 0, denormal 0, wrong 0
+dot_f32 [63] finite: exact 1, nan_bits 0, denormal 0, wrong 0
+dot_f32 [63] edge: exact 1, nan_bits 0, denormal 0, wrong 0
+dot_f32 [64] finite: exact 1, nan_bits 0, denormal 0, wrong 0
+dot_f32 [64] edge: exact 1, nan_bits 0, denormal 0, wrong 0
+dot_f32 [65] finite: exact 2, nan_bits 0, denormal 0, wrong 0
+dot_f32 [65] edge: exact 2, nan_bits 0, denormal 0, wrong 0
+dot_f32 [4099] finite: exact 65, nan_bits 0, denormal 0, wrong 0
+dot_f32 [4099] edge: exact 56, nan_bits 9, denormal 0, wrong 0
+  {"buffer":2,"index":9,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":10,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":11,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":28,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":29,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":30,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":47,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":48,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+gemv_f32 [1, 1] finite: exact 1, nan_bits 0, denormal 0, wrong 0
+gemv_f32 [1, 1] edge: exact 1, nan_bits 0, denormal 0, wrong 0
+gemv_f32 [63, 65] finite: exact 63, nan_bits 0, denormal 0, wrong 0
+gemv_f32 [63, 65] edge: exact 57, nan_bits 6, denormal 0, wrong 0
+  {"buffer":2,"index":18,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":20,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":22,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":56,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":58,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":60,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+gemv_f32 [64, 64] finite: exact 64, nan_bits 0, denormal 0, wrong 0
+gemv_f32 [64, 64] edge: exact 58, nan_bits 6, denormal 0, wrong 0
+  {"buffer":2,"index":18,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":20,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":22,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":56,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":58,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":60,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+gemv_f32 [65, 63] finite: exact 65, nan_bits 0, denormal 0, wrong 0
+gemv_f32 [65, 63] edge: exact 59, nan_bits 6, denormal 0, wrong 0
+  {"buffer":2,"index":18,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":20,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":22,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":56,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":58,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":60,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+gemv_f32 [300, 257] finite: exact 300, nan_bits 0, denormal 0, wrong 0
+gemv_f32 [300, 257] edge: exact 276, nan_bits 24, denormal 0, wrong 0
+  {"buffer":2,"index":18,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":20,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":22,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":56,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":58,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":60,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":94,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":96,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+gemv_f32 [4099, 3] finite: exact 4099, nan_bits 0, denormal 0, wrong 0
+gemv_f32 [4099, 3] edge: exact 3413, nan_bits 324, denormal 362, wrong 0
+  {"buffer":2,"index":4,"class":"denormal","got":"0x00000000","expected":"0x00000003"}
+  {"buffer":2,"index":10,"class":"denormal","got":"0x00000000","expected":"0x8012eb46"}
+  {"buffer":2,"index":14,"class":"denormal","got":"0x7fc00000","expected":"0xff800000"}
+  {"buffer":2,"index":18,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":20,"class":"nan_bits","got":"0x7fc00000","expected":"0xffc00000"}
+  {"buffer":2,"index":22,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc00001"}
+  {"buffer":2,"index":26,"class":"denormal","got":"0x3d69d78d","expected":"0x3d69d70d"}
+  {"buffer":2,"index":40,"class":"denormal","got":"0x00000000","expected":"0x00000004"}
+gemv_f32 [3, 4099] finite: exact 3, nan_bits 0, denormal 0, wrong 0
+gemv_f32 [3, 4099] edge: exact 3, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [1, 1, 1] finite: exact 1, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [1, 1, 1] edge: exact 1, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [7, 9, 5] finite: exact 63, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [7, 9, 5] edge: exact 63, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [63, 65, 64] finite: exact 4095, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [63, 65, 64] edge: exact 3705, nan_bits 390, denormal 0, wrong 0
+  {"buffer":2,"index":1170,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1171,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1172,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1173,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1174,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1175,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1176,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1177,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+gemm_f32 [64, 63, 65] finite: exact 4032, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [64, 63, 65] edge: exact 3654, nan_bits 378, denormal 0, wrong 0
+  {"buffer":2,"index":1134,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1135,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1136,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1137,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1138,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1139,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1140,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1141,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+gemm_f32 [65, 64, 63] finite: exact 4160, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [65, 64, 63] edge: exact 3776, nan_bits 384, denormal 0, wrong 0
+  {"buffer":2,"index":1152,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1153,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1154,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1155,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1156,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1157,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1158,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":1159,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+gemm_f32 [120, 130, 40] finite: exact 15600, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [120, 130, 40] edge: exact 14430, nan_bits 1170, denormal 0, wrong 0
+  {"buffer":2,"index":2340,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":2341,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":2342,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":2343,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":2344,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":2345,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":2346,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+  {"buffer":2,"index":2347,"class":"nan_bits","got":"0x7fc00000","expected":"0x7fc01234"}
+gemm_f32 [1, 1, 4099] finite: exact 1, nan_bits 0, denormal 0, wrong 0
+gemm_f32 [1, 1, 4099] edge: exact 1, nan_bits 0, denormal 0, wrong 0
+dot_ss_i32 [380] vector: exact 380, nan_bits 0, denormal 0, wrong 0
+dot_us_i32 [380] vector: exact 380, nan_bits 0, denormal 0, wrong 0
+gemv_q4_0_i32 [3, 0, 67] vector: exact 67, nan_bits 0, denormal 0, wrong 0
+gemv_q4_0_i32 [3, 65, 64] vector: exact 130, nan_bits 0, denormal 0, wrong 0
+gemv_q4_0_i32 [3, 0, 9] vector: exact 9, nan_bits 0, denormal 0, wrong 0
+gemm_q4_0_i32 [3, 0, 67, 6, 67] vector: exact 402, nan_bits 0, denormal 0, wrong 0
+gemm_q4_0_i32 [3, 0, 5, 1, 5] vector: exact 5, nan_bits 0, denormal 0, wrong 0
+gemm_q4_0_i32 [3, 65, 64, 3, 130] vector: exact 390, nan_bits 0, denormal 0, wrong 0
+gemm_q4_0_i32 [3, 0, 9, 5, 9] vector: exact 45, nan_bits 0, denormal 0, wrong 0
+gemv_q8_0_i32 [3, 0, 67] vector: exact 67, nan_bits 0, denormal 0, wrong 0
+gemv_q8_0_i32 [3, 65, 64] vector: exact 130, nan_bits 0, denormal 0, wrong 0
+gemv_q8_0_i32 [3, 0, 9] vector: exact 9, nan_bits 0, denormal 0, wrong 0
+gemm_q8_0_i32 [3, 0, 67, 6, 67] vector: exact 402, nan_bits 0, denormal 0, wrong 0
+gemm_q8_0_i32 [3, 0, 5, 1, 5] vector: exact 5, nan_bits 0, denormal 0, wrong 0
+gemm_q8_0_i32 [3, 65, 64, 3, 130] vector: exact 390, nan_bits 0, denormal 0, wrong 0
+gemm_q8_0_i32 [3, 0, 9, 5, 9] vector: exact 45, nan_bits 0, denormal 0, wrong 0
+gemv_tq1_0_i32 [2, 0, 67] vector: exact 67, nan_bits 0, denormal 0, wrong 0
+gemv_tq1_0_i32 [2, 65, 64] vector: exact 130, nan_bits 0, denormal 0, wrong 0
+gemv_tq1_0_i32 [3, 0, 9] vector: exact 9, nan_bits 0, denormal 0, wrong 0
+gemm_tq1_0_i32 [2, 0, 67, 6, 67] vector: exact 402, nan_bits 0, denormal 0, wrong 0
+gemm_tq1_0_i32 [2, 0, 5, 1, 5] vector: exact 5, nan_bits 0, denormal 0, wrong 0
+gemm_tq1_0_i32 [2, 65, 64, 3, 130] vector: exact 390, nan_bits 0, denormal 0, wrong 0
+gemm_tq1_0_i32 [3, 0, 9, 5, 9] vector: exact 45, nan_bits 0, denormal 0, wrong 0
+dot_ss_dp2 [380] vector: exact 380, nan_bits 0, denormal 0, wrong 0
+dot_us_dp2 [380] vector: exact 380, nan_bits 0, denormal 0, wrong 0
+gemv_q4_0_dp2split [3, 0, 67] vector: exact 0, nan_bits 0, denormal 0, wrong 67 WRONG
+  {"buffer":4,"index":66,"class":"wrong","got":"0x43ea6343","expected":"0xc0663124"}
+  {"buffer":4,"index":65,"class":"wrong","got":"0x46ad77d5","expected":"0x42600f1d"}
+  {"buffer":4,"index":64,"class":"wrong","got":"0x45b87d62","expected":"0x41dea9f1"}
+  {"buffer":4,"index":63,"class":"wrong","got":"0x43d654d4","expected":"0x41cc06b4"}
+  {"buffer":4,"index":62,"class":"wrong","got":"0x46b6712e","expected":"0xc2b04fdc"}
+  {"buffer":4,"index":61,"class":"wrong","got":"0x44bc200a","expected":"0xbfa4a120"}
+  {"buffer":4,"index":60,"class":"wrong","got":"0x459113cc","expected":"0xc230cb02"}
+  {"buffer":4,"index":59,"class":"wrong","got":"0x46bd6b41","expected":"0xc1066b53"}
+tool_commit: "d26cdb65fed4869b31b3567a93d8b76904768f74"
+chip_id: "0x06050002"
+packages: [
+{"kernel":"noop","sha256":"193badb8a12d881ba1e253d4dca9e1e21ff9b5b3a20ef413221420d8cef4b2ef","vectors_sha256":null},
+{"kernel":"add_i32","sha256":"e893474e149c275d2ed19431b3210c890449032e0cf712b8afa2615a0ff5b4ba","vectors_sha256":null},
+{"kernel":"add_f32","sha256":"881af778661404d6887025e64eddc4b6c35fd42117b23e399bbb1a8bde9996a6","vectors_sha256":null},
+{"kernel":"mul_f32","sha256":"bafc9cf2262b5bf7dc46328d5c229f7da5102eae6f3c644b8bc24117ed93d798","vectors_sha256":null},
+{"kernel":"dot_f32","sha256":"18f29a3f0458fe5ae89f9b9f5f41c9f62b1e25c5190c2be2ba4574a0432cb251","vectors_sha256":null},
+{"kernel":"gemv_f32","sha256":"c17abfc3f29b387c8f03d305e28764f5d30ae0fc16f83e20f21810b6572d58e0","vectors_sha256":null},
+{"kernel":"gemm_f32","sha256":"1116a99a81e10bdbbcf5effa23844e00ff81b04d033443c28214205c936424b8","vectors_sha256":null},
+{"kernel":"dot_ss_i32","sha256":"da8c123e8f3ae19144898aec0d45c0392947818481f037faf1730ed67c8751db","vectors_sha256":"52292acff87aa1ba600c6dc6c312a44e39198883b7991b5f072c695874373162"},
+{"kernel":"dot_us_i32","sha256":"c0d95d49d4bf2985eebf7b013f69ba38bf126e54c91b0a616faa756ff30894b3","vectors_sha256":"fc9621beddae4327d79a10d2a4e7fda8728deb2eb67f2bacd57f4307074311ab"},
+{"kernel":"gemv_q4_0_i32","sha256":"91e3e83485706d8a144e40ccc9fb4815f18e8e6a7f3888c7ca8e4604f3a98ce1","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemm_q4_0_i32","sha256":"11b59dedecd4e9550928fa9455a1604a089afa9b5e17c523d7c908916cfd8e3a","vectors_sha256":"2ce91c96d3cfe4dbfff2d62fecbd9ed9d41bba9ad181bf7df37beb76bad81204"},
+{"kernel":"gemv_q8_0_i32","sha256":"1bf952f94b2cd5f4dfbed8320648a4ea170b64f929ff381b4d16b2eef76fb83c","vectors_sha256":"baa0b6c020b2935041e2293eb5d2cc45d54415fd8c33cdbb69469443ad9e4481"},
+{"kernel":"gemm_q8_0_i32","sha256":"328bca79c3d10817bccf6c4738f0538702c9b67140e010522c55860008c6d802","vectors_sha256":"83303e7700fe0c49e6ad69fa462cdf4da931bdef82e98b8b61977bf3c4a836ec"},
+{"kernel":"gemv_tq1_0_i32","sha256":"9e947cb1d14f13119a07bd53587eaa89b32fafb01db2301703bd2b4dc67beff7","vectors_sha256":"2d9e09c0f1f56b7fe12d37ad3b8b63bcd437ac4b67a3cb4850354eab36d28c54"},
+{"kernel":"gemm_tq1_0_i32","sha256":"e76018706165c03638af17fb3eaf1b0db61ea4dda7fa527d2abc3ba90f87624e","vectors_sha256":"d3205ff708cd7fe0b8b16769d33ffe726e1140df6cf9e5ca22ac8098c90fd8d3"},
+{"kernel":"dot_ss_dp2","sha256":"46da5dae99c29495da3af5ca29172d6514863d9c505b170320e8553f9cc53028","vectors_sha256":"52292acff87aa1ba600c6dc6c312a44e39198883b7991b5f072c695874373162"},
+{"kernel":"dot_us_dp2","sha256":"edb73c75180c10dc29e786ecf352dcda2db0ceef33c6b5685502d9b5e886c6e7","vectors_sha256":"fc9621beddae4327d79a10d2a4e7fda8728deb2eb67f2bacd57f4307074311ab"},
+{"kernel":"gemv_q4_0_dp2split","sha256":"2c41b11913c9a89e82a3b228ea7e54525281293d737c6f6a078942da9867708e","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemm_q4_0_dp2split","sha256":"8d9905591f4e96243d0feb06a5a1c518df0af4d4892dc69805fe9de9dfc0b4f8","vectors_sha256":"2ce91c96d3cfe4dbfff2d62fecbd9ed9d41bba9ad181bf7df37beb76bad81204"},
+{"kernel":"gemv_q4_0_dp2","sha256":"a61239abffaf45a9150ad00e417d03dc22c27c0a157c84784bab51b21f80465e","vectors_sha256":"20ac2d8a2722e85617755df8c2d036227133cebb4d6b708ccca3955590c6afd8"},
+{"kernel":"gemm_q4_0_dp2","sha256":"f96b4659226a585063e5c68d065f9dc8b31346b1dc8162c03758dd2fd8143f4a","vectors_sha256":"2ce91c96d3cfe4dbfff2d62fecbd9ed9d41bba9ad181bf7df37beb76bad81204"},
+{"kernel":"gemv_q8_0_dp2","sha256":"f2fb9d424f5354760e5ef7ee50c0e56d816ce4ce030ebe1d9ae47ea51afac4cb","vectors_sha256":"baa0b6c020b2935041e2293eb5d2cc45d54415fd8c33cdbb69469443ad9e4481"},
+{"kernel":"gemm_q8_0_dp2","sha256":"2a626adbd90dec3b7a981a915e1c7755581913c9e0ad6900b357006de6909a20","vectors_sha256":"83303e7700fe0c49e6ad69fa462cdf4da931bdef82e98b8b61977bf3c4a836ec"},
+{"kernel":"gemv_tq1_0_dp2","sha256":"bad91018ae279526d77cad1287d708c534bd7db8610e3e2d12795a97344717de","vectors_sha256":"2d9e09c0f1f56b7fe12d37ad3b8b63bcd437ac4b67a3cb4850354eab36d28c54"},
+{"kernel":"gemm_tq1_0_dp2","sha256":"eeb5bda8bb8f1150d5f2cc0cf773aa196a871a39a8bd0379514e2e3fffe63cc3","vectors_sha256":"a6252e415e8a2d92f8c96f38d669c516b658b32e82c8c6a70dc1d6eb38742466"},
+{"kernel":"dot_ss_i32","sha256":"da8c123e8f3ae19144898aec0d45c0392947818481f037faf1730ed67c8751db","vectors_sha256":"97d80cd24f740571c49c5e97d40fa52d299230169551fe5ca16488bd84b30603"},
+{"kernel":"dot_us_i32","sha256":"c0d95d49d4bf2985eebf7b013f69ba38bf126e54c91b0a616faa756ff30894b3","vectors_sha256":"43415e716836bd9e7d1cdd1d7bea476d3d33dd47e22ec1f9831bc3d25e75b153"},
+{"kernel":"dot_ss_dp2","sha256":"46da5dae99c29495da3af5ca29172d6514863d9c505b170320e8553f9cc53028","vectors_sha256":"97d80cd24f740571c49c5e97d40fa52d299230169551fe5ca16488bd84b30603"},
+{"kernel":"dot_us_dp2","sha256":"edb73c75180c10dc29e786ecf352dcda2db0ceef33c6b5685502d9b5e886c6e7","vectors_sha256":"43415e716836bd9e7d1cdd1d7bea476d3d33dd47e22ec1f9831bc3d25e75b153"}]
+gpu_hz_before: null
+gpu_hz_after: null
+gpu_mc_start: 31400
+gpu_mc_max: 32100
+gpu_mc_end: 32100
+submissions: 96
+suite: FAILED at gemv_q4_0_dp2split [3, 0, 67]: 67 wrong words; in passed cases exact 88965, nan_bits 5059, denormal 1626

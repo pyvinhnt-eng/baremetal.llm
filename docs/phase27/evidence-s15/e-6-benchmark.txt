@@ -1,0 +1,32 @@
+BMLLM: ufs: reads of 256 KiB
+BMLLM: TUI MODEL bootarg=models/loyal-6gb.gguf
+BMLLM: GPU_SPLIT share=80 head_share=100 heap_free=2192025696
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf ms=21214 load_ms=20842 read_ms=19787 loader=pipeline sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 verified=true gpu_matrices=401 gpu_bytes=5724898304 heap_free=668052016
+BMLLM: TUI MODEL gpu id=models/loyal-6gb.gguf
+BMLLM: TUI MODEL boot id=models/loyal-6gb.gguf name=loyal-6gb.gguf source=disk quant=F16,F32,Q2_K,Q3_K,TQ1_0 sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 via=bootarg
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":1,"p50":21006,"p95":21006,"max":21006},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI CONFIG engine session rebuilt (history restored) pending=false error=false
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":3,"p50":22000,"p95":46489,"max":46489},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":4,"p50":22000,"p95":46489,"max":46489},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":8,"p50":23000,"p95":46489,"max":46489},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":0,"p50":0,"p95":0,"max":0},"polls":0,"poll_us_total":0,"poll_us_max":0}
+BMLLM: TUI BENCH finished
+BMLLM: TUI LATENCY reason=benchmark_end {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":2208,"p50":16600,"p95":56000,"max":104894},"polls":2144,"poll_us_total":6580,"poll_us_max":9}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":2208,"p50":16600,"p95":56000,"max":104894},"polls":2144,"poll_us_total":6580,"poll_us_max":9}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":1,"p50":27113,"p95":27113,"max":27113},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":2208,"p50":16600,"p95":56000,"max":104894},"polls":2144,"poll_us_total":6580,"poll_us_max":9}
+BMLLM: TUI CHAT state=generating ctx=0 tokens=0
+BMLLM: THERMAL BRAKE event=engaged temp=60800 row_cap=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL BRAKE event=confirmed temp=59700 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL BRAKE event=recovering temp=58100 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: TUI CHAT state=idle ctx=24 tokens=9
+BMLLM: TUI LATENCY reason=generation_end {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":387,"p50":16000,"p95":31000,"max":60081},"polls":376,"poll_us_total":371,"poll_us_max":7}
+BMLLM: TUI CONFIG change rejected: not enough memory beside this chat; start a new chat first (previous config kept) pending=false error=true
+BMLLM: TUI CONFIG change rejected: not enough memory; previous session kept (previous config kept) pending=false error=true
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":6,"p50":1500,"p95":59032,"max":59032},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":387,"p50":16000,"p95":31000,"max":60081},"polls":376,"poll_us_total":371,"poll_us_max":7}
+BMLLM: TUI LATENCY reason=status backend=a650-kgsl+cpu {"midstep":true,"read_to_draw_us":{"n":6,"p50":1500,"p95":59032,"max":59032},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":387,"p50":16000,"p95":31000,"max":60081},"polls":376,"poll_us_total":371,"poll_us_max":7}
+BMLLM: TUI CHAT state=generating ctx=0 tokens=0
+BMLLM: THERMAL BRAKE event=engaged temp=56600 row_cap=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL BRAKE event=confirmed temp=54600 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL BRAKE event=recovering temp=54600 row_cap=5 row=0/0/0 MHz=288/710/844
+BMLLM: TUI CHAT state=idle ctx=24 tokens=9
+BMLLM: TUI LATENCY reason=generation_end {"midstep":true,"read_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"sample_to_draw_us":{"n":0,"p50":0,"p95":0,"max":0},"read_gap_us":{"n":402,"p50":14700,"p95":38000,"max":61321},"polls":391,"poll_us_total":449,"poll_us_max":7}

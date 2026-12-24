@@ -16,6 +16,19 @@ to a phone without the owner's separate approval.
 
 ### Added
 
+- Loyal 6GB (27B ternary Qwen3.8 derivative) from its original GGUF: TQ1_0,
+  Q2_K and Q3_K weights with NEON / dot-product kernels, `prism.hadamard`
+  activation rotation, split Qwen projections, and `--ram-budget-mib`
+  admission. On the phone too, on the CPU and with the GPU.
+- LFM3-Omni-2B: text, pictures, sounds and spoken replies, on a computer and on
+  the phone; see `docs/lfm3/REPORT.md`.
+- Adreno 650 compute without Android (`drivers/adreno`) and through KGSL on
+  Android, sharing the ternary matrices with the CPU: 2.1 to 2.9 tok/s for the
+  27B model on the phone against about 1 on the CPU, with the same tokens.
+- A web page served by the phone over the USB cable (`bmllm.net=usb`).
+- Saved chats, a clearer chat screen, and touch as the default input of the
+  touch interface.
+- The USB console and the page resume after the cable was out.
 - Shared Rust inference engine: `no_std` core crates with a portable scalar
   backend and an AArch64 NEON / dot-product / FP16 backend; quantized
   kernels are tested bit-identical to the scalar reference, and F32/F16 and
@@ -85,16 +98,20 @@ to a phone without the owner's separate approval.
 
 ### Known limitations
 
-- Bare-metal touch is off by default (`bmllm.touch=on` enables it). It was
-  verified on the phone on 2026-12-16; its pin driver changed on 2026-12-22 and
-  has not been retested there.
+- Bare-metal touch is on by default only in the touch interface
+  (`bmllm.mode=tui`).
 - Only one phone model is supported: the Xiaomi POCO F3 (`alioth`, SM8250 /
   Snapdragon 870). Everything else is NOT TESTED; do not deploy to other
   phones.
-- No GPU or NPU acceleration on bare metal: native Adreno 650 compute is not
-  implemented and Hexagon HMX/HTA are not supported; Hexagon HVX transport
-  is BLOCKED on device (no firmware loaded, no DSP started; separate
-  permission needed). Energy and HVX measurements are NOT TESTED.
+- The GPU speeds up only the ternary Loyal model and needs firmware from the
+  user's own phone, which is not distributed. No NPU acceleration: Hexagon
+  HMX/HTA are not supported and HVX was never started. A GPU fault, a hang and
+  the 65 C stop are HOST TESTED only. Energy is NOT TESTED.
+- Loyal on the phone misses its targets of 3 tok/s writing and 8 tok/s reading
+  (2.08 to 2.90 and 6.44 to 6.99), and long use needs pauses for heat.
+- LFM3's Q4_0 picture encoder misses the accuracy limit set beforehand, and a
+  picture takes 11 to 14 s to the first word. No camera, microphone, loudspeaker
+  or Wi-Fi.
 - Paged inference is hosted-only; paged Q4_K_M in the kernel is NOT
   SUPPORTED. Persistent storage write paths and physical UFS access are
   BLOCKED; `userdata` and Android partitions are never touched.

@@ -38,10 +38,16 @@ fn pool_stats_reset_and_disabled_gate_plus_zero_alloc_task_path() {
         assert_eq!(s.cpu, None);
     }
 
-    // One run with two tasks per worker.
+    // One run with two tasks per worker. The first four tasks wait for each
+    // other, so four workers must each hold one: without that, a loaded host
+    // can drain all eight before a late worker joins the run.
     let hits = AtomicU64::new(0);
+    let all_joined = std::sync::Barrier::new(4);
     pool.run(8, &|i| {
         hits.fetch_add(1, Ordering::Relaxed);
+        if i < 4 {
+            all_joined.wait();
+        }
         spin_work();
         std::hint::black_box(i);
     });

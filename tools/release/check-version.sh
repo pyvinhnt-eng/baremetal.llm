@@ -157,7 +157,8 @@ if cargo build -p platform-hosted --quiet >"$build_log" 2>&1; then
     if [ ! -x "$bmllm" ]; then
         fail "bmllm --version" "binary not found at target/debug/bmllm"
     else
-        expected_sha="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+        # Full id: the automatic short length can grow between build and check.
+        expected_sha="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
         for flag in --version -V; do
             out="$("$bmllm" "$flag" 2>&1)"
             rc=$?
@@ -169,7 +170,7 @@ if cargo build -p platform-hosted --quiet >"$build_log" 2>&1; then
                 got_sha="${BASH_REMATCH[2]}"
                 if [ "$got_version" != "$version" ]; then
                     fail "bmllm $flag" "prints version $got_version, expected $version"
-                elif [ "$got_sha" != "$expected_sha" ] && [ "$got_sha" != "unknown" ]; then
+                elif [ "${expected_sha#"$got_sha"}" = "$expected_sha" ] && [ "$got_sha" != "unknown" ]; then
                     fail "bmllm $flag" "prints sha $got_sha, expected $expected_sha"
                 else
                     pass "bmllm $flag" "$line"

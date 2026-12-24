@@ -464,6 +464,26 @@ mod tests {
         assert!(ufs.hw.syncs >= 12, "caches maintained around every command");
     }
 
+    /// One PRDT entry holds up to 256 KiB, and no more is asked for.
+    #[test]
+    fn the_largest_transfer_is_one_entry_of_256_kib() {
+        #[repr(C, align(4096))]
+        struct Big([u8; MAX_TRANSFER + 4096]);
+        let d = disk(65, 4096);
+        let sim = Sim::new(d.clone(), 4096);
+        let mut ucd = Box::new(Aligned([0; 4096]));
+        let mut buf = Box::new(Big([0; MAX_TRANSFER + 4096]));
+        // SAFETY: test buffers outlive the simulated controller and are aligned.
+        let mut ufs = unsafe { Ufs::attach(sim, ucd.0.as_mut_ptr() as usize, 100) }.unwrap();
+        ufs.read10(0, 1, 4096, &mut buf.0[..MAX_TRANSFER]).unwrap();
+        assert_eq!(&buf.0[..MAX_TRANSFER], &d[4096..4096 + MAX_TRANSFER]);
+        assert_eq!(
+            u32::from_le_bytes(ucd.0[1036..1040].try_into().unwrap()),
+            0x3_ffff
+        );
+        assert_eq!(ufs.read10(0, 0, 4096, &mut buf.0), Err(UfsError::BadBuffer));
+    }
+
     #[test]
     fn unit_attention_is_retried() {
         let mut sim = Sim::new(disk(4, 4096), 4096);

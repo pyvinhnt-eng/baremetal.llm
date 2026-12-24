@@ -11,6 +11,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use backend_api::{Capabilities, CpuExecutor, FallbackPolicy, OpCounters, OpKind};
+use compute::hadamard::{rotate_row, Rotation, Signs};
 use compute::math::sqrtf;
 use compute::{Backend, GgmlType, WeightMatrix, Q8_0_BLOCK_BYTES, Q8_K_BLOCK_BYTES, QK_K};
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
@@ -23,6 +24,7 @@ use exec_graph::{
     ScheduledBackends, Scheduler, Shape, SigmoidMulOp, SiluMulOp, TensorId, TensorRole, TensorSpec,
     ThermalSnapshot, MAX_BACKENDS,
 };
+use model_format::hadamard::Hadamard;
 use model_format::{Gguf, GgufError, Qwen35Config};
 use platform_api::WorkerPool;
 
@@ -100,7 +102,10 @@ fn layer_f32_flat(
 #[derive(Debug)]
 pub(crate) struct DeltaNetWeights<'a> {
     /// `attn_qkv_gate`: `[2*key_dim + 2*inner, dim]`, split `[qkv_mixed | z]`.
+    /// Holds `attn_qkv` (`[2*key_dim + inner, dim]`) when `gate_part` is set.
     qkv_gate: WeightRef<'a>,
+    /// `attn_gate` (`[inner, dim]`) for files that store the pair split.
+    gate_part: Option<WeightRef<'a>>,
     /// `ssm_conv1d.weight`: `[conv_kernel, conv_channels]`, channel-major.
     conv: Vec<f32>,
     /// `ssm_a`: `[v_heads]`.
@@ -108,7 +113,10 @@ pub(crate) struct DeltaNetWeights<'a> {
     /// `ssm_dt.bias`: `[v_heads]`.
     dt_bias: Vec<f32>,
     /// `ssm_beta_alpha`: `[2*v_heads, dim]`, rows `[beta | alpha]`.
+    /// Holds `ssm_beta` (`[v_heads, dim]`) when `alpha_part` is set.
     beta_alpha: WeightRef<'a>,
+    /// `ssm_alpha` (`[v_heads, dim]`) for files that store the pair split.
+    alpha_part: Option<WeightRef<'a>>,
     /// `ssm_norm`: `[state_size]`.
     ssm_norm: Vec<f32>,
     /// `ssm_out`: `[dim, inner]`.
@@ -149,7 +157,17 @@ pub(crate) struct Layer<'a> {
     ffn_up: WeightRef<'a>,
     ffn_down: WeightRef<'a>,
     kind: LayerKind<'a>,
+    /// Rotation of each quantized matmul input ([`SITE_INPUT`] and so on), as
+    /// an index into [`Qwen35Weights::hadamard`].
+    rotated: [Option<usize>; 4],
 }
+
+/// Quantize steps of one layer: the mixer input, the mixer output projection
+/// input, the FFN input and the `ffn_down` input.
+const SITE_INPUT: usize = 0;
+const SITE_MIX: usize = 1;
+const SITE_FFN: usize = 2;
+const SITE_DOWN: usize = 3;
 
 /// Qwen3.5 trunk weights viewed zero-copy from a GGUF buffer (resident) or
 /// as header descriptors resolved through the caller's paged provider.
@@ -163,6 +181,107 @@ pub(crate) struct Qwen35Weights<'a> {
     /// Optional MTP/nextn block loaded when the model declares one. Shared
     /// trunk embedding/output views are kept in sync by the visitor below.
     pub(crate) mtp: Option<crate::mtp::MtpWeights<'a>>,
+    /// `prism.hadamard.*` rotation of the quantized matmul inputs.
+    hadamard: Option<Hadamard>,
+    /// Rotation index of the output head input.
+    head_rotated: Option<usize>,
+}
+
+/// The one rotation shared by all quantized weights a quantize step feeds.
+/// F32/F16 weights read the unrotated input, so a rotated one is refused.
+/// Counts every rotated weight it accepts in `applied`.
+fn shared_rotation(
+    meta: &Hadamard,
+    consumers: &[(&str, &WeightRef<'_>)],
+    applied: &mut usize,
+) -> Result<Option<usize>, InferenceError> {
+    let refuse = |what| Err(InferenceError::Model(GgufError::InvalidConfig(what)));
+    let mut shared: Option<Option<usize>> = None;
+    for (name, w) in consumers {
+        let index = meta.index_of(name);
+        if w.ty().activation_kind().is_none() {
+            if index.is_some() {
+                return refuse("prism.hadamard: rotated weight is not quantized");
+            }
+            continue;
+        }
+        if index.is_some_and(|i| !meta.rotation_at(i).is_some_and(|r| r.fits(w.cols()))) {
+            return refuse("prism.hadamard: rotation does not fit the weight");
+        }
+        match shared {
+            None => shared = Some(index),
+            Some(first) => {
+                let of = |i: Option<usize>| i.and_then(|i| meta.rotation_at(i));
+                if of(first) != of(index) {
+                    return refuse("prism.hadamard: weights sharing an input differ in rotation");
+                }
+            }
+        }
+        *applied += usize::from(index.is_some());
+    }
+    Ok(shared.flatten())
+}
+
+/// `src` as its quantize step must see it: rotated into `buf`, or unchanged.
+fn rotated_row<'s>(
+    rotation: Option<&Rotation<'_>>,
+    src: &'s [f32],
+    buf: &'s mut [f32],
+) -> Option<&'s [f32]> {
+    let Some(rotation) = rotation else {
+        return Some(src);
+    };
+    let dst = buf.get_mut(..src.len())?;
+    rotate_row(src, dst, rotation).then_some(dst)
+}
+
+/// [`crate::quantize_activation_rows`] of the rotated rows.
+#[allow(clippy::too_many_arguments)]
+fn quantize_rotated_rows<'q>(
+    rotation: Option<&Rotation<'_>>,
+    buf: &mut [f32],
+    exec: &CpuExecutor<'_, dyn Backend + '_>,
+    x: &[f32],
+    cols: usize,
+    n: usize,
+    need_q8: bool,
+    need_q8_k: bool,
+    q8: &'q mut [u8],
+    q8_k: &'q mut [u8],
+) -> Result<crate::QuantizedRows<'q>, InferenceError> {
+    if rotation.is_none() {
+        return crate::quantize_activation_rows(exec, x, cols, n, need_q8, need_q8_k, q8, q8_k);
+    }
+    let q_row = if need_q8 {
+        cols / compute::QK * Q8_0_BLOCK_BYTES
+    } else {
+        0
+    };
+    let k_row = if need_q8_k {
+        cols / QK_K * Q8_K_BLOCK_BYTES
+    } else {
+        0
+    };
+    for t in 0..n {
+        let src = x
+            .get(t * cols..(t + 1) * cols)
+            .ok_or_else(qwen_graph_error)?;
+        let src = rotated_row(rotation, src, buf).ok_or_else(qwen_graph_error)?;
+        crate::quantize_activation_rows(
+            exec,
+            src,
+            cols,
+            1,
+            need_q8,
+            need_q8_k,
+            q8.get_mut(t * q_row..).ok_or_else(qwen_graph_error)?,
+            q8_k.get_mut(t * k_row..).ok_or_else(qwen_graph_error)?,
+        )?;
+    }
+    Ok(crate::QuantizedRows {
+        q8: need_q8.then(|| &q8[..n * q_row]),
+        q8_k: need_q8_k.then(|| &q8_k[..n * k_row]),
+    })
 }
 
 fn visit_matrix_mut<'a>(
@@ -190,6 +309,127 @@ fn visit_matrix_ref<'a>(
 }
 
 impl<'a> Qwen35Weights<'a> {
+    /// Attaches the model's rotation. Refuses it unless every rotated weight
+    /// is one the trunk really multiplies by, so no rotation is ever ignored.
+    fn bind_hadamard(&mut self, meta: Option<Hadamard>) -> Result<(), InferenceError> {
+        let Some(meta) = meta else {
+            return Ok(());
+        };
+        let mut applied = 0usize;
+        for (i, l) in self.layers.iter_mut().enumerate() {
+            let mut site = |consumers: &[(&str, &WeightRef<'_>)]| {
+                let mut bufs = [[0u8; 64]; 4];
+                let mut named = [("", &l.ffn_down); 4];
+                if consumers.len() > named.len() {
+                    return Err(qwen_graph_error());
+                }
+                for ((slot, buf), (suffix, w)) in named.iter_mut().zip(&mut bufs).zip(consumers) {
+                    let end = layer_tensor_name(buf, i, suffix).ok_or_else(qwen_graph_error)?;
+                    let name = core::str::from_utf8(&buf[..end]).map_err(|_| qwen_graph_error())?;
+                    *slot = (name, *w);
+                }
+                shared_rotation(&meta, &named[..consumers.len()], &mut applied)
+            };
+            let (input, mix) = match &l.kind {
+                LayerKind::Recurrent(r) => {
+                    let (qkv, ba) = match (&r.gate_part, &r.alpha_part) {
+                        (Some(_), Some(_)) => ("attn_qkv.weight", "ssm_beta.weight"),
+                        (Some(_), None) => ("attn_qkv.weight", "ssm_beta_alpha.weight"),
+                        (None, Some(_)) => ("attn_qkv_gate.weight", "ssm_beta.weight"),
+                        (None, None) => ("attn_qkv_gate.weight", "ssm_beta_alpha.weight"),
+                    };
+                    let gate = r.gate_part.as_ref().map(|w| ("attn_gate.weight", w));
+                    let alpha = r.alpha_part.as_ref().map(|w| ("ssm_alpha.weight", w));
+                    let mut consumers = [(qkv, &r.qkv_gate); 4];
+                    let mut len = 1;
+                    for c in [Some((ba, &r.beta_alpha)), gate, alpha]
+                        .into_iter()
+                        .flatten()
+                    {
+                        consumers[len] = c;
+                        len += 1;
+                    }
+                    (
+                        site(&consumers[..len])?,
+                        site(&[("ssm_out.weight", &r.ssm_out)])?,
+                    )
+                }
+                LayerKind::Attention(a) => (
+                    site(&[
+                        ("attn_q.weight", &a.q),
+                        ("attn_k.weight", &a.k),
+                        ("attn_v.weight", &a.v),
+                    ])?,
+                    site(&[("attn_output.weight", &a.out)])?,
+                ),
+            };
+            let ffn = site(&[
+                ("ffn_gate.weight", &l.ffn_gate),
+                ("ffn_up.weight", &l.ffn_up),
+            ])?;
+            let down = site(&[("ffn_down.weight", &l.ffn_down)])?;
+            l.rotated = [input, mix, ffn, down];
+        }
+        self.head_rotated =
+            shared_rotation(&meta, &[("output.weight", &self.output)], &mut applied)?;
+        if applied != meta.len() || (self.head_rotated.is_some() && self.mtp.is_some()) {
+            return Err(InferenceError::Model(GgufError::InvalidConfig(
+                "prism.hadamard: a rotated weight is not supported by the engine",
+            )));
+        }
+        self.hadamard = Some(meta);
+        Ok(())
+    }
+
+    /// Heap bytes this model owns as `(small-tensor f32 copies, layer
+    /// descriptors and rotation tables)`. A paged provider reports the copies
+    /// itself. MTP weights are not included.
+    pub(crate) fn heap_bytes(&self) -> (u64, u64) {
+        let mut floats = self.output_norm.len();
+        for layer in &self.layers {
+            floats += layer.attn_norm.len() + layer.post_attention_norm.len();
+            floats += match &layer.kind {
+                LayerKind::Recurrent(r) => {
+                    r.conv.len() + r.ssm_a.len() + r.dt_bias.len() + r.ssm_norm.len()
+                }
+                LayerKind::Attention(a) => a.q_norm.len() + a.k_norm.len(),
+            };
+        }
+        let mut tables = self.layers.capacity() * core::mem::size_of::<Layer<'_>>();
+        if let Some(meta) = &self.hadamard {
+            // One sign table per input width, shared by its weights.
+            let mut seen = [0usize; 8];
+            for (i, name) in meta.names().enumerate() {
+                // `String`, width and head permutation per entry.
+                tables += name.len() + 64;
+                let signs = match meta.rotation_at(i).map(|r| r.signs) {
+                    Some(Signs::Pre(d) | Signs::Post(d)) => d.len(),
+                    _ => 0,
+                };
+                if signs > 0 && !seen.contains(&signs) {
+                    tables += signs;
+                    if let Some(slot) = seen.iter_mut().find(|s| **s == 0) {
+                        *slot = signs;
+                    }
+                }
+            }
+        }
+        (4 * floats as u64, tables as u64)
+    }
+
+    /// True when quantized activations must be rotated (see [`Hadamard`]).
+    pub(crate) fn is_rotated(&self) -> bool {
+        self.hadamard.is_some()
+    }
+
+    fn rotation(&self, index: Option<usize>) -> Option<Rotation<'_>> {
+        self.hadamard.as_ref()?.rotation_at(index?)
+    }
+
+    fn layer_rotations(&self, layer: &Layer<'_>) -> [Option<Rotation<'_>>; 4] {
+        layer.rotated.map(|index| self.rotation(index))
+    }
+
     pub(crate) fn for_each_matrix_mut(
         &mut self,
         f: &mut dyn FnMut(&mut WeightMatrix<'a>) -> Result<(), InferenceError>,
@@ -204,6 +444,9 @@ impl<'a> Qwen35Weights<'a> {
                 LayerKind::Recurrent(r) => {
                     visit_matrix_mut(&mut r.qkv_gate, f)?;
                     visit_matrix_mut(&mut r.beta_alpha, f)?;
+                    for part in [&mut r.gate_part, &mut r.alpha_part].into_iter().flatten() {
+                        visit_matrix_mut(part, f)?;
+                    }
                     visit_matrix_mut(&mut r.ssm_out, f)?;
                 }
                 LayerKind::Attention(a) => {
@@ -238,6 +481,9 @@ impl<'a> Qwen35Weights<'a> {
                 LayerKind::Recurrent(r) => {
                     visit_matrix_ref(&r.qkv_gate, f)?;
                     visit_matrix_ref(&r.beta_alpha, f)?;
+                    for part in [&r.gate_part, &r.alpha_part].into_iter().flatten() {
+                        visit_matrix_ref(part, f)?;
+                    }
                     visit_matrix_ref(&r.ssm_out, f)?;
                 }
                 LayerKind::Attention(a) => {
@@ -254,6 +500,39 @@ impl<'a> Qwen35Weights<'a> {
         Ok(())
     }
 
+    /// The sets of this architecture's layer matrices that share an input.
+    pub(crate) fn for_each_shared_input(&self, set: &mut dyn FnMut(&[&WeightRef<'a>])) {
+        for l in &self.layers {
+            set(&[&l.ffn_gate, &l.ffn_up]);
+            match &l.kind {
+                // The split form multiplies the same input by two matrices.
+                LayerKind::Recurrent(r) => {
+                    let mut same = [&r.qkv_gate; 4];
+                    let mut n = 0;
+                    for w in [
+                        Some(&r.qkv_gate),
+                        r.gate_part.as_ref(),
+                        Some(&r.beta_alpha),
+                        r.alpha_part.as_ref(),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    {
+                        same[n] = w;
+                        n += 1;
+                    }
+                    set(&same[..n]);
+                }
+                LayerKind::Attention(a) => set(&[&a.q, &a.k, &a.v]),
+            }
+        }
+    }
+
+    /// The output head, when its bytes are resident.
+    pub(crate) fn output_head(&self) -> Option<&WeightMatrix<'a>> {
+        self.output.resident()
+    }
+
     /// Read-only visitor over projection matrices (all trunk layer matrices
     /// and the output head, excluding `token_embd`). This is the
     /// prepared-weight set for accelerator lifecycle/planning. MTP-owned
@@ -264,6 +543,15 @@ impl<'a> Qwen35Weights<'a> {
         &self,
         f: &mut dyn FnMut(&WeightMatrix<'a>) -> Result<(), InferenceError>,
     ) -> Result<(), InferenceError> {
+        // A rotated model offers only `TQ1_0` matrices, which consume the
+        // already-rotated `Q8_K` rows; anything else may read unrotated f32.
+        let rotated = self.is_rotated();
+        let f = &mut |m: &WeightMatrix<'a>| {
+            if rotated && m.ty() != GgmlType::TQ1_0 {
+                return Ok(());
+            }
+            f(m)
+        };
         visit_matrix_ref(&self.output, f)?;
         for l in &self.layers {
             visit_matrix_ref(&l.ffn_gate, f)?;
@@ -271,8 +559,13 @@ impl<'a> Qwen35Weights<'a> {
             visit_matrix_ref(&l.ffn_down, f)?;
             match &l.kind {
                 LayerKind::Recurrent(r) => {
-                    visit_matrix_ref(&r.qkv_gate, f)?;
-                    visit_matrix_ref(&r.beta_alpha, f)?;
+                    // Split pairs always run on the CPU: nothing to prepare.
+                    if r.gate_part.is_none() {
+                        visit_matrix_ref(&r.qkv_gate, f)?;
+                    }
+                    if r.alpha_part.is_none() {
+                        visit_matrix_ref(&r.beta_alpha, f)?;
+                    }
                     visit_matrix_ref(&r.ssm_out, f)?;
                 }
                 LayerKind::Attention(a) => {
@@ -290,6 +583,9 @@ impl<'a> Qwen35Weights<'a> {
         let visit = |w: &WeightRef<'_>, f: &mut dyn FnMut(usize, usize, GgmlType)| {
             f(w.rows(), w.cols(), w.ty());
         };
+        if self.is_rotated() {
+            return;
+        }
         visit(&self.output, f);
         for l in &self.layers {
             visit(&l.ffn_gate, f);
@@ -297,8 +593,12 @@ impl<'a> Qwen35Weights<'a> {
             visit(&l.ffn_down, f);
             match &l.kind {
                 LayerKind::Recurrent(r) => {
-                    visit(&r.qkv_gate, f);
-                    visit(&r.beta_alpha, f);
+                    if r.gate_part.is_none() {
+                        visit(&r.qkv_gate, f);
+                    }
+                    if r.alpha_part.is_none() {
+                        visit(&r.beta_alpha, f);
+                    }
                     visit(&r.ssm_out, f);
                 }
                 LayerKind::Attention(a) => {
@@ -361,8 +661,36 @@ impl<'a> Qwen35Weights<'a> {
                 weight_bytes = weight_bytes.saturating_add(w.len_bytes());
             }
             let kind = if cfg.recurrent[i] {
-                let qkv_gate =
-                    WeightRef::Resident(layer_matrix(g, i, "attn_qkv_gate.weight", qkvz_rows, d)?);
+                let has = |suffix: &str| {
+                    let mut buf = [0u8; 64];
+                    layer_tensor_name(&mut buf, i, suffix)
+                        .and_then(|end| core::str::from_utf8(&buf[..end]).ok())
+                        .is_some_and(|name| g.tensor(name).is_some())
+                };
+                let split_gate = model_format::qwen35_split_form(
+                    has,
+                    "attn_qkv_gate.weight",
+                    "attn_qkv.weight",
+                    "attn_gate.weight",
+                )
+                .map_err(InferenceError::Model)?;
+                let split_alpha = model_format::qwen35_split_form(
+                    has,
+                    "ssm_beta_alpha.weight",
+                    "ssm_beta.weight",
+                    "ssm_alpha.weight",
+                )
+                .map_err(InferenceError::Model)?;
+                let matrix =
+                    |suffix, rows| layer_matrix(g, i, suffix, rows, d).map(WeightRef::Resident);
+                let (qkv_gate, gate_part) = if split_gate {
+                    (
+                        matrix("attn_qkv.weight", conv_channels)?,
+                        Some(matrix("attn_gate.weight", inner)?),
+                    )
+                } else {
+                    (matrix("attn_qkv_gate.weight", qkvz_rows)?, None)
+                };
                 let conv = layer_f32_flat(
                     g,
                     i,
@@ -371,13 +699,14 @@ impl<'a> Qwen35Weights<'a> {
                 )?;
                 let ssm_a = layer_norm(g, i, "ssm_a", v_heads)?;
                 let dt_bias = layer_norm(g, i, "ssm_dt.bias", v_heads)?;
-                let beta_alpha = WeightRef::Resident(layer_matrix(
-                    g,
-                    i,
-                    "ssm_beta_alpha.weight",
-                    mul(v_heads, 2)?,
-                    d,
-                )?);
+                let (beta_alpha, alpha_part) = if split_alpha {
+                    (
+                        matrix("ssm_beta.weight", v_heads)?,
+                        Some(matrix("ssm_alpha.weight", v_heads)?),
+                    )
+                } else {
+                    (matrix("ssm_beta_alpha.weight", mul(v_heads, 2)?)?, None)
+                };
                 let ssm_norm = layer_norm(g, i, "ssm_norm.weight", state)?;
                 let ssm_out = WeightRef::Resident(layer_matrix(g, i, "ssm_out.weight", d, inner)?);
                 weight_bytes = weight_bytes.saturating_add(qkv_gate.len_bytes());
@@ -385,16 +714,21 @@ impl<'a> Qwen35Weights<'a> {
                 weight_bytes = weight_bytes.saturating_add((ssm_a.len() as u64) * 4);
                 weight_bytes = weight_bytes.saturating_add((dt_bias.len() as u64) * 4);
                 weight_bytes = weight_bytes.saturating_add(beta_alpha.len_bytes());
+                for part in [&gate_part, &alpha_part].into_iter().flatten() {
+                    weight_bytes = weight_bytes.saturating_add(part.len_bytes());
+                }
                 weight_bytes = weight_bytes.saturating_add((ssm_norm.len() as u64) * 4);
                 weight_bytes = weight_bytes.saturating_add(ssm_out.len_bytes());
                 let slot = rec_slot;
                 rec_slot += 1;
                 LayerKind::Recurrent(DeltaNetWeights {
                     qkv_gate,
+                    gate_part,
                     conv,
                     ssm_a,
                     dt_bias,
                     beta_alpha,
+                    alpha_part,
                     ssm_norm,
                     ssm_out,
                     slot,
@@ -436,27 +770,31 @@ impl<'a> Qwen35Weights<'a> {
                 ffn_up,
                 ffn_down,
                 kind,
+                rotated: [None; 4],
             });
         }
 
-        let mtp = if cfg.n_layers_all > cfg.n_layers {
+        // A file may declare nextn layers and ship none of their tensors: it
+        // then loads without MTP. A partly present block is still an error.
+        let mtp = if has_nextn_tensors(g, cfg) {
             let mtp = crate::mtp::MtpWeights::load_shared(g, cfg, token_embd, output)?;
             weight_bytes = weight_bytes.saturating_add(mtp.weight_bytes());
             Some(mtp)
         } else {
             None
         };
-        Ok((
-            Self {
-                cfg: *cfg,
-                token_embd,
-                output,
-                output_norm,
-                layers,
-                mtp,
-            },
-            weight_bytes,
-        ))
+        let mut weights = Self {
+            cfg: *cfg,
+            token_embd,
+            output,
+            output_norm,
+            layers,
+            mtp,
+            hadamard: None,
+            head_rotated: None,
+        };
+        weights.bind_hadamard(model_format::hadamard::from_gguf(g)?)?;
+        Ok((weights, weight_bytes))
     }
 
     /// True when this model was loaded through [`crate::Model::load_paged`]
@@ -486,6 +824,9 @@ impl<'a> Qwen35Weights<'a> {
                 LayerKind::Recurrent(r) => {
                     note(r.qkv_gate.ty());
                     note(r.beta_alpha.ty());
+                    for part in [&r.gate_part, &r.alpha_part].into_iter().flatten() {
+                        note(part.ty());
+                    }
                     note(r.ssm_out.ty());
                 }
                 LayerKind::Attention(a) => {
@@ -498,6 +839,18 @@ impl<'a> Qwen35Weights<'a> {
         }
         (q8, q8_k)
     }
+}
+
+/// True when any tensor of any declared nextn block is in the file.
+fn has_nextn_tensors(g: &Gguf<'_>, cfg: &Qwen35Config) -> bool {
+    (cfg.n_layers..cfg.n_layers_all).any(|layer| {
+        let mut buf = [0u8; 64];
+        layer_tensor_name(&mut buf, layer, "").is_some_and(|end| {
+            g.tensors()
+                .iter()
+                .any(|t| t.name.as_bytes().starts_with(&buf[..end]))
+        })
+    })
 }
 
 /// Reads a flat F32 small tensor (such as `ssm_conv1d.weight`) once from the
@@ -619,8 +972,47 @@ impl Qwen35Weights<'static> {
                 weight_bytes = weight_bytes.saturating_add(w.len_bytes());
             }
             let kind = if cfg.recurrent[i] {
-                let qkv_gate =
-                    crate::paged_layer_matrix(provider, i, "attn_qkv_gate.weight", qkvz_rows, d)?;
+                let has = |suffix: &str| {
+                    let mut buf = [0u8; 64];
+                    layer_tensor_name(&mut buf, i, suffix)
+                        .and_then(|end| core::str::from_utf8(&buf[..end]).ok())
+                        .is_some_and(|name| provider.header().tensor_id(name).is_some())
+                };
+                let split_gate = model_format::qwen35_split_form(
+                    has,
+                    "attn_qkv_gate.weight",
+                    "attn_qkv.weight",
+                    "attn_gate.weight",
+                )
+                .map_err(InferenceError::Model)?;
+                let split_alpha = model_format::qwen35_split_form(
+                    has,
+                    "ssm_beta_alpha.weight",
+                    "ssm_beta.weight",
+                    "ssm_alpha.weight",
+                )
+                .map_err(InferenceError::Model)?;
+                let (qkv_gate, gate_part) = if split_gate {
+                    let qkv = crate::paged_layer_matrix(
+                        provider,
+                        i,
+                        "attn_qkv.weight",
+                        conv_channels,
+                        d,
+                    )?;
+                    let gate =
+                        crate::paged_layer_matrix(provider, i, "attn_gate.weight", inner, d)?;
+                    (qkv, Some(gate))
+                } else {
+                    let merged = crate::paged_layer_matrix(
+                        provider,
+                        i,
+                        "attn_qkv_gate.weight",
+                        qkvz_rows,
+                        d,
+                    )?;
+                    (merged, None)
+                };
                 let conv = paged_layer_small_f32(
                     provider,
                     i,
@@ -629,13 +1021,22 @@ impl Qwen35Weights<'static> {
                 )?;
                 let ssm_a = crate::paged_layer_norm(provider, i, "ssm_a", v_heads)?;
                 let dt_bias = crate::paged_layer_norm(provider, i, "ssm_dt.bias", v_heads)?;
-                let beta_alpha = crate::paged_layer_matrix(
-                    provider,
-                    i,
-                    "ssm_beta_alpha.weight",
-                    mul(v_heads, 2)?,
-                    d,
-                )?;
+                let (beta_alpha, alpha_part) = if split_alpha {
+                    let beta =
+                        crate::paged_layer_matrix(provider, i, "ssm_beta.weight", v_heads, d)?;
+                    let alpha =
+                        crate::paged_layer_matrix(provider, i, "ssm_alpha.weight", v_heads, d)?;
+                    (beta, Some(alpha))
+                } else {
+                    let merged = crate::paged_layer_matrix(
+                        provider,
+                        i,
+                        "ssm_beta_alpha.weight",
+                        mul(v_heads, 2)?,
+                        d,
+                    )?;
+                    (merged, None)
+                };
                 let ssm_norm = crate::paged_layer_norm(provider, i, "ssm_norm.weight", state)?;
                 let ssm_out = crate::paged_layer_matrix(provider, i, "ssm_out.weight", d, inner)?;
                 weight_bytes = weight_bytes.saturating_add(qkv_gate.len_bytes());
@@ -643,16 +1044,21 @@ impl Qwen35Weights<'static> {
                 weight_bytes = weight_bytes.saturating_add((ssm_a.len() as u64) * 4);
                 weight_bytes = weight_bytes.saturating_add((dt_bias.len() as u64) * 4);
                 weight_bytes = weight_bytes.saturating_add(beta_alpha.len_bytes());
+                for part in [&gate_part, &alpha_part].into_iter().flatten() {
+                    weight_bytes = weight_bytes.saturating_add(part.len_bytes());
+                }
                 weight_bytes = weight_bytes.saturating_add((ssm_norm.len() as u64) * 4);
                 weight_bytes = weight_bytes.saturating_add(ssm_out.len_bytes());
                 let slot = rec_slot;
                 rec_slot += 1;
                 LayerKind::Recurrent(DeltaNetWeights {
                     qkv_gate,
+                    gate_part,
                     conv,
                     ssm_a,
                     dt_bias,
                     beta_alpha,
+                    alpha_part,
                     ssm_norm,
                     ssm_out,
                     slot,
@@ -696,6 +1102,7 @@ impl Qwen35Weights<'static> {
                 ffn_up,
                 ffn_down,
                 kind,
+                rotated: [None; 4],
             });
         }
 
@@ -703,17 +1110,22 @@ impl Qwen35Weights<'static> {
             weight_bytes = weight_bytes
                 .saturating_add(paged_layer_tensor_bytes(provider.header(), cfg.n_layers));
         }
-        Ok((
-            Self {
-                cfg: *cfg,
-                token_embd,
-                output,
-                output_norm,
-                layers,
-                mtp: None,
-            },
-            weight_bytes,
-        ))
+        let meta = provider
+            .header()
+            .hadamard()
+            .map_err(crate::weights::map_paged_error)?;
+        let mut weights = Self {
+            cfg: *cfg,
+            token_embd,
+            output,
+            output_norm,
+            layers,
+            mtp: None,
+            hadamard: None,
+            head_rotated: None,
+        };
+        weights.bind_hadamard(meta)?;
+        Ok((weights, weight_bytes))
     }
 }
 
@@ -780,6 +1192,8 @@ struct Scratch {
     delta: Vec<f32>,
     q8: Vec<u8>,
     q8_k: Vec<u8>,
+    /// One rotated activation row; empty for models without rotation.
+    rotated: Vec<f32>,
     staging: Vec<AtomicU32>,
 }
 
@@ -883,8 +1297,9 @@ enum QwenAccelGraphKind {
 fn layer_weight_ref<'a>(layer: &'a Layer<'a>, slot: usize) -> Option<&'a WeightRef<'a>> {
     match &layer.kind {
         LayerKind::Recurrent(r) => match slot {
-            0 => Some(&r.qkv_gate),
-            1 => Some(&r.beta_alpha),
+            // Split pairs have no single matrix: the node stays on the CPU.
+            0 => r.gate_part.is_none().then_some(&r.qkv_gate),
+            1 => r.alpha_part.is_none().then_some(&r.beta_alpha),
             2 => Some(&r.ssm_out),
             3 => Some(&layer.ffn_gate),
             4 => Some(&layer.ffn_up),
@@ -902,6 +1317,35 @@ fn layer_weight_ref<'a>(layer: &'a Layer<'a>, slot: usize) -> Option<&'a WeightR
             _ => None,
         },
     }
+}
+
+/// Produces `[head | tail]` rows per token for a projection stored as two
+/// matrices. `run(false, ..)` multiplies the head, `run(true, ..)` the tail,
+/// each writing `tokens` contiguous rows. One token is written in place;
+/// batches put the tail in `scratch` (`tokens * tail_rows` values) and then
+/// interleave, back to front so no head row is overwritten before it moves.
+fn split_projection<E>(
+    tokens: usize,
+    head_rows: usize,
+    tail_rows: usize,
+    out: &mut [f32],
+    scratch: &mut [f32],
+    mut run: impl FnMut(bool, &mut [f32]) -> Result<(), E>,
+) -> Result<(), E> {
+    if tokens == 1 {
+        let (head, tail) = out.split_at_mut(head_rows);
+        run(false, head)?;
+        return run(true, tail);
+    }
+    run(false, &mut out[..tokens * head_rows])?;
+    run(true, &mut scratch[..tokens * tail_rows])?;
+    let rows = head_rows + tail_rows;
+    for t in (0..tokens).rev() {
+        out.copy_within(t * head_rows..(t + 1) * head_rows, t * rows);
+        out[t * rows + head_rows..(t + 1) * rows]
+            .copy_from_slice(&scratch[t * tail_rows..(t + 1) * tail_rows]);
+    }
+    Ok(())
 }
 
 /// Placement guard for Qwen3.5 accelerator routing. Only
@@ -945,7 +1389,13 @@ fn qwen_accel_node_eligible(
         if matrix.rows() != rows || matrix.cols() != cols {
             return Err(FallbackReason::ExceedsLimit);
         }
-        crate::weight_contract_reason(caps, &state.config, matrix)?;
+        if matrix.ty() != GgmlType::TQ1_0 {
+            // Accelerators may read the f32 input, which is not rotated.
+            if w.is_rotated() {
+                return Err(FallbackReason::UnsupportedOp);
+            }
+            crate::weight_contract_reason(caps, &state.config, matrix)?;
+        }
         if crate::prepared_slot_for(state, matrix).is_none() {
             return Err(FallbackReason::UnsupportedDType);
         }
@@ -2061,6 +2511,7 @@ struct Layout {
     delta_len: usize,
     q8_len: usize,
     q8_k_len: usize,
+    rotated_len: usize,
     staging_len: usize,
     plan: SessionPlan,
 }
@@ -2072,6 +2523,7 @@ impl Layout {
         graph_sizing: &QwenTemplateSizing,
         batch: usize,
         has_k: bool,
+        rotated: bool,
     ) -> Result<Self, InferenceError> {
         if opts.context_len > cfg.max_seq_len {
             return Err(InferenceError::Model(GgufError::InvalidConfig(
@@ -2167,6 +2619,7 @@ impl Layout {
         } else {
             0
         };
+        let rotated_len = if rotated { max_cols } else { 0 };
         let staging_len = vocab
             .max(mul(qkvz_rows, batch)?)
             .max(mul(h, batch)?)
@@ -2185,15 +2638,17 @@ impl Layout {
             (len as u64).checked_mul(4).ok_or_else(oom)
         };
         let mut plan = SessionPlan::new();
-        plan.push(
-            "kv_cache",
-            SessionBufferClass::KvCache,
-            crate::kv_bytes(opts.kv_type, kv_elems)?,
-        )?;
+        // The recurrent state cannot be made smaller, so it gets the first
+        // choice of the free blocks. `Qwen35State::new` allocates in this order.
         plan.push(
             "recurrent_state",
             SessionBufferClass::RecurrentState,
             f32_bytes(rec_elems)?,
+        )?;
+        plan.push(
+            "kv_cache",
+            SessionBufferClass::KvCache,
+            crate::kv_bytes(opts.kv_type, kv_elems)?,
         )?;
         plan.push(
             "conv_history",
@@ -2223,6 +2678,13 @@ impl Layout {
         plan.push("scratch.q8", SessionBufferClass::Scratch, q8_len as u64)?;
         if has_k {
             plan.push("scratch.q8_k", SessionBufferClass::Scratch, q8_k_len as u64)?;
+        }
+        if rotated {
+            plan.push(
+                "scratch.rotated",
+                SessionBufferClass::Scratch,
+                f32_bytes(rotated_len)?,
+            )?;
         }
         plan.push(
             "scratch.staging",
@@ -2277,6 +2739,7 @@ impl Layout {
             delta_len,
             q8_len,
             q8_k_len,
+            rotated_len,
             staging_len,
             plan,
         })
@@ -2291,10 +2754,11 @@ pub(crate) fn plan(
     opts: &SessionOptions,
     batch: usize,
     has_k: bool,
+    rotated: bool,
 ) -> Result<SessionPlan, InferenceError> {
     let templates = qwen_templates::<ShapeGraph>(cfg, opts.kv_type, has_k)?;
     let sizing = QwenTemplateSizing::from_shapes(&templates);
-    Ok(Layout::compute(cfg, opts, &sizing, batch, has_k)?.plan)
+    Ok(Layout::compute(cfg, opts, &sizing, batch, has_k, rotated)?.plan)
 }
 
 struct QwenSingleBackend<'a, E> {
@@ -2362,6 +2826,50 @@ fn run_qwen_graph_scheduled<E: AcceleratedNodeExecutor>(
             )
         }
         None => run_qwen_graph(graph, plan, state, executor, counters, stats),
+    }
+}
+
+/// Whether `work` multiply-adds of one decoded token are worth a round of the
+/// pool. A pool without a threshold (bare metal) takes every round.
+fn worth_a_round(pool: &dyn WorkerPool, work: usize) -> bool {
+    let threshold = pool.inline_work_threshold();
+    threshold == 0 || work as u64 >= threshold
+}
+
+/// `gate = silu(gate) * up` over rows of `cols`: a row a task, or a single
+/// row in pieces.
+fn silu_mul_rows(
+    pool: &dyn WorkerPool,
+    exec: &CpuExecutor<'_, dyn Backend + '_>,
+    gate: &mut [f32],
+    up: &[f32],
+    cols: usize,
+) {
+    let tokens = gate.len() / cols;
+    let kernel = exec.kernel();
+    if pool.workers() > 1 && tokens > 1 {
+        for _ in 0..tokens {
+            exec.record(OpKind::SiluMul);
+        }
+        pool.run_chunked(gate, cols, &|t, dst| {
+            kernel.silu_mul(dst, &up[t * cols..(t + 1) * cols]);
+        });
+    } else if pool.workers() > 1 && tokens == 1 && worth_a_round(pool, cols) {
+        // A multiple of 4 long, so that each value is computed in the same
+        // vector lane or scalar tail as in one call over the row.
+        let piece = cols.div_ceil(2 * pool.workers()).next_multiple_of(4);
+        let whole = cols - cols % piece;
+        exec.record(OpKind::SiluMul);
+        pool.run_chunked(&mut gate[..whole], piece, &|i, dst| {
+            kernel.silu_mul(dst, &up[i * piece..(i + 1) * piece]);
+        });
+        if whole < cols {
+            kernel.silu_mul(&mut gate[whole..], &up[whole..]);
+        }
+    } else {
+        for (gate, up) in gate.chunks_exact_mut(cols).zip(up.chunks_exact(cols)) {
+            exec.silu_mul(gate, up);
+        }
     }
 }
 
@@ -2487,6 +2995,8 @@ struct QwenHeadProjExecutor<'a, 'w> {
     x: &'a [f32],
     q8: &'a mut [u8],
     q8_k: &'a mut [u8],
+    rotation: Option<Rotation<'a>>,
+    rotated: &'a mut [f32],
     logits: &'a mut [f32],
     staging: &'a [AtomicU32],
 }
@@ -2522,7 +3032,9 @@ impl NodeExecutor for QwenHeadProjExecutor<'_, '_> {
                 for t in 0..self.tokens {
                     let r = t * cols..(t + 1) * cols;
                     let qr = t * qrow..(t + 1) * qrow;
-                    exec.quantize_row_q8_0(&self.x[r], &mut self.q8[qr]);
+                    let src = rotated_row(self.rotation.as_ref(), &self.x[r], self.rotated)
+                        .ok_or(ExecError::InvalidBinding)?;
+                    exec.quantize_row_q8_0(src, &mut self.q8[qr]);
                 }
                 Ok(())
             }
@@ -2548,7 +3060,9 @@ impl NodeExecutor for QwenHeadProjExecutor<'_, '_> {
                 for t in 0..self.tokens {
                     let r = t * cols..(t + 1) * cols;
                     let qr = t * qrow..(t + 1) * qrow;
-                    exec.quantize_row_q8_k(&self.x[r], &mut self.q8_k[qr]);
+                    let src = rotated_row(self.rotation.as_ref(), &self.x[r], self.rotated)
+                        .ok_or(ExecError::InvalidBinding)?;
+                    exec.quantize_row_q8_k(src, &mut self.q8_k[qr]);
                 }
                 Ok(())
             }
@@ -2653,6 +3167,7 @@ impl AcceleratedNodeExecutor for QwenHeadProjExecutor<'_, '_> {
             self.tokens,
             cols,
             &self.x[..x_len],
+            self.q8_k,
             &mut self.logits[..rows],
         )?;
         CpuExecutor::new(self.backend, self.counters).record(OpKind::MatMul);
@@ -2666,6 +3181,8 @@ struct QwenRecurrentExecutor<'a, 'w> {
     pool: &'a dyn WorkerPool,
     cfg: &'a Qwen35Config,
     weights: &'a [WeightMatrix<'w>],
+    /// Second halves of weight slots 0 and 1 when stored as split pairs.
+    tails: &'a [Option<WeightMatrix<'w>>; 2],
     vecs: &'a [&'a [f32]],
     tokens: usize,
     layer_idx: usize,
@@ -2681,6 +3198,9 @@ struct QwenRecurrentExecutor<'a, 'w> {
     up: &'a mut [f32],
     q8: &'a mut [u8],
     q8_k: &'a mut [u8],
+    /// Per quantize site, see [`SITE_INPUT`].
+    rotations: [Option<Rotation<'a>>; 4],
+    rotated: &'a mut [f32],
     delta: &'a mut [f32],
     head_out: &'a mut [f32],
     axpy_count: u8,
@@ -2726,9 +3246,12 @@ impl QwenRecurrentExecutor<'_, '_> {
         let cols = op.cols as usize;
         let count = usize::from(op.required_by_count).min(4);
         let needed = op.required_by[..count].iter().any(|&slot| {
+            let slot = usize::from(slot);
             self.weights
-                .get(usize::from(slot))
-                .is_some_and(|w| crate::needs_q8(w.ty()))
+                .get(slot)
+                .into_iter()
+                .chain(self.tails.get(slot).and_then(Option::as_ref))
+                .any(|w| crate::needs_q8(w.ty()))
         });
         if !needed {
             return Ok(());
@@ -2750,6 +3273,14 @@ impl QwenRecurrentExecutor<'_, '_> {
                 QRGATE => self.gate.get(r.clone()).ok_or(ExecError::InvalidBinding)?,
                 _ => return Err(ExecError::InvalidBinding),
             };
+            let site = match input {
+                QRXB if op.required_by[0] == 3 => SITE_FFN,
+                QRXB => SITE_INPUT,
+                QRMIX => SITE_MIX,
+                _ => SITE_DOWN,
+            };
+            let src = rotated_row(self.rotations[site].as_ref(), src, self.rotated)
+                .ok_or(ExecError::InvalidBinding)?;
             let qr = t * qrow..(t + 1) * qrow;
             exec.quantize_row_q8_0(src, &mut self.q8[qr]);
         }
@@ -2761,9 +3292,12 @@ impl QwenRecurrentExecutor<'_, '_> {
         let cols = op.cols as usize;
         let count = usize::from(op.required_by_count).min(4);
         let needed = op.required_by[..count].iter().any(|&slot| {
+            let slot = usize::from(slot);
             self.weights
-                .get(usize::from(slot))
-                .is_some_and(|w| crate::needs_q8_k(w.ty()))
+                .get(slot)
+                .into_iter()
+                .chain(self.tails.get(slot).and_then(Option::as_ref))
+                .any(|w| crate::needs_q8_k(w.ty()))
         });
         if !needed {
             return Ok(());
@@ -2784,9 +3318,88 @@ impl QwenRecurrentExecutor<'_, '_> {
                 QRGATE => self.gate.get(r.clone()).ok_or(ExecError::InvalidBinding)?,
                 _ => return Err(ExecError::InvalidBinding),
             };
+            let site = match input {
+                QRXB if op.required_by[0] == 3 => SITE_FFN,
+                QRXB => SITE_INPUT,
+                QRMIX => SITE_MIX,
+                _ => SITE_DOWN,
+            };
+            let src = rotated_row(self.rotations[site].as_ref(), src, self.rotated)
+                .ok_or(ExecError::InvalidBinding)?;
             let qr = t * qrow..(t + 1) * qrow;
             exec.quantize_row_q8_k(src, &mut self.q8_k[qr]);
         }
+        Ok(())
+    }
+
+    /// [`Self::exec_matmul`] for a projection stored as `head` and `tail`.
+    fn exec_split_matmul(
+        &mut self,
+        head: &WeightMatrix<'_>,
+        tail: &WeightMatrix<'_>,
+        input: TensorId,
+        output: TensorId,
+        cols: usize,
+        rows: usize,
+    ) -> Result<(), ExecError> {
+        if input != QRXB
+            || head.cols() != cols
+            || tail.cols() != cols
+            || head.rows().checked_add(tail.rows()) != Some(rows)
+        {
+            return Err(ExecError::InvalidBinding);
+        }
+        let tokens = self.tokens;
+        let x = self
+            .xb
+            .get(..tokens.saturating_mul(cols))
+            .ok_or(ExecError::InvalidBinding)?;
+        let q8 = self
+            .q8
+            .get(..tokens.saturating_mul(cols / compute::QK * Q8_0_BLOCK_BYTES));
+        let q8_k = self
+            .q8_k
+            .get(..tokens.saturating_mul(cols / QK_K * Q8_K_BLOCK_BYTES));
+        let (out, label) = if output == QRPROJ {
+            (&mut *self.proj, "linear_attn_qkvz")
+        } else {
+            (&mut *self.ba, "beta_alpha")
+        };
+        let out = out
+            .get_mut(..tokens.saturating_mul(rows))
+            .ok_or(ExecError::InvalidBinding)?;
+        if tokens > 1 && self.mix.len() < tokens.saturating_mul(tail.rows()) {
+            return Err(ExecError::InvalidBinding);
+        }
+        let exec = CpuExecutor::new(self.backend, self.counters);
+        let (pool, staging) = (self.pool, self.staging);
+        // `mix` holds no live data until this layer's recurrence writes it.
+        split_projection(
+            tokens,
+            head.rows(),
+            tail.rows(),
+            out,
+            self.mix,
+            |second, part| {
+                let w = if second { tail } else { head };
+                let xq = if crate::needs_q8(w.ty()) {
+                    Some(q8.ok_or(ExecError::InvalidBinding)?)
+                } else {
+                    None
+                };
+                let xq_k = if crate::needs_q8_k(w.ty()) {
+                    Some(q8_k.ok_or(ExecError::InvalidBinding)?)
+                } else {
+                    None
+                };
+                crate::matmul_pooled(&exec, pool, w, x, xq, xq_k, tokens, w.rows(), part, staging);
+                Ok::<(), ExecError>(())
+            },
+        )?;
+        #[cfg(test)]
+        trace::emit(label, Some(self.layer_idx), out, rows);
+        #[cfg(not(test))]
+        let _ = label;
         Ok(())
     }
 
@@ -2806,6 +3419,11 @@ impl QwenRecurrentExecutor<'_, '_> {
         };
         let cols = op.cols as usize;
         let rows = op.rows[0] as usize;
+        if matches!(output, QRPROJ | QRBA) {
+            if let Some(tail) = self.tails.get(slot).copied().flatten() {
+                return self.exec_split_matmul(&w, &tail, input, output, cols, rows);
+            }
+        }
         if w.rows() != rows || w.cols() != cols {
             return Err(ExecError::InvalidBinding);
         }
@@ -3067,7 +3685,7 @@ impl QwenRecurrentExecutor<'_, '_> {
         }
         let tasks = channels / chunk_ch;
         if workers > 1
-            && n > 1
+            && (n > 1 || worth_a_round(self.pool, channels * kernel))
             && conv_prev > 0
             && tasks > 1
             && self.staging.len() >= n.saturating_mul(channels)
@@ -3201,7 +3819,7 @@ impl QwenRecurrentExecutor<'_, '_> {
             .find(|s| v_heads.is_multiple_of(*s))
             .unwrap_or(1);
         let pooled = slots > 1
-            && n > 1
+            && (n > 1 || worth_a_round(self.pool, 4 * v_heads * state * state))
             && state <= POOLED_DELTA_MAX_STATE
             && self.staging.len() >= n * inner;
         let exec = CpuExecutor::new(self.backend, self.counters);
@@ -3436,23 +4054,13 @@ impl QwenRecurrentExecutor<'_, '_> {
             return Err(ExecError::InvalidBinding);
         }
         let exec = CpuExecutor::new(self.backend, self.counters);
-        if self.pool.workers() > 1 && self.tokens > 1 {
-            let n = self.tokens;
-            let kernel = self.backend;
-            for _ in 0..n {
-                exec.record(OpKind::SiluMul);
-            }
-            let up = &self.up[..len];
-            let pool = self.pool;
-            pool.run_chunked(&mut self.gate[..len], cols, &|t, dst| {
-                kernel.silu_mul(dst, &up[t * cols..(t + 1) * cols]);
-            });
-        } else {
-            for t in 0..self.tokens {
-                let r = t * cols..(t + 1) * cols;
-                exec.silu_mul(&mut self.gate[r.clone()], &self.up[r]);
-            }
-        }
+        silu_mul_rows(
+            self.pool,
+            &exec,
+            &mut self.gate[..len],
+            &self.up[..len],
+            cols,
+        );
         Ok(())
     }
 }
@@ -3547,6 +4155,7 @@ impl AcceleratedNodeExecutor for QwenRecurrentExecutor<'_, '_> {
                     tokens,
                     cols,
                     &self.xb[..x_len],
+                    self.q8_k,
                     &mut self.proj[..out_len],
                 )?;
             }
@@ -3559,6 +4168,7 @@ impl AcceleratedNodeExecutor for QwenRecurrentExecutor<'_, '_> {
                     tokens,
                     cols,
                     &self.xb[..x_len],
+                    self.q8_k,
                     &mut self.ba[..out_len],
                 )?;
             }
@@ -3576,6 +4186,7 @@ impl AcceleratedNodeExecutor for QwenRecurrentExecutor<'_, '_> {
                             tokens,
                             cols,
                             &self.mix[..x_len],
+                            self.q8_k,
                             &mut self.xb[..out_len],
                         )?;
                     }
@@ -3588,6 +4199,7 @@ impl AcceleratedNodeExecutor for QwenRecurrentExecutor<'_, '_> {
                             tokens,
                             cols,
                             &self.gate[..x_len],
+                            self.q8_k,
                             &mut self.xb[..out_len],
                         )?;
                     }
@@ -3603,6 +4215,7 @@ impl AcceleratedNodeExecutor for QwenRecurrentExecutor<'_, '_> {
                     tokens,
                     cols,
                     &self.xb[..x_len],
+                    self.q8_k,
                     &mut self.gate[..out_len],
                 )?;
             }
@@ -3615,6 +4228,7 @@ impl AcceleratedNodeExecutor for QwenRecurrentExecutor<'_, '_> {
                     tokens,
                     cols,
                     &self.xb[..x_len],
+                    self.q8_k,
                     &mut self.up[..out_len],
                 )?;
             }
@@ -3648,6 +4262,9 @@ struct QwenAttentionExecutor<'a, 'w> {
     up: &'a mut [f32],
     q8: &'a mut [u8],
     q8_k: &'a mut [u8],
+    /// Per quantize site, see [`SITE_INPUT`].
+    rotations: [Option<Rotation<'a>>; 4],
+    rotated: &'a mut [f32],
     scores: &'a mut [f32],
     staging: &'a [AtomicU32],
     rope: &'a mut [f32],
@@ -3717,6 +4334,14 @@ impl QwenAttentionExecutor<'_, '_> {
                 QAGATE => self.gate.get(r.clone()).ok_or(ExecError::InvalidBinding)?,
                 _ => return Err(ExecError::InvalidBinding),
             };
+            let site = match input {
+                QAXB if op.required_by[0] == 4 => SITE_FFN,
+                QAXB => SITE_INPUT,
+                QAMIX => SITE_MIX,
+                _ => SITE_DOWN,
+            };
+            let src = rotated_row(self.rotations[site].as_ref(), src, self.rotated)
+                .ok_or(ExecError::InvalidBinding)?;
             let qr = t * qrow..(t + 1) * qrow;
             exec.quantize_row_q8_0(src, &mut self.q8[qr]);
         }
@@ -3750,6 +4375,14 @@ impl QwenAttentionExecutor<'_, '_> {
                 QAGATE => self.gate.get(r.clone()).ok_or(ExecError::InvalidBinding)?,
                 _ => return Err(ExecError::InvalidBinding),
             };
+            let site = match input {
+                QAXB if op.required_by[0] == 4 => SITE_FFN,
+                QAXB => SITE_INPUT,
+                QAMIX => SITE_MIX,
+                _ => SITE_DOWN,
+            };
+            let src = rotated_row(self.rotations[site].as_ref(), src, self.rotated)
+                .ok_or(ExecError::InvalidBinding)?;
             let qr = t * qrow..(t + 1) * qrow;
             exec.quantize_row_q8_k(src, &mut self.q8_k[qr]);
         }
@@ -4290,23 +4923,13 @@ impl QwenAttentionExecutor<'_, '_> {
             return Err(ExecError::InvalidBinding);
         }
         let exec = CpuExecutor::new(self.backend, self.counters);
-        if self.pool.workers() > 1 && self.tokens > 1 {
-            let n = self.tokens;
-            let kernel = self.backend;
-            for _ in 0..n {
-                exec.record(OpKind::SiluMul);
-            }
-            let up = &self.up[..len];
-            let pool = self.pool;
-            pool.run_chunked(&mut self.gate[..len], cols, &|t, dst| {
-                kernel.silu_mul(dst, &up[t * cols..(t + 1) * cols]);
-            });
-        } else {
-            for t in 0..self.tokens {
-                let r = t * cols..(t + 1) * cols;
-                exec.silu_mul(&mut self.gate[r.clone()], &self.up[r]);
-            }
-        }
+        silu_mul_rows(
+            self.pool,
+            &exec,
+            &mut self.gate[..len],
+            &self.up[..len],
+            cols,
+        );
         Ok(())
     }
 }
@@ -4401,6 +5024,7 @@ impl AcceleratedNodeExecutor for QwenAttentionExecutor<'_, '_> {
                     tokens,
                     cols,
                     &self.xb[..x_len],
+                    self.q8_k,
                     &mut self.proj[..out_len],
                 )?;
             }
@@ -4413,6 +5037,7 @@ impl AcceleratedNodeExecutor for QwenAttentionExecutor<'_, '_> {
                     tokens,
                     cols,
                     &self.xb[..x_len],
+                    self.q8_k,
                     &mut self.k[..out_len],
                 )?;
             }
@@ -4425,6 +5050,7 @@ impl AcceleratedNodeExecutor for QwenAttentionExecutor<'_, '_> {
                     tokens,
                     cols,
                     &self.xb[..x_len],
+                    self.q8_k,
                     &mut self.v[..out_len],
                 )?;
             }
@@ -4437,6 +5063,7 @@ impl AcceleratedNodeExecutor for QwenAttentionExecutor<'_, '_> {
                     tokens,
                     cols,
                     &self.xb[..x_len],
+                    self.q8_k,
                     &mut self.gate[..out_len],
                 )?;
             }
@@ -4449,6 +5076,7 @@ impl AcceleratedNodeExecutor for QwenAttentionExecutor<'_, '_> {
                     tokens,
                     cols,
                     &self.xb[..x_len],
+                    self.q8_k,
                     &mut self.up[..out_len],
                 )?;
             }
@@ -4466,6 +5094,7 @@ impl AcceleratedNodeExecutor for QwenAttentionExecutor<'_, '_> {
                             tokens,
                             cols,
                             &self.mix[..x_len],
+                            self.q8_k,
                             &mut self.xb[..out_len],
                         )?;
                     }
@@ -4478,6 +5107,7 @@ impl AcceleratedNodeExecutor for QwenAttentionExecutor<'_, '_> {
                             tokens,
                             cols,
                             &self.gate[..x_len],
+                            self.q8_k,
                             &mut self.xb[..out_len],
                         )?;
                     }
@@ -4762,12 +5392,13 @@ impl Qwen35State {
         opts: SessionOptions,
         batch: usize,
         has_k: bool,
+        rotated: bool,
     ) -> Result<Self, InferenceError> {
         let graphs_built = QwenGraphs::new(cfg, opts.kv_type, has_k)?;
         let graph_sizing = QwenTemplateSizing::from_graphs(&graphs_built);
-        let layout = Layout::compute(cfg, &opts, &graph_sizing, batch, has_k)?;
-        let kv = KvStorage::alloc(opts.kv_type, layout.kv_elems)?;
+        let layout = Layout::compute(cfg, &opts, &graph_sizing, batch, has_k, rotated)?;
         let rec_state = alloc_f32(layout.rec_elems)?;
+        let kv = KvStorage::alloc(opts.kv_type, layout.kv_elems)?;
         let conv_state = alloc_f32(layout.conv_elems)?;
         let scratch = Scratch {
             x: alloc_f32(layout.x_len)?,
@@ -4788,6 +5419,7 @@ impl Qwen35State {
             delta: alloc_f32(layout.delta_len)?,
             q8: alloc_u8(layout.q8_len)?,
             q8_k: alloc_u8(layout.q8_k_len)?,
+            rotated: alloc_f32(layout.rotated_len)?,
             staging: crate::alloc_atomics(layout.staging_len)?,
         };
         let scratch_bytes = layout.plan.scratch_bytes();
@@ -4805,6 +5437,18 @@ impl Qwen35State {
             graphs,
             prefill_plans: None,
         })
+    }
+
+    pub(crate) fn kv_mut(&mut self) -> &mut KvStorage {
+        &mut self.kv
+    }
+
+    /// The rest of [`crate::Session::resize_context`], once the cache is replaced.
+    pub(crate) fn set_context(&mut self, context_len: usize, scores: Vec<f32>, plan: &SessionPlan) {
+        self.context_len = context_len;
+        self.scratch.scores = scores;
+        self.kv_cache_bytes = plan.state_bytes();
+        self.scratch_bytes = plan.scratch_bytes();
     }
 
     pub(crate) fn memory(&self) -> MemoryUsage {
@@ -5126,6 +5770,7 @@ impl Qwen35State {
             delta,
             q8,
             q8_k,
+            rotated,
             staging,
         } = scratch;
         let graphs = &mut graphs[0];
@@ -5200,6 +5845,10 @@ impl Qwen35State {
                         qwen_resident(&layer.ffn_up)?,
                         qwen_resident(&layer.ffn_down)?,
                     ];
+                    let tails = [
+                        lw.gate_part.as_ref().map(qwen_resident).transpose()?,
+                        lw.alpha_part.as_ref().map(qwen_resident).transpose()?,
+                    ];
                     let vecs: [&[f32]; 6] = [
                         &layer.attn_norm,
                         &layer.post_attention_norm,
@@ -5224,6 +5873,7 @@ impl Qwen35State {
                         pool,
                         cfg: &cfg,
                         weights: &weights,
+                        tails: &tails,
                         vecs: &vecs,
                         tokens: n,
                         layer_idx,
@@ -5239,6 +5889,8 @@ impl Qwen35State {
                         up: up.as_mut_slice(),
                         q8: q8.as_mut_slice(),
                         q8_k: q8_k.as_mut_slice(),
+                        rotations: w.layer_rotations(layer),
+                        rotated: rotated.as_mut_slice(),
                         delta: delta.as_mut_slice(),
                         head_out: head_out.as_mut_slice(),
                         axpy_count: 0,
@@ -5294,6 +5946,8 @@ impl Qwen35State {
                         up: up.as_mut_slice(),
                         q8: q8.as_mut_slice(),
                         q8_k: q8_k.as_mut_slice(),
+                        rotations: w.layer_rotations(layer),
+                        rotated: rotated.as_mut_slice(),
                         scores: scores.as_mut_slice(),
                         staging: staging_slice,
                         rope: rope.as_mut_slice(),
@@ -5356,6 +6010,8 @@ impl Qwen35State {
                         x: &xb[..d],
                         q8: &mut q8[..qrow],
                         q8_k: q8_k.as_mut_slice(),
+                        rotation: w.rotation(w.head_rotated),
+                        rotated: rotated.as_mut_slice(),
                         logits: &mut logits[..cfg.vocab_size],
                         staging: staging_slice,
                     };
@@ -5409,6 +6065,8 @@ impl Qwen35State {
                             x: &xb[row],
                             q8: &mut q8[..qrow],
                             q8_k: q8_k.as_mut_slice(),
+                            rotation: w.rotation(w.head_rotated),
+                            rotated: rotated.as_mut_slice(),
                             logits: &mut logits[..cfg.vocab_size],
                             staging: staging_slice,
                         };
@@ -5469,6 +6127,8 @@ impl Qwen35State {
                         x: &xb[last..last + d],
                         q8: &mut q8[..qrow],
                         q8_k: q8_k.as_mut_slice(),
+                        rotation: w.rotation(w.head_rotated),
+                        rotated: rotated.as_mut_slice(),
                         logits: &mut logits[..cfg.vocab_size],
                         staging: staging_slice,
                     };
@@ -5542,6 +6202,7 @@ impl Qwen35State {
             delta,
             q8,
             q8_k,
+            rotated,
             staging,
         } = &mut self.scratch;
         let staging = staging.as_slice();
@@ -5564,7 +6225,13 @@ impl Qwen35State {
         let attn_heads_dim = cfg.n_heads * cfg.head_dim;
         let q_full_rows = 2 * attn_heads_dim;
         let kv_dim = cfg.n_kv_heads * cfg.head_dim;
+        // Accelerators may read the f32 input, which is not rotated.
+        if w.is_rotated() {
+            accelerator = None;
+        }
+        let head_rot = w.rotation(w.head_rotated);
         for (layer_idx, layer) in w.layers.iter().enumerate() {
+            let layer_rot = w.layer_rotations(layer);
             if !hook(layer_idx) {
                 return Err(InferenceError::Cancelled);
             }
@@ -5583,11 +6250,17 @@ impl Qwen35State {
                     let conv_per_layer = conv_channels * conv_prev;
                     let conv_slice = &mut self.conv_state
                         [lw.slot * conv_per_layer..(lw.slot + 1) * conv_per_layer];
-                    let need_q8 =
-                        crate::needs_q8(lw.qkv_gate.ty()) || crate::needs_q8(lw.beta_alpha.ty());
-                    let need_q8_k = crate::needs_q8_k(lw.qkv_gate.ty())
-                        || crate::needs_q8_k(lw.beta_alpha.ty());
-                    let rows = crate::quantize_activation_rows(
+                    let types = [
+                        Some(&lw.qkv_gate),
+                        lw.gate_part.as_ref(),
+                        Some(&lw.beta_alpha),
+                        lw.alpha_part.as_ref(),
+                    ];
+                    let need_q8 = types.iter().flatten().any(|w| crate::needs_q8(w.ty()));
+                    let need_q8_k = types.iter().flatten().any(|w| crate::needs_q8_k(w.ty()));
+                    let rows = quantize_rotated_rows(
+                        layer_rot[SITE_INPUT].as_ref(),
+                        rotated,
                         exec,
                         &xb[..n * d],
                         d,
@@ -5598,44 +6271,106 @@ impl Qwen35State {
                         q8_k.as_mut_slice(),
                     )?;
                     let (xq, xq_k) = (rows.q8, rows.q8_k);
-                    crate::paged_accel::paged_matmul_weight(
-                        exec,
-                        pool,
-                        provider.as_deref_mut(),
-                        accelerator.as_deref_mut(),
-                        phase,
-                        node_ops,
-                        matmul_ops,
-                        &lw.qkv_gate,
-                        layer_idx,
-                        &mut *hook,
-                        &xb[..n * d],
-                        xq,
-                        xq_k,
-                        n,
-                        qkvz_rows,
-                        &mut proj[..n * qkvz_rows],
-                        staging,
-                    )?;
-                    crate::paged_accel::paged_matmul_weight(
-                        exec,
-                        pool,
-                        provider.as_deref_mut(),
-                        accelerator.as_deref_mut(),
-                        phase,
-                        node_ops,
-                        matmul_ops,
-                        &lw.beta_alpha,
-                        layer_idx,
-                        &mut *hook,
-                        &xb[..n * d],
-                        xq,
-                        xq_k,
-                        n,
-                        2 * v_heads,
-                        &mut ba[..n * 2 * v_heads],
-                        staging,
-                    )?;
+                    if let Some(tail) = lw.gate_part.as_ref() {
+                        // Split pairs run on the CPU, one matmul per half.
+                        // `mix` is free until the recurrence below writes it.
+                        let head = &lw.qkv_gate;
+                        split_projection(
+                            n,
+                            head.rows(),
+                            tail.rows(),
+                            &mut proj[..n * qkvz_rows],
+                            mix,
+                            |second, part| {
+                                let w = if second { tail } else { head };
+                                crate::weights::matmul_weight(
+                                    exec,
+                                    pool,
+                                    provider.as_deref_mut(),
+                                    w,
+                                    layer_idx,
+                                    &mut *hook,
+                                    &xb[..n * d],
+                                    xq,
+                                    xq_k,
+                                    n,
+                                    w.rows(),
+                                    part,
+                                    staging,
+                                )
+                            },
+                        )?;
+                    } else {
+                        crate::paged_accel::paged_matmul_weight(
+                            exec,
+                            pool,
+                            provider.as_deref_mut(),
+                            accelerator.as_deref_mut(),
+                            phase,
+                            node_ops,
+                            matmul_ops,
+                            &lw.qkv_gate,
+                            layer_idx,
+                            &mut *hook,
+                            &xb[..n * d],
+                            xq,
+                            xq_k,
+                            n,
+                            qkvz_rows,
+                            &mut proj[..n * qkvz_rows],
+                            staging,
+                        )?;
+                    }
+                    if let Some(tail) = lw.alpha_part.as_ref() {
+                        // Split pairs run on the CPU, one matmul per half.
+                        // `mix` is free until the recurrence below writes it.
+                        let head = &lw.beta_alpha;
+                        split_projection(
+                            n,
+                            head.rows(),
+                            tail.rows(),
+                            &mut ba[..n * 2 * v_heads],
+                            mix,
+                            |second, part| {
+                                let w = if second { tail } else { head };
+                                crate::weights::matmul_weight(
+                                    exec,
+                                    pool,
+                                    provider.as_deref_mut(),
+                                    w,
+                                    layer_idx,
+                                    &mut *hook,
+                                    &xb[..n * d],
+                                    xq,
+                                    xq_k,
+                                    n,
+                                    w.rows(),
+                                    part,
+                                    staging,
+                                )
+                            },
+                        )?;
+                    } else {
+                        crate::paged_accel::paged_matmul_weight(
+                            exec,
+                            pool,
+                            provider.as_deref_mut(),
+                            accelerator.as_deref_mut(),
+                            phase,
+                            node_ops,
+                            matmul_ops,
+                            &lw.beta_alpha,
+                            layer_idx,
+                            &mut *hook,
+                            &xb[..n * d],
+                            xq,
+                            xq_k,
+                            n,
+                            2 * v_heads,
+                            &mut ba[..n * 2 * v_heads],
+                            staging,
+                        )?;
+                    }
                     #[cfg(test)]
                     {
                         trace::emit(
@@ -5671,7 +6406,9 @@ impl Qwen35State {
                     trace::emit("final_output", Some(layer_idx), &mix[..n * inner], inner);
                     let need_q8 = crate::needs_q8(lw.ssm_out.ty());
                     let need_q8_k = crate::needs_q8_k(lw.ssm_out.ty());
-                    let rows = crate::quantize_activation_rows(
+                    let rows = quantize_rotated_rows(
+                        layer_rot[SITE_MIX].as_ref(),
+                        rotated,
                         exec,
                         &mix[..n * inner],
                         inner,
@@ -5710,7 +6447,9 @@ impl Qwen35State {
                     let need_q8_k = crate::needs_q8_k(aw.q.ty())
                         || crate::needs_q8_k(aw.k.ty())
                         || crate::needs_q8_k(aw.v.ty());
-                    let rows = crate::quantize_activation_rows(
+                    let rows = quantize_rotated_rows(
+                        layer_rot[SITE_INPUT].as_ref(),
+                        rotated,
                         exec,
                         &xb[..n * d],
                         d,
@@ -5857,7 +6596,9 @@ impl Qwen35State {
                     }
                     let need_q8 = crate::needs_q8(aw.out.ty());
                     let need_q8_k = crate::needs_q8_k(aw.out.ty());
-                    let rows = crate::quantize_activation_rows(
+                    let rows = quantize_rotated_rows(
+                        layer_rot[SITE_MIX].as_ref(),
+                        rotated,
                         exec,
                         &mix[..n * attn_heads_dim],
                         attn_heads_dim,
@@ -5905,7 +6646,9 @@ impl Qwen35State {
                 crate::needs_q8(layer.ffn_gate.ty()) || crate::needs_q8(layer.ffn_up.ty());
             let need_q8_k =
                 crate::needs_q8_k(layer.ffn_gate.ty()) || crate::needs_q8_k(layer.ffn_up.ty());
-            let rows = crate::quantize_activation_rows(
+            let rows = quantize_rotated_rows(
+                layer_rot[SITE_FFN].as_ref(),
+                rotated,
                 exec,
                 &xb[..n * d],
                 d,
@@ -5960,7 +6703,9 @@ impl Qwen35State {
             }
             let need_q8 = crate::needs_q8(layer.ffn_down.ty());
             let need_q8_k = crate::needs_q8_k(layer.ffn_down.ty());
-            let rows = crate::quantize_activation_rows(
+            let rows = quantize_rotated_rows(
+                layer_rot[SITE_DOWN].as_ref(),
+                rotated,
                 exec,
                 &gate[..n * h],
                 h,
@@ -6008,7 +6753,9 @@ impl Qwen35State {
                 trace::emit("result_norm", None, &xb[..d], d);
                 let need_q8 = crate::needs_q8(w.output.ty());
                 let need_q8_k = crate::needs_q8_k(w.output.ty());
-                let rows = crate::quantize_activation_rows(
+                let rows = quantize_rotated_rows(
+                    head_rot.as_ref(),
+                    rotated,
                     exec,
                     &xb[..d],
                     d,
@@ -6048,7 +6795,9 @@ impl Qwen35State {
                     h_nextn[row].copy_from_slice(&xb[..d]);
                     let need_q8 = crate::needs_q8(w.output.ty());
                     let need_q8_k = crate::needs_q8_k(w.output.ty());
-                    let rows = crate::quantize_activation_rows(
+                    let rows = quantize_rotated_rows(
+                        head_rot.as_ref(),
+                        rotated,
                         exec,
                         &xb[..d],
                         d,
@@ -6094,7 +6843,9 @@ impl Qwen35State {
                     if ti + 1 == n && want_logits {
                         let need_q8 = crate::needs_q8(w.output.ty());
                         let need_q8_k = crate::needs_q8_k(w.output.ty());
-                        let rows = crate::quantize_activation_rows(
+                        let rows = quantize_rotated_rows(
+                            head_rot.as_ref(),
+                            rotated,
                             exec,
                             &xb[..d],
                             d,
@@ -7107,7 +7858,51 @@ mod tests {
         out
     }
 
+    type Entry = (String, Vec<u64>, Vec<f32>);
+
     fn build_synthetic_gguf(cfg: &Qwen35Config) -> Vec<u8> {
+        build_synthetic_gguf_with(cfg, &|_| {}, false)
+    }
+
+    /// Rewrites every merged `attn_qkv_gate` / `ssm_beta_alpha` entry as its
+    /// split pair, from the same numbers.
+    fn split_entries(cfg: &Qwen35Config, entries: &mut Vec<Entry>) {
+        let qkv_rows = 2 * cfg.ssm.groups * cfg.ssm.state_size + cfg.ssm.inner;
+        let mut i = 0;
+        while i < entries.len() {
+            let (name, dims, data) = &entries[i];
+            let cols = dims[0] as usize;
+            let (merged, first, second, rows) = if name.ends_with("attn_qkv_gate.weight") {
+                ("attn_qkv_gate", "attn_qkv", "attn_gate", qkv_rows)
+            } else if name.ends_with("ssm_beta_alpha.weight") {
+                ("ssm_beta_alpha", "ssm_beta", "ssm_alpha", cfg.ssm.v_heads)
+            } else {
+                i += 1;
+                continue;
+            };
+            let (head, tail) = data.split_at(rows * cols);
+            let head = (
+                name.replace(merged, first),
+                vec![cols as u64, rows as u64],
+                head.to_vec(),
+            );
+            let tail = (
+                name.replace(merged, second),
+                vec![cols as u64, (tail.len() / cols) as u64],
+                tail.to_vec(),
+            );
+            entries.splice(i..=i, [head, tail]);
+            i += 2;
+        }
+    }
+
+    /// `q8` stores the recurrent projections as `Q8_0` (scale `2^-10`)
+    /// instead of F32; their width must be a multiple of 32.
+    fn build_synthetic_gguf_with(
+        cfg: &Qwen35Config,
+        edit: &dyn Fn(&mut Vec<Entry>),
+        q8: bool,
+    ) -> Vec<u8> {
         let mtp_fixture = cfg.n_layers_all > cfg.n_layers;
         let mut entries: Vec<(String, Vec<u64>, Vec<f32>)> = Vec::new();
         let mut seed = 100u64;
@@ -7461,11 +8256,36 @@ mod tests {
         kv_str_array(&mut kv, "tokenizer.ggml.tokens", &tokens);
         let kv_count = 21u64;
 
+        edit(&mut entries);
+        let encoded: Vec<(u32, Vec<u8>)> = entries
+            .iter()
+            .map(|(name, dims, data)| {
+                let projection = dims.len() == 2
+                    && ["attn_qkv", "attn_gate", "ssm_beta", "ssm_alpha"]
+                        .iter()
+                        .any(|kind| name.contains(kind));
+                if !(q8 && projection) {
+                    let raw = data.iter().flat_map(|v| v.to_le_bytes()).collect();
+                    return (0u32, raw);
+                }
+                let mut raw = Vec::new();
+                for block in data.chunks_exact(32) {
+                    raw.extend_from_slice(&0x1400u16.to_le_bytes());
+                    raw.extend(
+                        block
+                            .iter()
+                            .map(|v| (v * 1024.0).clamp(-127.0, 127.0) as i8 as u8),
+                    );
+                }
+                (8u32, raw)
+            })
+            .collect();
+
         let mut offsets = Vec::new();
         let mut off = 0u64;
-        for (_, _, data) in &entries {
+        for (_, raw) in &encoded {
             offsets.push(off);
-            let bytes = data.len() as u64 * 4;
+            let bytes = raw.len() as u64;
             off = (off + bytes).div_ceil(32) * 32;
         }
         let mut out = Vec::new();
@@ -7474,27 +8294,25 @@ mod tests {
         out.extend_from_slice(&(entries.len() as u64).to_le_bytes());
         out.extend_from_slice(&kv_count.to_le_bytes());
         out.extend_from_slice(&kv);
-        for ((name, dims, _), offset) in entries.iter().zip(offsets.iter()) {
+        for (((name, dims, _), (ty, _)), offset) in entries.iter().zip(&encoded).zip(&offsets) {
             push_str(&mut out, name);
             out.extend_from_slice(&(dims.len() as u32).to_le_bytes());
             for &d in dims {
                 out.extend_from_slice(&d.to_le_bytes());
             }
-            out.extend_from_slice(&0u32.to_le_bytes()); // F32
+            out.extend_from_slice(&ty.to_le_bytes());
             out.extend_from_slice(&offset.to_le_bytes());
         }
         while !out.len().is_multiple_of(32) {
             out.push(0);
         }
         let data_start = out.len();
-        for ((_, _, data), offset) in entries.iter().zip(offsets.iter()) {
+        for ((_, raw), offset) in encoded.iter().zip(offsets.iter()) {
             let want = data_start + *offset as usize;
             if out.len() < want {
                 out.resize(want, 0);
             }
-            for &v in data {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
+            out.extend_from_slice(raw);
         }
         out
     }
@@ -8402,6 +9220,123 @@ mod tests {
             .enumerate()
         {
             assert_eq!(x.to_bits(), y.to_bits(), "logit[{i}] differs: {x} vs {y}");
+        }
+    }
+
+    #[test]
+    fn a_resized_session_is_a_fresh_one_of_that_size() {
+        let cfg = synthetic_config();
+        let bytes = build_synthetic_gguf(&cfg);
+        let g = Gguf::parse(&bytes, &Limits::default()).unwrap();
+        let model = Model::load(&g).unwrap();
+        for kv_type in [crate::KvType::F32, crate::KvType::F16] {
+            let make = |context_len| {
+                let opts = SessionOptions {
+                    kv_type,
+                    context_len,
+                    max_bytes: u64::MAX,
+                };
+                Session::new(&model, opts).unwrap()
+            };
+            let (mut shrunk, mut fresh) = (make(MAX_SEQ), make(8));
+            // Used, then emptied: nothing old may show.
+            shrunk
+                .prefill(&[4, 5, 6], &Scalar, &InlinePool, &mut NoHook)
+                .unwrap();
+            assert!(
+                shrunk.resize_context(8, u64::MAX).is_err(),
+                "it holds tokens"
+            );
+            assert_eq!(shrunk.context_len(), MAX_SEQ);
+            shrunk.reset();
+            shrunk.resize_context(8, u64::MAX).unwrap();
+            assert_eq!(shrunk.context_len(), 8);
+            assert_eq!(
+                shrunk.memory().kv_cache_bytes,
+                fresh.memory().kv_cache_bytes
+            );
+            assert_eq!(shrunk.memory().scratch_bytes, fresh.memory().scratch_bytes);
+            for session in [&mut shrunk, &mut fresh] {
+                session
+                    .prefill(&[1, 2], &Scalar, &InlinePool, &mut NoHook)
+                    .unwrap();
+            }
+            for token in [3u32, 4, 5, 6, 7, 1] {
+                for session in [&mut shrunk, &mut fresh] {
+                    session
+                        .decode(token, &Scalar, &InlinePool, &mut NoHook)
+                        .unwrap();
+                }
+                let bits = |s: &Session| s.logits().iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+                assert_eq!(bits(&shrunk), bits(&fresh));
+            }
+            for session in [&mut shrunk, &mut fresh] {
+                assert!(matches!(
+                    session.decode(1, &Scalar, &InlinePool, &mut NoHook),
+                    Err(InferenceError::ContextExhausted)
+                ));
+            }
+            assert!(make(8).resize_context(0, u64::MAX).is_err());
+            assert!(make(8).resize_context(MAX_SEQ + 1, u64::MAX).is_err());
+            // Over the budget: nothing changes.
+            let mut small = make(8);
+            let need = make(MAX_SEQ).memory();
+            let need = need.kv_cache_bytes + need.scratch_bytes;
+            assert!(small.resize_context(MAX_SEQ, need - 1).is_err());
+            assert_eq!(small.context_len(), 8);
+            // And larger again, up to its new end.
+            small.resize_context(MAX_SEQ, need).unwrap();
+            let mut large = make(MAX_SEQ);
+            assert_eq!(small.memory().kv_cache_bytes, large.memory().kv_cache_bytes);
+            for session in [&mut small, &mut large] {
+                session
+                    .prefill(&[1, 2, 3], &Scalar, &InlinePool, &mut NoHook)
+                    .unwrap();
+                for i in 3..MAX_SEQ as u32 {
+                    session
+                        .decode(1 + i % 6, &Scalar, &InlinePool, &mut NoHook)
+                        .unwrap();
+                }
+            }
+            for (x, y) in small.logits().iter().zip(large.logits()) {
+                assert_eq!(x.to_bits(), y.to_bits());
+            }
+        }
+    }
+
+    #[test]
+    fn a_cache_whose_new_block_is_refused_gets_its_old_size_back() {
+        for ty in [crate::KvType::F32, crate::KvType::F16, crate::KvType::Q8_0] {
+            let mut kv = KvStorage::alloc(ty, 256).unwrap();
+            let bytes = kv.bytes();
+            assert!(!kv.resize_empty(1, 1 << 50).unwrap());
+            assert_eq!(kv.bytes(), bytes);
+            assert!(kv.resize_empty(8, 2).unwrap());
+            assert_eq!(kv.bytes() * 4, bytes);
+        }
+    }
+
+    /// One decoded token at a time on several workers: the recurrence, the
+    /// convolution and the FFN's gate give the bits of one worker.
+    #[test]
+    fn qwen35_single_token_steps_on_workers_give_the_same_bits() {
+        let cfg = synthetic_config();
+        let bytes = build_synthetic_gguf(&cfg);
+        let g = Gguf::parse(&bytes, &Limits::default()).unwrap();
+        let model = Model::load(&g).unwrap();
+        let run = |pool: &dyn platform_api::WorkerPool| {
+            let mut session = qwen_session(&model, MAX_SEQ);
+            session.prefill(&[1], &Scalar, pool, &mut NoHook).unwrap();
+            let mut seen = Vec::new();
+            for token in [2u32, 3, 4, 5, 6] {
+                session.decode(token, &Scalar, pool, &mut NoHook).unwrap();
+                seen.extend(session.logits().iter().map(|x| x.to_bits()));
+            }
+            seen
+        };
+        let one = run(&InlinePool);
+        for workers in [2, 3, 4] {
+            assert_eq!(run(&ThreadedPool { workers }), one, "{workers} workers");
         }
     }
 
@@ -10166,6 +11101,8 @@ mod tests {
             ssm_a: vec![0.5],
             dt_bias: vec![0.1],
             beta_alpha: WeightRef::Resident(beta_alpha),
+            gate_part: None,
+            alpha_part: None,
             ssm_norm: vec![1.0, 2.0],
             ssm_out: WeightRef::Resident(ssm_out),
             slot: 0,
@@ -10651,6 +11588,263 @@ mod tests {
         assert_eq!(provider.stats().pinned_bytes, 0);
     }
 
+    /// Loyal-shaped recurrent geometry: `v_heads = 3 * groups`, widths that
+    /// are multiples of 32 so the `Q8_0` variant exercises quantized inputs.
+    fn split_config() -> Qwen35Config {
+        let mut cfg = synthetic_config();
+        cfg.dim = 32;
+        cfg.ssm = Qwen35Ssm {
+            conv_kernel: CONV_KERNEL,
+            state_size: 16,
+            groups: 2,
+            v_heads: 6,
+            inner: 96,
+        };
+        cfg
+    }
+
+    fn open_paged(bytes: &[u8]) -> paged_weights::PagedWeights<'static> {
+        paged_weights::PagedWeights::open(
+            alloc::boxed::Box::new(MemShard(bytes.to_vec())),
+            paged_weights::CacheConfig {
+                budget_bytes: 16 * 1024,
+                max_frame_bytes: 4 * 1024,
+            },
+            &paged_weights::HeaderLimits::default(),
+        )
+        .unwrap()
+    }
+
+    fn bits(v: &[f32]) -> Vec<u32> {
+        v.iter().map(|x| x.to_bits()).collect()
+    }
+
+    /// Prefill (two chunks), decode, a verify batch, a snapshot rollback and
+    /// replay; returns every logits, hidden and recurrent/conv state bit.
+    fn split_trace(
+        model: &Model<'_>,
+        mut provider: Option<&mut paged_weights::PagedWeights<'_>>,
+        pool: &dyn WorkerPool,
+    ) -> Vec<Vec<u32>> {
+        use crate::checkpoint::SpeculativeSnapshot;
+        let opts = SessionOptions {
+            kv_type: crate::KvType::F32,
+            context_len: MAX_SEQ,
+            max_bytes: u64::MAX,
+        };
+        let plan = Session::plan(model, &opts).unwrap();
+        let mut s = Session::new(model, opts).unwrap();
+        let mut rec = vec![0f32; (plan.recurrent_state_bytes() / 4) as usize];
+        let mut conv = vec![0f32; (plan.conv_history_bytes() / 4) as usize];
+        let mut out = Vec::new();
+        let mut record = |s: &Session<'_, '_>, out: &mut Vec<Vec<u32>>| {
+            assert!(s.copy_qwen35_recurrent_state(&mut rec, &mut conv));
+            out.push(bits(s.logits()));
+            out.push(bits(&rec));
+            out.push(bits(&conv));
+        };
+        let prompt: Vec<u32> = (0..19).map(|i| ((i * 3 + 1) % VOCAB) as u32).collect();
+        match provider.as_deref_mut() {
+            Some(p) => s
+                .prefill_paged(&prompt, &Scalar, pool, &mut NoHook, p)
+                .unwrap(),
+            None => s.prefill(&prompt, &Scalar, pool, &mut NoHook).unwrap(),
+        };
+        record(&s, &mut out);
+        for t in [3u32, 1] {
+            match provider.as_deref_mut() {
+                Some(p) => s.decode_paged(t, &Scalar, pool, &mut NoHook, p).unwrap(),
+                None => s.decode(t, &Scalar, pool, &mut NoHook).unwrap(),
+            };
+            record(&s, &mut out);
+        }
+        // Batched verify and checkpoint/rollback are resident-only paths.
+        if provider.is_none() {
+            let snapshot_plan = SpeculativeSnapshot::plan(model);
+            let mut snap = SpeculativeSnapshot::try_alloc(snapshot_plan, None, None)
+                .0
+                .unwrap();
+            assert!(snap.capture(&s));
+            let tokens = [2u32, 4, 6, 5, 0];
+            let mut h = vec![0f32; tokens.len() * model.config.dim];
+            let mut argmax = vec![0u32; tokens.len()];
+            s.verify_batch(&tokens, &Scalar, pool, &mut NoHook, &mut h, &mut argmax)
+                .unwrap();
+            out.push(bits(&h));
+            out.push(argmax);
+            record(&s, &mut out);
+            assert!(snap.restore(&mut s));
+            record(&s, &mut out);
+            s.decode(7, &Scalar, pool, &mut NoHook).unwrap();
+            record(&s, &mut out);
+        }
+        out
+    }
+
+    #[test]
+    fn split_projections_match_merged_bit_for_bit() {
+        let cfg = split_config();
+        for q8 in [false, true] {
+            let merged = build_synthetic_gguf_with(&cfg, &|_| {}, q8);
+            let split = build_synthetic_gguf_with(&cfg, &|e| split_entries(&cfg, e), q8);
+            let gm = Gguf::parse(&merged, &Limits::default()).unwrap();
+            let gs = Gguf::parse(&split, &Limits::default()).unwrap();
+            assert!(gs.tensor("blk.0.attn_qkv_gate.weight").is_none());
+            assert_eq!(gs.tensor("blk.0.attn_gate.weight").unwrap().dims[1], 96);
+            assert_eq!(gs.tensor("blk.0.ssm_alpha.weight").unwrap().dims[1], 6);
+            // `load` runs the header validation; `load_paged` repeats it.
+            let mm = Model::load(&gm).unwrap();
+            let ms = Model::load(&gs).unwrap();
+            assert_eq!(mm.weight_bytes(), ms.weight_bytes());
+            let opts = SessionOptions {
+                kv_type: crate::KvType::F32,
+                context_len: MAX_SEQ,
+                max_bytes: u64::MAX,
+            };
+            let (pm, ps) = (
+                Session::plan(&mm, &opts).unwrap(),
+                Session::plan(&ms, &opts).unwrap(),
+            );
+            assert_eq!(pm.total_bytes(), ps.total_bytes(), "no extra scratch");
+            let expected = split_trace(&mm, None, &InlinePool);
+            let mut provider = open_paged(&merged);
+            let paged_model = Model::load_paged(&mut provider).unwrap();
+            let expected_paged = split_trace(&paged_model, Some(&mut provider), &InlinePool);
+            let pools: [&dyn WorkerPool; 3] = [
+                &InlinePool,
+                &ThreadedPool { workers: 3 },
+                &ThreadedPool { workers: 4 },
+            ];
+            for pool in pools {
+                assert_eq!(split_trace(&ms, None, pool), expected, "q8={q8}");
+                let mut provider = open_paged(&split);
+                let paged_model = Model::load_paged(&mut provider).unwrap();
+                assert_eq!(paged_model.weight_bytes(), ms.weight_bytes());
+                assert_eq!(
+                    split_trace(&paged_model, Some(&mut provider), pool),
+                    expected_paged,
+                    "paged q8={q8}"
+                );
+                assert_eq!(provider.stats().pinned_bytes, 0);
+            }
+            // Paged prefill/decode agree with the resident run of the same file.
+            assert_eq!(expected_paged[..], expected[..expected_paged.len()]);
+        }
+    }
+
+    /// Loads resident (bypassing header validation) and paged, returning both
+    /// errors.
+    fn split_load_errors(cfg: &Qwen35Config, edit: &dyn Fn(&mut Vec<Entry>)) -> [GgufError; 2] {
+        let bytes = build_synthetic_gguf_with(cfg, edit, false);
+        let g = Gguf::parse(&bytes, &Limits::default()).unwrap();
+        let model_error = |e: InferenceError| match e {
+            InferenceError::Model(e) => e,
+            other => panic!("unexpected error {other:?}"),
+        };
+        let resident = model_error(Model::load_qwen35_with_config(&g, *cfg).err().unwrap());
+        let paged = paged_weights::PagedWeights::open(
+            alloc::boxed::Box::new(MemShard(bytes.clone())),
+            paged_weights::CacheConfig {
+                budget_bytes: 16 * 1024,
+                max_frame_bytes: 4 * 1024,
+            },
+            &paged_weights::HeaderLimits::default(),
+        );
+        // The paged header runs the same shape validation at open.
+        let paged = match paged {
+            Ok(mut p) => model_error(Model::load_paged(&mut p).err().unwrap()),
+            Err(e) => model_error(crate::weights::map_paged_error(e)),
+        };
+        [resident, paged]
+    }
+
+    #[test]
+    fn split_projection_layout_errors() {
+        let cfg = split_config();
+        for (merged, first, second) in [
+            ("attn_qkv_gate", "attn_qkv", "attn_gate"),
+            ("ssm_beta_alpha", "ssm_beta", "ssm_alpha"),
+        ] {
+            let name = |kind: &str| format!("blk.0.{kind}.weight");
+            // Both forms present: the whole pair, or just one half of it.
+            for extra in [first, second] {
+                let both = split_load_errors(&cfg, &|e| {
+                    let mut split = e.clone();
+                    split_entries(&cfg, &mut split);
+                    let entry = split.into_iter().find(|x| x.0 == name(extra)).unwrap();
+                    e.push(entry);
+                });
+                for err in both {
+                    assert!(
+                        matches!(err, GgufError::InvalidConfig(_)),
+                        "{extra}: {err:?}"
+                    );
+                }
+            }
+            // Half of a pair, and neither form.
+            for drop in [&[first][..], &[second], &[first, second]] {
+                let got = split_load_errors(&cfg, &|e| {
+                    split_entries(&cfg, e);
+                    e.retain(|x| drop.iter().all(|k| x.0 != name(k)));
+                });
+                assert_eq!(got, [GgufError::MissingTensor; 2], "{merged} {drop:?}");
+            }
+            // Wrong shapes: one row short, on either half.
+            for half in [first, second] {
+                let got = split_load_errors(&cfg, &|e| {
+                    split_entries(&cfg, e);
+                    let x = e.iter_mut().find(|x| x.0 == name(half)).unwrap();
+                    x.1[1] -= 1;
+                    x.2.truncate(x.1[0] as usize * x.1[1] as usize);
+                });
+                // The paged header reports shape mismatches in its own words.
+                let want = [
+                    GgufError::BadTensorShape,
+                    GgufError::InvalidConfig("tensor shape"),
+                ];
+                assert_eq!(got, want, "{half}");
+            }
+        }
+    }
+
+    #[test]
+    fn absent_mtp_block_loads_without_mtp_and_partial_is_refused() {
+        let cfg = synthetic_mtp_config();
+        let absent =
+            build_synthetic_gguf_with(&cfg, &|e| e.retain(|x| !x.0.starts_with("blk.2.")), false);
+        let g = Gguf::parse(&absent, &Limits::default()).unwrap();
+        let model = Model::load(&g).unwrap();
+        assert!(model.mtp_weights().is_none());
+        let mut conv = qwen_conversation(&model, MAX_SEQ, &Scalar, &InlinePool);
+        assert_eq!(
+            conv.enable_mtp(2).unwrap_err(),
+            crate::conversation::MtpRefusal::NoHead
+        );
+        let mut provider = open_paged(&absent);
+        assert!(Model::load_paged(&mut provider)
+            .unwrap()
+            .mtp_weights()
+            .is_none());
+
+        for drop in ["blk.2.nextn.hnorm.weight", "blk.2.attn_q.weight"] {
+            let partial = build_synthetic_gguf_with(&cfg, &|e| e.retain(|x| x.0 != drop), false);
+            let g = Gguf::parse(&partial, &Limits::default()).unwrap();
+            assert_eq!(
+                Model::load(&g).err().unwrap(),
+                InferenceError::Model(GgufError::MissingTensor),
+                "{drop}"
+            );
+        }
+        // A single surviving block tensor is still a partial block.
+        let lone = build_synthetic_gguf_with(
+            &cfg,
+            &|e| e.retain(|x| !x.0.starts_with("blk.2.") || x.0 == "blk.2.attn_norm.weight"),
+            false,
+        );
+        let g = Gguf::parse(&lone, &Limits::default()).unwrap();
+        assert!(Model::load(&g).is_err());
+    }
+
     #[test]
     fn read_only_visitor_includes_mtp_own_matrices() {
         let cfg = synthetic_mtp_config();
@@ -10758,3 +11952,11 @@ mod trace_dump {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "qwen35_rotation_tests.rs"]
+mod rotation_tests;
+
+#[cfg(test)]
+#[path = "qwen35_oracle_tests.rs"]
+mod oracle_tests;

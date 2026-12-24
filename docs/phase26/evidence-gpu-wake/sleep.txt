@@ -1,0 +1,43 @@
+# ms before SLUMBER, as wake.txt
+  -2.087 write 0x1f991 0x00000001 GMU_GMU2HOST_INTR_CLR
+  -2.079 hfi_receive id=0x1e size=0x4 seqnum=0x813
+  -2.073 pwrlevel pwrlevel=6 freq=305000000 prev_pwrlevel=1 prev_freq=587000000
+  -2.057 write 0x1f994 0x40000000 GMU_HOST2GMU_INTR_SET
+  -1.790 write 0x1f991 0x80000000 GMU_GMU2HOST_INTR_CLR
+  -1.784 gmu_oob_set mask=0x40000000
+  -1.769 write 0x00038 0x00000000 RBBM_INT_0_MASK
+  -1.765 write 0x1f994 0x80000000 GMU_HOST2GMU_INTR_SET
+  -1.762 gmu_oob_clear mask=0x80000000
+  -1.359 write 0x03c45 0x00000001 GBIF_HALT
+  -1.354 write 0x03c45 0x00000002 GBIF_HALT
+  -1.325 write 0x03c45 0x00000000 GBIF_HALT
+  -1.303 buslevel pwrlevel=6 bus=0
+  -1.162 write 0x1f840 0x00000000 GMU_CX_GMU_POWER_COUNTER_ENABLE
+  -1.157 hfi_send id=0x21 size=0x3 seqnum=0x814
+  -1.154 write 0x1f994 0x00000001 GMU_HOST2GMU_INTR_SET
+  -1.012 write 0x1f991 0x00000001 GMU_GMU2HOST_INTR_CLR
+  -1.005 hfi_receive id=0x21 size=0x3 seqnum=0x814
+  -1.002 write 0x23b10 0x00000000 GMU_AO_AHB_FENCE_CTRL
+  -0.987 write 0x23b06 0xffffffff GMU_AO_HOST_INTERRUPT_MASK
+  -0.985 write 0x1f993 0xffffffff GMU_GMU2HOST_INTR_MASK
+  -0.983 write 0x23b04 0xffffffff GMU_AO_HOST_INTERRUPT_CLR
+  -0.981 write 0x1f991 0xffffffff GMU_GMU2HOST_INTR_CLR
+  -0.976 write 0x1f800 0x00000001 GMU_CM3_SYSRESET
+  -0.972 write 0x23b07 0x00000001 GMU_RSCC_CONTROL_REQ
+  -0.834 write 0x23b07 0x00000000 GMU_RSCC_CONTROL_REQ
+  -0.832 write 0x23b16 0x00000000 GMU_AO_SPARE_CNTL
+  -0.821 clk_disable gpu_cc_cx_gmu_clk
+  -0.800 clk_disable gpu_cc_gmu_clk_src
+  -0.774 clk_disable gcc_gpu_gpll0_div_clk_src
+  -0.742 clk_unprepare gpu_cc_cx_gmu_clk
+  -0.735 clk_unprepare gpu_cc_gmu_clk_src
+  -0.671 clk_unprepare gcc_gpu_gpll0_div_clk_src
+  -0.654 clk_disable gpu_cc_cxo_clk
+  -0.645 clk_unprepare gpu_cc_cxo_clk
+  -0.639 clk_disable gcc_ddrss_gpu_axi_clk
+  -0.620 clk_unprepare gcc_ddrss_gpu_axi_clk
+  -0.614 clk_disable gcc_gpu_memnoc_gfx_clk
+  -0.595 clk_unprepare gcc_gpu_memnoc_gfx_clk
+  -0.180 regulator_disable name=gpu_cx_gdsc
+   0.000 pwr_set_state state=SLUMBER
+   0.031 scm func id=0x42000d07 (args: 0x0, 0x0, 0x0, 0x0, 0x0)

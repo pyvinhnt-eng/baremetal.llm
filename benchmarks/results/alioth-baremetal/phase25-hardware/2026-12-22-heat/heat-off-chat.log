@@ -1,0 +1,9 @@
+Explain how a heat pipe works.
+BMLLM: THERMAL ok mode=chat state=Ok reason=StartOk no_sensor_policy=refuse temp=41100
+bot> A **heat pipe** is a passive heat transfer device that transfers thermal energy from a hot source to a cold sink using a closed loop
+BMLLM: CHAT recovered
+BMLLM: THERMAL STOP reason=RapidRise temp=57000 state=EmergencyStop mode=chat
+BMLLM: THERMAL summary mode=chat last=57000 min=41100 max=57000 samples=2 invalid=0 throttle_events=1 termination=RapidRise
+BMLLM: CHAT turn prompt=20 reply=27 stop=thermal prefill_tok_s=102.13 decode_tok_s=32.35 ttft_ms=197.496 ctx=0/2048 think=0 replay=0
+BMLLM: PROFILE mode=chat label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":109737875625,"fs_mount_ns":346096562,"model_discovery_ns":null,"model_load_ns":7543637656,"model_load_bytes":547308096,"storage_bytes_per_s":79329083.34271178,"tokenization_ns":150469,"tokenization_tokens":20,"prefill_ns":195820990,"prefill_tokens":20,"prompt_tok_s":102.13409706487542,"ttft_ns":197495678,"ttft_ms":197.495678,"decode_ns":803641979,"decode_tokens":26,"decode_tok_s":32.35271511370364,"layer_ns":[34131408,35891666,34797710,20156925,29578228,34566616,29234740,20228228,34545524,29262081,29056980,22066040,29467082,29230678,34740315,20079269,29580575,34569999,29428179,20076039,34449064,34530155,34643801,311310781],"layer_calls":[29,29,29,29,29,29,29,29,29,29,29,29,29,29,29,29,29,29,29,29,29,29,29,29],"peak_heap_bytes":662789748,"kv_cache_bytes":70533120,"kv_cache_used_tokens":0,"kv_cache_capacity_tokens":2048,"kv_cache_used_permille":0,"alloc_failures":0}
+you> 

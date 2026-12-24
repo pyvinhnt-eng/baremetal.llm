@@ -51,9 +51,9 @@ use tokenizer::Tokenizer;
 use tui::app::Screen;
 use tui::app::{App, AppConfig};
 use tui::bench::{BenchModel, RealBenchRunner};
-use tui::engine::CoreEngine;
+use tui::engine::{CoreEngine, StepSignal};
 #[cfg(feature = "alioth")]
-use tui::input::source::ByteSource;
+use tui::input::source::{ByteSource, EarlyLine};
 #[cfg(not(feature = "alioth"))]
 use tui::input::InputItem;
 use tui::input::InputOrigin;
@@ -61,6 +61,7 @@ use tui::input::UiAction;
 use tui::input::{InputBackend, InputRouter, SystemRequest};
 #[cfg(feature = "alioth")]
 use tui::input::{SerialInput, SourceBackend, UnavailableTouch};
+use tui::midstep::MidStep;
 use tui::model_host::{
     FilesystemKind, IntegrityState, MemoryEstimateView, ModelDetails, ModelEntry as TuiModelEntry,
     ModelErrorKind, ModelHost, ModelHostError, ModelListing, ModelSlot, ModelSourceKind,
@@ -130,6 +131,13 @@ impl PerfStats {
             gen_render_max_ns: 0,
             gen_tokens: 0,
         }
+    }
+
+    /// One input's delay until the redraw that shows it.
+    fn record_input(&mut self, latency_ns: u64) {
+        self.input_render_max_ns = self.input_render_max_ns.max(latency_ns);
+        self.input_render_total_ns = self.input_render_total_ns.saturating_add(latency_ns);
+        self.input_render_samples += 1;
     }
 
     fn print_line(&self, reason: &str, tokens: u64, ctx: usize) {
@@ -230,6 +238,36 @@ fn alloc_input_dma() -> Option<(DmaMemory<'static>, *mut u8, Layout)> {
 }
 
 const TUI_INFERENCE_RESERVE: u64 = 64 * 1024 * 1024;
+
+/// Context and reply length of the model split with the GPU. Full Loyal's
+/// session takes 433 MB at this length, of some 710 MB left after its load.
+#[cfg(feature = "alioth-gpu-infer")]
+const GPU_CONTEXT: usize = 2048;
+#[cfg(feature = "alioth-gpu-infer")]
+const GPU_REPLY: usize = 256;
+
+/// LFM3's image encoder, beside the models directory so that it is not listed
+/// as one.
+const PICTURE_FILE: &str = "encoders/lfm3-omni-2b-mmproj-q4_0.gguf";
+
+struct LoadedMediaFile {
+    file: model_store::LoadedModel,
+    repacked: inference_core::Q4x4Repacked,
+}
+
+impl tui::engine::MediaFile for LoadedMediaFile {
+    fn bytes(&self) -> &[u8] {
+        self.file.bytes()
+    }
+    fn repacked(&self) -> Option<&inference_core::Q4x4Repacked> {
+        Some(&self.repacked)
+    }
+}
+
+/// The longest context of an LFM3 model.
+const LFM3_CONTEXT: usize = 2048;
+/// The most new tokens of a reply, when LFM3 is the first model.
+const LFM3_REPLY: usize = 256;
 
 /// Mount the first virtio-blk disk (FAT32 or exFAT auto-detected) for one
 /// operation on `dtb`; on alioth there is no writable disk storage, so this
@@ -365,7 +403,7 @@ fn with_model_disk<R>(
     {
         let _ = dtb;
         platform_alioth::ufs_dsu::with_store(|store| {
-            let kind = map_fs_kind(store.kind());
+            let kind = map_fs_kind(store.first.kind());
             f(store as &mut dyn FileStore, Some(kind))
         })
         .map_err(|reason| {
@@ -469,6 +507,22 @@ struct KernelModelHost {
     /// header-only info already gathered by `list()` instead of re-reading
     /// the model header and blocking the event loop for seconds.
     inspect_cache: Vec<InspectedEntry>,
+    #[cfg(feature = "alioth-gpu-infer")]
+    bootargs: Option<String>,
+    /// What loading the GPU model took: a later selection reuses it.
+    #[cfg(feature = "alioth-gpu-infer")]
+    gpu_load_ns: Option<u64>,
+}
+
+/// A loaded model and what the engine and benchmark need beside it.
+struct ModelParts {
+    model: &'static Model<'static>,
+    tokenizer: Tokenizer,
+    bench_tokenizer: Tokenizer,
+    chat_template: Option<String>,
+    model_arch: String,
+    quant_label: String,
+    model_load_ns: u64,
 }
 
 struct InspectedEntry {
@@ -574,9 +628,8 @@ fn split_identity(
         )
     })?;
     for (i, (path, integrity)) in entry.shards.iter().zip(integrities).enumerate() {
-        let index = u32::try_from(i + 1).map_err(|_| {
-            ModelHostError::new(ModelErrorKind::Corrupt, "too many split shards")
-        })?;
+        let index = u32::try_from(i + 1)
+            .map_err(|_| ModelHostError::new(ModelErrorKind::Corrupt, "too many split shards"))?;
         let size = store
             .size(path)
             .map_err(|error| map_model_error(ModelError::from(error)))?;
@@ -767,8 +820,7 @@ fn shard_allocation_sizes(
     sizes
         .try_reserve_exact(entry.shards.len())
         .map_err(|_| ModelError::AllocFailed {
-            needed: (entry.shards.len() as u64)
-                .saturating_mul(core::mem::size_of::<u64>() as u64),
+            needed: (entry.shards.len() as u64).saturating_mul(core::mem::size_of::<u64>() as u64),
         })?;
     for path in &entry.shards {
         let size = store.size(path)?;
@@ -864,12 +916,14 @@ impl KernelModelHost {
             ModelBytes::Embedded(_) => None,
             ModelBytes::Owned(shards) => {
                 let mut views: Vec<&mut [u8]> = Vec::new();
-                views.try_reserve_exact(shards.shards().len()).map_err(|_| {
-                    ModelHostError::new(
-                        ModelErrorKind::OutOfBudget,
-                        "out of memory reserving repack shard table",
-                    )
-                })?;
+                views
+                    .try_reserve_exact(shards.shards().len())
+                    .map_err(|_| {
+                        ModelHostError::new(
+                            ModelErrorKind::OutOfBudget,
+                            "out of memory reserving repack shard table",
+                        )
+                    })?;
                 for shard in shards.shards_mut() {
                     views.push(shard.bytes_mut());
                 }
@@ -924,10 +978,66 @@ impl KernelModelHost {
                 "model owner missing",
             ));
         };
+        let longest = match model_arch.as_str() {
+            "lfm3" => LFM3_CONTEXT,
+            _ => 512,
+        };
+        let parts = ModelParts {
+            model,
+            tokenizer,
+            bench_tokenizer,
+            chat_template,
+            model_arch,
+            quant_label: quant_label.clone(),
+            model_load_ns,
+        };
+        let (engine, bench) =
+            self.engine_and_bench(entry, parts, self.backend, sha256.clone(), config, longest)?;
+        // SAFETY: `CoreEngine` and `RealBenchRunner` hold references into the
+        // `Model` stored in the heap-pinned `Box<PinnedModel>` (`owner`). Its
+        // bytes are never resized/reallocated while the slot lives, and
+        // `ModelSlot` keeps the owner alongside engine/bench and drops
+        // engine, then bench, then owner.
+        let slot = unsafe { ModelSlot::with_owner(Box::new(engine), Some(Box::new(bench)), owner) };
+        Ok(SelectedModel::new(
+            model_id_for(entry),
+            entry.name.clone(),
+            quant_label.to_ascii_uppercase(),
+            sha256,
+            source_kind(&entry.source),
+            Some(integrity),
+            slot,
+        ))
+    }
+
+    /// The engine and benchmark runner over a loaded model, if the session's
+    /// memory is admitted.
+    fn engine_and_bench(
+        &mut self,
+        entry: &CatalogEntry,
+        parts: ModelParts,
+        backend: &'static dyn Backend,
+        sha256: String,
+        config: &SelectConfig,
+        longest_context: usize,
+    ) -> Result<(CoreEngine<GenericTimer>, RealBenchRunner), ModelHostError> {
+        let ModelParts {
+            model,
+            tokenizer,
+            bench_tokenizer,
+            chat_template,
+            model_arch,
+            quant_label,
+            model_load_ns,
+        } = parts;
         // `Model::load` dispatches on the architecture (llama or qwen35) and
         // exposes the shared geometry view in `model.config`.
         let max_seq_len = model.config.max_seq_len.max(1);
-        let context_len = config.context_len.clamp(32, 512).min(max_seq_len).max(1);
+        let context_len = config
+            .context_len
+            .clamp(32, longest_context)
+            .min(max_seq_len)
+            .max(1);
         let max_new_tokens = config.max_new_tokens.clamp(1, context_len);
         let session_opts = SessionOptions {
             kv_type: inference_core::KvType::F32,
@@ -957,7 +1067,10 @@ impl KernelModelHost {
         plan_sizes
             .try_reserve_exact(plan.buffers().len())
             .map_err(|_| {
-                ModelHostError::new(ModelErrorKind::OutOfBudget, "out of memory reserving session plan sizes")
+                ModelHostError::new(
+                    ModelErrorKind::OutOfBudget,
+                    "out of memory reserving session plan sizes",
+                )
             })?;
         for buffer in plan.buffers() {
             plan_sizes.push(buffer.bytes);
@@ -1001,7 +1114,7 @@ impl KernelModelHost {
             );
             return Err(ModelHostError::new(ModelErrorKind::OutOfBudget, message));
         }
-        let backends: [&'static dyn Backend; 1] = [self.backend];
+        let backends: [&'static dyn Backend; 1] = [backend];
         let engine = CoreEngine::new(
             model,
             tokenizer,
@@ -1023,6 +1136,7 @@ impl KernelModelHost {
         .with_largest_free_block_fn(|| crate::board::heap::stats().largest_free_block);
         let mut bench = RealBenchRunner::new(self.info, self.bench_clock, self.pool)
             .with_memory_budget(512 * 1024 * 1024)
+            .with_free_blocks_fn(free_blocks_beside_chat)
             .with_thermal_policy(self.thermal_policy);
         if let Some(sensor) = self.thermal {
             bench = bench.with_thermal(sensor);
@@ -1030,33 +1144,130 @@ impl KernelModelHost {
         if let Some(freq) = self.frequency {
             bench = bench.with_frequency(freq);
         }
-        bench.add_backend(self.backend);
+        bench.add_backend(backend);
         bench.add_model(BenchModel {
             name: entry.name.clone(),
             model,
             tokenizer: bench_tokenizer,
-            model_sha256: sha256.clone(),
+            model_sha256: sha256,
             model_arch,
-            quantization: quant_label.clone(),
+            quantization: quant_label,
             model_load_ns: Some(model_load_ns),
         });
-        // SAFETY: `CoreEngine` and `RealBenchRunner` hold references into the
-        // `Model` stored in the heap-pinned `Box<PinnedModel>` (`owner`). Its
-        // bytes are never resized/reallocated while the slot lives, and
-        // `ModelSlot` keeps the owner alongside engine/bench and drops
-        // engine, then bench, then owner.
-        let slot = unsafe {
-            ModelSlot::with_owner(Box::new(engine), Some(Box::new(bench)), owner)
+        Ok((engine, bench))
+    }
+
+    /// The model of `bmllm.model=`, split between the CPU and the GPU: loaded
+    /// at its first selection and kept, so later ones are quick. `None`: this
+    /// is not that model, or the boot has no GPU.
+    #[cfg(feature = "alioth-gpu-infer")]
+    fn select_gpu(
+        &mut self,
+        id: usize,
+        config: &SelectConfig,
+        start_ns: u64,
+    ) -> Option<Result<SelectedModel, ModelHostError>> {
+        let entry = self
+            .inspect_cache
+            .iter()
+            .map(|c| &c.entry)
+            .find(|e| e.id == id)?
+            .clone();
+        if !self.is_gpu_model(&entry) {
+            return None;
+        }
+        let other = |e: String| ModelHostError::new(ModelErrorKind::Other, e);
+        // Chosen again after a heat stop: the same load goes on.
+        if let Err(e) = crate::gpu_mode::recover() {
+            return Some(Err(other(e)));
+        }
+        let gpu = match crate::gpu_mode::loaded() {
+            Some(gpu) => gpu,
+            None => match crate::gpu_mode::load(self.bootargs.as_deref(), self.info.cpu_features) {
+                Ok(gpu) => {
+                    self.gpu_load_ns = Some(self.clock.now_ns().saturating_sub(start_ns));
+                    gpu
+                }
+                Err(e) => {
+                    println!("BMLLM: TUI MODEL gpu load failed: {}", e);
+                    return Some(Err(other(format!("GPU load: {e}"))));
+                }
+            },
         };
-        Ok(SelectedModel::new(
-            model_id_for(entry),
-            entry.name.clone(),
-            quant_label.to_ascii_uppercase(),
-            sha256,
-            source_kind(&entry.source),
-            Some(integrity),
-            slot,
-        ))
+        let text = |key: &str| match gpu.gguf.get(key) {
+            Some(MetaValue::Str(s)) => Some(String::from(s)),
+            _ => None,
+        };
+        let tokenizer = || {
+            Tokenizer::from_gguf(&gpu.gguf).map_err(|e| {
+                ModelHostError::new(ModelErrorKind::Corrupt, format!("tokenizer {:?}", e))
+            })
+        };
+        let (Ok(first), Ok(second)) = (tokenizer(), tokenizer()) else {
+            return Some(Err(other(String::from("tokenizer"))));
+        };
+        let quant_label = detect_quantization(&gpu.gguf);
+        let parts = ModelParts {
+            model: &gpu.model,
+            tokenizer: first,
+            bench_tokenizer: second,
+            chat_template: text("tokenizer.chat_template"),
+            model_arch: text("general.architecture").unwrap_or_else(|| String::from("llama")),
+            quant_label: quant_label.clone(),
+            model_load_ns: self
+                .gpu_load_ns
+                .unwrap_or_else(|| self.clock.now_ns().saturating_sub(start_ns)),
+        };
+        let made = self.engine_and_bench(
+            &entry,
+            parts,
+            &gpu.backend,
+            gpu.sha256.clone(),
+            config,
+            GPU_CONTEXT,
+        );
+        // SAFETY: both hold references into the GPU's model alone, which is in
+        // the heap and freed only while no `InUse` exists; the slot drops this
+        // one after them.
+        let slot = |engine, bench| unsafe {
+            ModelSlot::with_owner(
+                Box::new(engine),
+                Some(Box::new(bench)),
+                Box::new(crate::gpu_mode::InUse::new()),
+            )
+        };
+        Some(made.map(|(engine, bench)| {
+            println!("BMLLM: TUI MODEL gpu id={}", model_id_for(&entry));
+            SelectedModel::new(
+                model_id_for(&entry),
+                entry.name.clone(),
+                quant_label.to_ascii_uppercase(),
+                gpu.sha256.clone(),
+                source_kind(&entry.source),
+                // The load refuses a file whose sidecar does not match.
+                Some(IntegrityState::Verified {
+                    sha256: gpu.sha256.clone(),
+                }),
+                slot(engine, bench),
+            )
+        }))
+    }
+
+    /// Whether `entry` is the model of `bmllm.model=`.
+    #[cfg(feature = "alioth-gpu-infer")]
+    fn is_boot_model(&self, entry: &CatalogEntry) -> bool {
+        let path = self.bootargs.as_deref().and_then(|args| {
+            args.split_whitespace()
+                .find_map(|t| t.strip_prefix("bmllm.model="))
+        });
+        matches!(&entry.source, ModelSource::File { path: p } if Some(p.as_str()) == path)
+    }
+
+    /// Whether `entry` is the model this boot runs on the GPU. Also after a
+    /// failure: the answer is then the GPU's reason, not the CPU.
+    #[cfg(feature = "alioth-gpu-infer")]
+    fn is_gpu_model(&self, entry: &CatalogEntry) -> bool {
+        crate::gpu_mode::asked() && self.is_boot_model(entry)
     }
 }
 
@@ -1082,9 +1293,11 @@ impl ModelHost for KernelModelHost {
                     ModelSource::File { .. } => content_token(&mut *store, &entry),
                     _ => None,
                 };
-                let result = self.cached_inspection(&entry, fs, token).unwrap_or_else(|| {
-                    catalog.inspect(id, Some(&mut *store), &InspectLimits::default())
-                });
+                let result = self
+                    .cached_inspection(&entry, fs, token)
+                    .unwrap_or_else(|| {
+                        catalog.inspect(id, Some(&mut *store), &InspectLimits::default())
+                    });
                 cache.push(InspectedEntry {
                     entry: entry.clone(),
                     fs,
@@ -1226,6 +1439,8 @@ impl ModelHost for KernelModelHost {
     }
 
     fn verify(&mut self, id: usize) -> Result<IntegrityState, ModelHostError> {
+        // Hashing a whole model is loading too.
+        let _loading = crate::thermal::loading();
         let mut catalog = self.build_catalog();
         let mut outcome: Option<Result<IntegrityState, ModelHostError>> = None;
         let mounted = with_model_disk(self.dtb, |store, _fs| {
@@ -1269,7 +1484,93 @@ impl ModelHost for KernelModelHost {
         id: usize,
         config: &SelectConfig,
     ) -> Result<SelectedModel, ModelHostError> {
+        let first = self.select_once(id, config);
+        // The GPU's model stays loaded beside a small one, so that going back
+        // to it is quick; one that does not fit beside it takes its place.
+        #[cfg(feature = "alioth-gpu-infer")]
+        if matches!(&first, Err(e) if e.kind == ModelErrorKind::OutOfBudget) {
+            // SAFETY: the App dropped the old engine before it called this, and
+            // `select_gpu` keeps no reference but the one its `InUse` is for.
+            if unsafe { crate::gpu_mode::unload() } {
+                self.gpu_load_ns = None;
+                return self.select_once(id, config);
+            }
+        }
+        first
+    }
+
+    fn media_file(&mut self) -> Result<Box<dyn tui::engine::MediaFile>, ModelHostError> {
+        let start = self.clock.now_ns();
+        let budget = self.memory_budget();
+        let mounted = with_model_disk(self.dtb, |store, _fs| {
+            let loaded = model_store::load_file(store, PICTURE_FILE, budget)?;
+            let path = format!("{PICTURE_FILE}.sha256");
+            let mut sum = [0u8; 64];
+            store.read_at(&path, 0, &mut sum)?;
+            let sum = core::str::from_utf8(&sum).map_err(|_| ModelError::Split("sha256"))?;
+            match model_store::verify_bytes(loaded.bytes(), Some(sum))? {
+                StoreIntegrity::Verified { .. } => Ok(loaded),
+                _ => Err(ModelError::Split("sha256")),
+            }
+        });
+        let mut file = match mounted {
+            Ok(loaded) => loaded.map_err(map_model_error)?,
+            Err(ModelDiskError::Mount(error)) => return Err(error),
+            Err(ModelDiskError::NoDisk(reason)) => {
+                return Err(ModelHostError::new(ModelErrorKind::NoDisk, reason))
+            }
+        };
+        let limits = Limits::default();
+        let repacked =
+            inference_core::repack_q4_0x4(&mut [file.bytes_mut()], &limits, &mut || true)
+                .map_err(|e| {
+                    ModelHostError::new(ModelErrorKind::Corrupt, format!("repack {e:?}"))
+                })?;
+        let loaded = LoadedMediaFile { file, repacked };
+        println!(
+            "BMLLM: TUI PICTURES encoder={} bytes={} load_ms={}",
+            PICTURE_FILE,
+            loaded.file.len(),
+            self.clock.now_ns().saturating_sub(start) / 1_000_000
+        );
+        Ok(Box::new(loaded))
+    }
+
+    fn profile_snapshot(&mut self) -> telemetry::ProfileSnapshot {
+        self.profiler.record_peak_heap(crate::ALLOC.peak_bytes());
+        self.profiler
+            .record_alloc_failures(crate::ALLOC.alloc_failures());
+        self.profiler.snapshot()
+    }
+}
+
+impl KernelModelHost {
+    fn select_once(
+        &mut self,
+        id: usize,
+        config: &SelectConfig,
+    ) -> Result<SelectedModel, ModelHostError> {
         let start_ns = self.clock.now_ns();
+        // Boot and every switch load through here.
+        let _loading = crate::thermal::loading();
+        // The reset is on its way; nothing else is started before it.
+        #[cfg(feature = "alioth-gpu-infer")]
+        if crate::gpu_mode::hung() {
+            return Err(ModelHostError::new(
+                ModelErrorKind::Other,
+                format!(
+                    "the GPU hung and the phone is resetting: {}",
+                    crate::gpu_mode::reason().unwrap_or_default()
+                ),
+            ));
+        }
+        #[cfg(feature = "alioth-gpu-infer")]
+        if let Some(outcome) = self.select_gpu(id, config, start_ns) {
+            if outcome.is_ok() {
+                crate::gpu_mode::set_in_use(true);
+            }
+            return outcome;
+        }
         let budget = self.memory_budget();
         let mut loaded_disk = false;
         let mut loaded_bytes = 0u64;
@@ -1405,8 +1706,7 @@ impl ModelHost for KernelModelHost {
                             headroom,
                             self.admission_refusals
                         );
-                        outcome =
-                            Err(ModelHostError::new(ModelErrorKind::OutOfBudget, message));
+                        outcome = Err(ModelHostError::new(ModelErrorKind::OutOfBudget, message));
                         return;
                     }
                     if is_split {
@@ -1541,6 +1841,8 @@ impl ModelHost for KernelModelHost {
             // verify and model build together; record it only as the load
             // total. Storage rate, mount and discovery stay unrecorded (null)
             // because this span does not measure them separately.
+            #[cfg(feature = "alioth-gpu-infer")]
+            crate::gpu_mode::set_in_use(false);
             let _ = loaded_disk;
             self.profiler.record_model_load(loaded_bytes, select_ns);
             self.profiler.record_peak_heap(crate::ALLOC.peak_bytes());
@@ -1548,13 +1850,6 @@ impl ModelHost for KernelModelHost {
                 .record_alloc_failures(crate::ALLOC.alloc_failures());
         }
         result
-    }
-
-    fn profile_snapshot(&mut self) -> telemetry::ProfileSnapshot {
-        self.profiler.record_peak_heap(crate::ALLOC.peak_bytes());
-        self.profiler
-            .record_alloc_failures(crate::ALLOC.alloc_failures());
-        self.profiler.snapshot()
     }
 }
 
@@ -1747,12 +2042,28 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     let backend_name = String::from(backend.name());
     let pool: &'static dyn WorkerPool = Box::leak(Box::new(platform.workers));
     let bench_clock: &'static dyn Clock = Box::leak(Box::new(clock));
-    let mut store_host = KernelStoreHost {
-        dtb,
-        reported_unavailable: false,
-        reported_read_only: false,
+    // The phone's storage is never written: its chats stay in memory.
+    let in_memory = cfg!(feature = "alioth")
+        || platform
+            .bootargs()
+            .is_some_and(|args| args.split_whitespace().any(|a| a == "bmllm.history=ram"));
+    let mut store_host: Box<dyn StoreHost> = if in_memory {
+        println!("BMLLM: TUI STORAGE memory only, lost at restart");
+        Box::new(tui::storage::RamHost::new())
+    } else {
+        Box::new(KernelStoreHost {
+            dtb,
+            reported_unavailable: false,
+            reported_read_only: false,
+        })
     };
-    let persisted_selection = tui::storage::load_model_selection_with(&mut store_host);
+    // Before any model is loaded, so that its memory estimate sees it.
+    #[cfg(feature = "alioth")]
+    let shadow_buffers = tui::shadow::ShadowBuffers::try_new(
+        crate::board::FB_STRIDE_BYTES as usize,
+        crate::board::FB_HEIGHT as usize,
+    );
+    let persisted_selection = tui::storage::load_model_selection_with(store_host.as_mut());
     let mut model_host = KernelModelHost {
         dtb,
         embedded,
@@ -1770,6 +2081,10 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         admission_refusals: 0,
         profiler: Profiler::new(crate::infer::profiling_enabled(platform)),
         inspect_cache: Vec::new(),
+        #[cfg(feature = "alioth-gpu-infer")]
+        bootargs: platform.bootargs().map(String::from),
+        #[cfg(feature = "alioth-gpu-infer")]
+        gpu_load_ns: None,
     };
     if let Some(iterations) = platform
         .bootargs()
@@ -1786,9 +2101,29 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         );
         return ok;
     }
+    let (context_len, max_new_tokens) = (512, 64);
+    // The split model leaves room for a longer conversation.
+    #[cfg(feature = "alioth-gpu-infer")]
+    let (context_len, max_new_tokens) = if crate::gpu_mode::asked() {
+        (GPU_CONTEXT, GPU_REPLY)
+    } else {
+        (context_len, max_new_tokens)
+    };
+    // So does LFM3, whose sliding attention keeps it cheap.
+    let lfm3 = platform.bootargs().is_some_and(|args| {
+        let mut models = args
+            .split_whitespace()
+            .filter_map(|arg| arg.strip_prefix("bmllm.model="));
+        models.any(|path| path.contains("lfm3"))
+    });
+    let (context_len, max_new_tokens) = if lfm3 {
+        (LFM3_CONTEXT, LFM3_REPLY)
+    } else {
+        (context_len, max_new_tokens)
+    };
     let boot_cfg = SelectConfig {
-        context_len: 512,
-        max_new_tokens: 64,
+        context_len,
+        max_new_tokens,
         workers: pool.workers().max(1),
         backend: 0,
         sampler: SamplerConfig::GREEDY,
@@ -1930,7 +2265,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     app_cfg.backend_name = backend_name;
     app_cfg.engine_version = String::from("inference-core/bmllm-kernel");
     app_cfg.model_host = Some(Box::new(model_host));
-    app_cfg.store_host = Some(Box::new(store_host));
+    app_cfg.store_host = Some(store_host);
     app_cfg.memory_map.push(format!(
         "RAM {} MiB",
         platform
@@ -2070,12 +2405,19 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         bottom: crate::board::screen::MARGIN_BOTTOM,
     };
     #[cfg(feature = "alioth")]
-    let mut fb = match tui::inset::InsetFramebuffer::new(fb, insets) {
+    let fb = match tui::inset::InsetFramebuffer::new(fb, insets) {
         Ok(f) => f,
         Err(_) => {
             println!("BMLLM: TUI FAIL: safe-area insets leave no drawable area");
             return false;
         }
+    };
+    // Draw off screen and copy finished rows, so a redraw does not flash.
+    #[cfg(feature = "alioth")]
+    let mut fb = {
+        let fb = tui::shadow::ShadowFramebuffer::new(fb, shadow_buffers);
+        println!("BMLLM: TUI off-screen buffer bytes={}", fb.buffer_bytes());
+        fb
     };
     // From here on, coordinates are in app (safe-area) space.
     let (fb_width, fb_height) = {
@@ -2108,6 +2450,8 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     // ---- input backends -------------------------------------------------
     #[cfg(feature = "alioth")]
     let mut serial = SerialInput::new(UsbBytes, fb_width, fb_height);
+    #[cfg(feature = "alioth")]
+    let mut transfer = tui::transfer::Transfer::default();
     #[cfg(feature = "alioth")]
     let touch: Box<dyn InputBackend> = match crate::board::touch::take_input() {
         Some(source) => Box::new(SourceBackend::new(
@@ -2175,12 +2519,36 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         devices
     };
 
-    let mut router = InputRouter::new();
+    // Tap tolerance follows the panel's pixel density.
+    #[cfg(feature = "alioth")]
+    let shorter_side = crate::board::FB_WIDTH;
+    #[cfg(not(feature = "alioth"))]
+    let shorter_side = fb_width.min(fb_height);
+    let mut router = InputRouter::for_screen(shorter_side);
     let mut guard = GenGuard::new(thermal_policy, platform.thermal, bench_clock);
+    #[cfg(feature = "alioth")]
+    crate::thermal::connect_clocks(&mut guard.guard);
     let mut last_screen = app.screen();
     let mut last_tokens = 0usize;
     let mut printed_keycaps = false;
     let mut perf = PerfStats::new();
+    // Input inside engine steps; `bmllm.midstep=off` leaves it to the loop.
+    let mut mid = MidStep::new(
+        !platform
+            .bootargs()
+            .is_some_and(|a| a.split_whitespace().any(|t| t == "bmllm.midstep=off")),
+        (fb_width / 16).clamp(24, 80),
+    );
+    println!("BMLLM: TUI midstep={}", if mid.enabled { "on" } else { "off" });
+    // Touch events still in the ring that had their feedback inside a step.
+    #[cfg(feature = "alioth")]
+    let mut ring_seen = 0usize;
+    // A console tap that had its feedback inside a step.
+    #[cfg(feature = "alioth")]
+    let mut serial_seen = false;
+    // virtio events cannot be looked at without taking them.
+    #[cfg(not(feature = "alioth"))]
+    let mut held = tui::midstep::Held::new(InputOrigin::PhysicalKeyboard);
     let mut pending_input_ns: Option<u64> = None;
     let mut last_ui_ns: Option<u64> = None;
     let mut last_generating = app.is_generating();
@@ -2194,22 +2562,60 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
     #[cfg(feature = "alioth")]
     let mut last_serial_counts = (0u32, 0u32);
     #[cfg(feature = "alioth")]
-    let mut next_touch_poll_ns = 0;
+    let mut touch_log = TouchLog::default();
+    #[cfg(feature = "alioth")]
+    let mut stop_tap_ns: Option<u64> = None;
+    #[cfg(feature = "alioth")]
+    let mut last_render_ns = 0u64;
+    #[cfg(feature = "alioth")]
+    let mut web = crate::web::Web::new(platform.bootargs(), &mut app);
+    #[cfg(feature = "alioth")]
+    let mut prompt_lines = 0u32;
+    #[cfg(feature = "alioth")]
+    let mut idle_loop = IdleLoop::default();
     loop {
         let now = platform.clock.now_ns();
+        #[cfg(feature = "alioth")]
+        idle_loop.turn(
+            now,
+            app.is_generating() || last_bench_status.starts_with("running"),
+        );
         guard.prepare(&mut app, now);
         // Poll every backend once per loop iteration: one engine step (one
         // decode token, or one 32-token prefill chunk) runs between polls, so
         // Cancel is seen within a step, never after a whole turn.
         let gen_before_input = app.is_generating();
         let mut inp = LoopInput::default();
+        if gen_before_input || last_bench_status.starts_with("running") {
+            mid.read_at(now);
+        } else {
+            mid.idle();
+        }
         #[cfg(feature = "alioth")]
         {
+            // A tap is two events.
+            inp.marked = if core::mem::take(&mut serial_seen) { 2 } else { 0 };
             inp.pump(&mut serial, &mut router, &mut app, now);
-            if now >= next_touch_poll_ns {
+            // Drain what the tick sampled. Redraw between taps, so that each
+            // one meets the controls that are on the screen after the last.
+            inp.marked = core::mem::take(&mut ring_seen);
+            inp.pump(touch.as_mut(), &mut router, &mut app, now);
+            // A finger that keeps moving fills the queue as fast as a slow
+            // redraw empties it: the rest waits for the next turn, so that the
+            // console and the guard get theirs.
+            for _ in 0..MAX_TAPS_PER_TURN {
+                if !crate::board::touch::pending() {
+                    break;
+                }
+                render_marked(&mut app, &mut fb, &mut mid, now);
                 inp.pump(touch.as_mut(), &mut router, &mut app, now);
-                next_touch_poll_ns = now.saturating_add(8_000_000);
             }
+            touch_log.print(now, router.taps());
+            let mut say = |line: &str| println!("BMLLM: TUI {line}");
+            while let Some(command) = serial.take_transfer() {
+                transfer.handle(command, &mut app, &mut say);
+            }
+            transfer.pump(&mut say);
             let counts = (serial.accepted(), serial.rejected());
             if counts != last_serial_counts {
                 last_serial_counts = counts;
@@ -2227,8 +2633,12 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
             }
         }
         #[cfg(not(feature = "alioth"))]
-        for dev in devices.iter_mut().flatten() {
-            inp.pump(dev, &mut router, &mut app, now);
+        {
+            inp.marked = held.len();
+            inp.pump(&mut held, &mut router, &mut app, now);
+            for dev in devices.iter_mut().flatten() {
+                inp.pump(dev, &mut router, &mut app, now);
+            }
         }
         perf.event_queue_max = perf.event_queue_max.max(inp.items);
         if let Some(t) = inp.first_ns {
@@ -2244,12 +2654,214 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         if gen_before_input && !app.is_generating() {
             #[cfg(feature = "alioth")]
             println!("BMLLM: TUI CHAT interrupted by input");
+            // From the release of the Stop tap to the engine being idle.
+            #[cfg(feature = "alioth")]
+            if inp.items > 0 && router.last_tap_ns() > 0 {
+                let idle = platform.clock.now_ns();
+                println!(
+                    "BMLLM: TUI TOUCH stop_delay_ms={}",
+                    idle.saturating_sub(router.last_tap_ns()) / 1_000_000
+                );
+            }
             if let Some(t0) = inp.first_ns {
                 perf.stop_latency_ns = Some(platform.clock.now_ns().saturating_sub(t0));
             }
         }
-        app.tick_with_chat_guard(now, |app| guard.before_step(app, now));
+        // The next engine step can take half a second and more: what the input
+        // changed is drawn before it.
+        if inp.items > 0 && app.is_generating() {
+            render_marked(&mut app, &mut fb, &mut mid, now);
+            let presents = app.last_present_count();
+            perf.present_calls += presents as u64;
+            if presents > 0 {
+                if let Some(t0) = pending_input_ns.take() {
+                    perf.record_input(platform.clock.now_ns().saturating_sub(t0));
+                }
+            }
+            // A finger or key not seen inside a step: the step that starts
+            // now would hide that it was.
+            if let Some((x, y, sample)) = inp.fresh.filter(|_| mid.enabled) {
+                let accent = app.theme().accent;
+                mid.marks
+                    .place(&mut fb, x.min(fb_width), y.min(fb_height), accent, now);
+                mid.drawn(now, sample, platform.clock.now_ns());
+            } else if let Some((_, _, sample)) = inp.fresh {
+                if presents > 0 {
+                    mid.drawn(now, sample, platform.clock.now_ns());
+                }
+            }
+        }
+        // A console line seen inside the step that stops the reply.
+        #[cfg(not(feature = "alioth"))]
+        let early_stop = false;
+        #[cfg(feature = "alioth")]
+        let mut early_stop = false;
+        #[cfg(feature = "alioth")]
+        let step_start = platform.clock.now_ns();
+        #[cfg(feature = "alioth")]
+        let prompt_before = (app.is_generating() && app.stats().decode_tok_s.is_none())
+            .then(|| app.stats().context_used);
+        // Between layers of a long step the guard is polled as in infer mode,
+        // and a tap on Stop that is still queued abandons the step; the tap
+        // itself is dispatched by the next drain.
+        #[cfg(feature = "alioth-gpu-infer")]
+        let was_computing = app.is_generating();
+        let accent = app.theme().accent;
+        let clock = platform.clock;
+        app.tick_gated(
+            now,
+            &mut guard,
+            |guard, app| {
+                guard.before_step(app, now);
+                // The prime core's clock: the main program runs on it.
+                #[cfg(feature = "alioth")]
+                app.set_engine_clock_mhz(crate::board::cpufreq::cluster_clocks()[2].1);
+            },
+            &mut |guard, stop| {
+                if !guard.between_layers() {
+                    return StepSignal::Abort;
+                }
+                let start = clock.now_ns();
+                if mid.due(start) {
+                    // A short turn for input: read, mark, leave for the loop.
+                    #[cfg(feature = "alioth")]
+                    {
+                        while let Some(event) = crate::board::touch::peek(ring_seen) {
+                            ring_seen += 1;
+                            let event = tui::inset::inset_event(event, insets, fb_width, fb_height);
+                            if let platform_api::InputEvent::Touch {
+                                phase: platform_api::TouchPhase::Down,
+                                x,
+                                y,
+                                t_ns,
+                                ..
+                            } = event
+                            {
+                                mid.marks.place(&mut fb, x, y, accent, start);
+                                mid.drawn(start, Some(t_ns), clock.now_ns());
+                            }
+                        }
+                        match serial.poll_early() {
+                            Some(EarlyLine::Tap { x, y }) => {
+                                mid.marks.place(&mut fb, x, y, accent, start);
+                                mid.drawn(start, None, clock.now_ns());
+                                serial_seen = true;
+                                if stop.is_some_and(|r| {
+                                    x.wrapping_sub(r.x) < r.w && y.wrapping_sub(r.y) < r.h
+                                }) {
+                                    stop_tap_ns = Some(start);
+                                    early_stop = true;
+                                }
+                            }
+                            Some(EarlyLine::Cancel) => early_stop = true,
+                            None => {}
+                        }
+                        if let Some(web) = &mut web {
+                            web.poll(start);
+                            early_stop |= web.stop_asked();
+                        }
+                    }
+                    #[cfg(not(feature = "alioth"))]
+                    {
+                        let before = held.len();
+                        for dev in devices.iter_mut().flatten() {
+                            dev.poll(start, &mut |item| {
+                                if let InputItem::Event(event) = item {
+                                    held.push(event);
+                                }
+                            });
+                        }
+                        for i in before..held.len() {
+                            let at = match held.get(i) {
+                                Some(InputEvent::Touch {
+                                    phase: platform_api::TouchPhase::Down,
+                                    x,
+                                    y,
+                                    ..
+                                }) => (x, y),
+                                Some(InputEvent::Key { pressed: true, .. }) => {
+                                    (fb_width / 2, fb_height)
+                                }
+                                _ => continue,
+                            };
+                            mid.marks.place(&mut fb, at.0, at.1, accent, start);
+                            mid.drawn(start, None, clock.now_ns());
+                        }
+                    }
+                    mid.polled(start, clock.now_ns());
+                }
+                if early_stop {
+                    return StepSignal::Stop;
+                }
+                #[cfg(not(feature = "alioth"))]
+                if stop.is_some_and(|r| router.queued_tap_in(r, held.events()).is_some()) {
+                    return StepSignal::Stop;
+                }
+                #[cfg(feature = "alioth")]
+                if let Some(rect) = stop {
+                    let events = (0..)
+                        .map_while(crate::board::touch::peek)
+                        .map(|e| tui::inset::inset_event(e, insets, fb_width, fb_height));
+                    let tap = router.queued_tap_in(rect, events);
+                    if tap.is_some() {
+                        stop_tap_ns = tap;
+                    }
+                    if tap.is_some() {
+                        return StepSignal::Stop;
+                    }
+                }
+                StepSignal::Go
+            },
+        );
+        #[cfg(feature = "alioth")]
+        let step_ns = platform.clock.now_ns().saturating_sub(step_start);
+        // A Stop that ended the step: its delay, from the release to idle.
+        #[cfg(feature = "alioth")]
+        if let Some(tap_ns) = stop_tap_ns.take() {
+            if !app.is_generating() {
+                println!(
+                    "BMLLM: TUI TOUCH stop_delay_ms={}",
+                    platform.clock.now_ns().saturating_sub(tap_ns) / 1_000_000
+                );
+            }
+        }
+        // Where the time before the first token goes, a few lines per turn.
+        #[cfg(feature = "alioth")]
+        match prompt_before {
+            // Not the tick that only left room to draw the progress line.
+            Some(before)
+                if prompt_lines < 16
+                    && (step_ns >= 1_000_000 || app.stats().context_used > before) =>
+            {
+                prompt_lines += 1;
+                println!(
+                    "BMLLM: TUI PREFILL tokens={} step_ms={} prev_render_ms={}",
+                    app.stats().context_used.saturating_sub(before),
+                    step_ns / 1_000_000,
+                    last_render_ns / 1_000_000
+                );
+            }
+            Some(_) => {}
+            None => prompt_lines = 0,
+        }
         guard.after_step(&mut app, platform.clock.now_ns());
+        #[cfg(feature = "alioth")]
+        if let Some(web) = &mut web {
+            web.serve(&mut app, &|| clock.now_ns());
+        }
+        // A step the GPU failed ends the reply; the loop, and input, go on.
+        #[cfg(feature = "alioth-gpu-infer")]
+        if was_computing && !app.is_generating() {
+            // Not by the backend's name: a GPU that is off gives the CPU's.
+            if let Some(why) = crate::gpu_mode::fault_in_use() {
+                println!("BMLLM: TUI GPU fault hung={} why={}", crate::gpu_mode::hung(), why);
+                app.note_reply_end(if crate::gpu_mode::hung() {
+                    "(the GPU hung; the phone is resetting)"
+                } else {
+                    "(reply stopped by a GPU fault; send again to retry)"
+                });
+            }
+        }
         // UI update gap while generating: prefill phase is before the first
         // measured decode rate, decode phase afterwards.
         let ui_ns = platform.clock.now_ns();
@@ -2260,15 +2872,30 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
                 if app.stats().decode_tok_s.is_none() {
                     perf.prefill_max_gap_ns = perf.prefill_max_gap_ns.max(gap);
                 } else {
+                    // Where a long decode iteration went: the engine step, the
+                    // previous redraw, or the rest (mostly console output).
+                    #[cfg(feature = "alioth")]
+                    if gap > perf.decode_max_gap_ns && gap > 1_000_000_000 {
+                        println!(
+                            "BMLLM: TUI SLOW decode_gap_ms={} step_ms={} last_render_ms={}",
+                            gap / 1_000_000,
+                            step_ns / 1_000_000,
+                            last_render_ns / 1_000_000
+                        );
+                    }
                     perf.decode_max_gap_ns = perf.decode_max_gap_ns.max(gap);
                 }
             }
         }
         last_ui_ns = Some(ui_ns);
         let render_start = platform.clock.now_ns();
-        app.render(&mut fb);
+        render_marked(&mut app, &mut fb, &mut mid, render_start);
         let render_end = platform.clock.now_ns();
         let render_ns = render_end.saturating_sub(render_start);
+        #[cfg(feature = "alioth")]
+        {
+            last_render_ns = render_ns;
+        }
         perf.render_calls += 1;
         perf.render_ns_total = perf.render_ns_total.saturating_add(render_ns);
         let presents = app.last_present_count();
@@ -2296,6 +2923,15 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
                     cap.label, cap.rect.x, cap.rect.y, cap.rect.w, cap.rect.h
                 );
             }
+            println!(
+                "BMLLM: TUI LATENCY reason=status backend={} {}",
+                app.backend_name(),
+                mid.report()
+            );
+            #[cfg(feature = "alioth")]
+            if let Some(web) = &web {
+                web.print_address();
+            }
             println!("BMLLM: TUI STATUS END");
         }
         perf.present_calls += presents as u64;
@@ -2314,10 +2950,11 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         }
         if presents > 0 {
             if let Some(t0) = pending_input_ns.take() {
-                let latency = render_end.saturating_sub(t0);
-                perf.input_render_max_ns = perf.input_render_max_ns.max(latency);
-                perf.input_render_total_ns = perf.input_render_total_ns.saturating_add(latency);
-                perf.input_render_samples += 1;
+                perf.record_input(render_end.saturating_sub(t0));
+                if !generating_before_render {
+                    let sample = inp.fresh.and_then(|(_, _, sample)| sample);
+                    mid.drawn(t0, sample, render_end);
+                }
             }
         } else {
             pending_input_ns = None;
@@ -2362,7 +2999,9 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
             );
             perf.print_line("generation_end", recorded_tokens_total, stats.context_used);
             perf.reset_generation();
+            println!("BMLLM: TUI LATENCY reason=generation_end {}", mid.report());
         } else if !last_generating && generating_now {
+            mid.clear_counters();
             println!(
                 "BMLLM: TUI CHAT state=generating ctx={} tokens={}",
                 stats.context_used, stats.generated_tokens
@@ -2372,12 +3011,21 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         let bench_status = app.bench_debug_status();
         if bench_status != last_bench_status {
             println!("BMLLM: TUI BENCH {}", bench_status);
+            if bench_status.contains("OutOfMemoryBudget") {
+                let mut blocks = [0u64; 16];
+                let n = crate::board::heap::free_blocks(&mut blocks);
+                println!("BMLLM: TUI BENCH free blocks {:?}", &blocks[..n]);
+            }
+            if bench_status.starts_with("running") && !last_bench_status.starts_with("running") {
+                mid.clear_counters();
+            }
             if bench_status.starts_with("finished")
                 || bench_status.starts_with("failed")
                 || bench_status.starts_with("cancelled")
             {
                 perf.print_line("benchmark_end", recorded_tokens_total, stats.context_used);
                 perf.reset_generation();
+                println!("BMLLM: TUI LATENCY reason=benchmark_end {}", mid.report());
             }
             last_bench_status = bench_status;
         }
@@ -2411,6 +3059,80 @@ impl ByteSource for UsbBytes {
     }
 }
 
+/// Says in the log when the interface is slow while nothing is computed, and
+/// where the time went.
+#[cfg(feature = "alioth")]
+#[derive(Default)]
+struct IdleLoop {
+    last_ns: Option<u64>,
+    max_ns: u64,
+    slow: u32,
+    since_ns: u64,
+}
+
+#[cfg(feature = "alioth")]
+impl IdleLoop {
+    const SLOW_NS: u64 = 50_000_000;
+    const EVERY_NS: u64 = 2_000_000_000;
+
+    fn turn(&mut self, now: u64, computing: bool) {
+        if let Some(last) = self.last_ns {
+            let took = now.saturating_sub(last);
+            if took > Self::SLOW_NS {
+                self.slow += 1;
+                self.max_ns = self.max_ns.max(took);
+            }
+        }
+        self.last_ns = (!computing).then_some(now);
+        if now.saturating_sub(self.since_ns) < Self::EVERY_NS {
+            return;
+        }
+        let (tick_max, tick_total) = crate::board::take_tick_us();
+        let (waited, repairs, lost) = crate::board::usb::take_link_state();
+        if self.slow > 0 {
+            println!(
+                "BMLLM: TUI SLOW LOOP n={} max_ms={} of_ms={} tick_max_us={} tick_total_us={} usb_wait_us={} usb_repairs={} usb_lost={}",
+                self.slow,
+                self.max_ns / 1_000_000,
+                now.saturating_sub(self.since_ns) / 1_000_000,
+                tick_max,
+                tick_total,
+                waited,
+                repairs,
+                lost
+            );
+        }
+        (self.slow, self.max_ns, self.since_ns) = (0, 0, now);
+    }
+}
+
+/// Touch counters for the log: printed when they change, at most every 5 s.
+#[cfg(feature = "alioth")]
+#[derive(Default)]
+struct TouchLog {
+    last: (crate::board::touch::Counts, u64),
+    next_ns: u64,
+}
+
+#[cfg(feature = "alioth")]
+impl TouchLog {
+    fn print(&mut self, now: u64, taps: u64) {
+        let c = crate::board::touch::counts();
+        // The longest read alone changing is not worth a line.
+        let mut same = c;
+        same.longest_read_us = self.last.0.longest_read_us;
+        if now < self.next_ns || (same, taps) == self.last {
+            return;
+        }
+        self.next_ns = now.saturating_add(5_000_000_000);
+        self.last = (c, taps);
+        println!(
+            "BMLLM: TUI TOUCH down={} up={} taps={} ring_drop_moves={} ring_lost_edges={} read_errors={} read_max_us={}",
+            c.downs, c.ups, taps, c.dropped_moves, c.lost_edges, c.read_errors, c.longest_read_us
+        );
+    }
+}
+
 /// QEMU virtio-input device as an input backend. Keys are physical-keyboard
 /// origin (they hide the soft keyboard); the tablet's touches are unaffected.
 #[cfg(not(feature = "alioth"))]
@@ -2431,11 +3153,52 @@ impl InputBackend for VirtioBackend {
     }
 }
 
+/// Where and when `item` is a finger coming down or a key press. A key has no
+/// place: it is marked at the bottom of the screen.
+fn press_of(
+    item: tui::input::InputItem,
+    origin: InputOrigin,
+) -> Option<(u32, u32, Option<u64>)> {
+    match item {
+        tui::input::InputItem::Event(platform_api::InputEvent::Touch {
+            phase: platform_api::TouchPhase::Down,
+            x,
+            y,
+            t_ns,
+            ..
+        }) => Some((x, y, (origin == InputOrigin::Touchscreen).then_some(t_ns))),
+        tui::input::InputItem::Event(platform_api::InputEvent::Key { pressed: true, .. }) => {
+            Some((u32::MAX, u32::MAX, None))
+        }
+        _ => None,
+    }
+}
+
+/// Renders, with the marks of input read inside a step kept on top.
+fn render_marked(app: &mut App, fb: &mut dyn platform_api::Framebuffer, mid: &mut MidStep, now: u64) {
+    if mid.marks.is_empty() {
+        app.render(fb);
+    } else {
+        mid.marks.lift(fb);
+        app.render(fb);
+        mid.marks.put(fb, now);
+    }
+}
+
+/// Queued taps handled, each with its own redraw, before the rest of the loop.
+#[cfg(feature = "alioth")]
+const MAX_TAPS_PER_TURN: usize = 4;
+
 /// Per-iteration input bookkeeping.
 #[derive(Default)]
 struct LoopInput {
     items: usize,
     first_ns: Option<u64>,
+    /// How many of the next events had their feedback inside a step.
+    marked: usize,
+    /// The last new finger or key press: where to mark it, and the time the
+    /// touch driver stamped it.
+    fresh: Option<(u32, u32, Option<u64>)>,
     system: Option<SystemRequest>,
 }
 
@@ -2449,8 +3212,14 @@ impl LoopInput {
     ) {
         let origin = backend.origin();
         let (items, first, system) = (&mut self.items, &mut self.first_ns, &mut self.system);
+        let (marked, fresh) = (&mut self.marked, &mut self.fresh);
         backend.poll(now, &mut |item| {
             *items += 1;
+            if *marked > 0 {
+                *marked -= 1;
+            } else if let Some(at) = press_of(item, origin) {
+                *fresh = Some(at);
+            }
             if first.is_none() {
                 *first = Some(now);
             }
@@ -2491,6 +3260,8 @@ struct GenGuard {
     temp_mc: Option<i32>,
     hot: bool,
     stopped_warning: bool,
+    /// The "Slowing down to cool" banner is up.
+    braking: bool,
 }
 
 impl GenGuard {
@@ -2504,12 +3275,7 @@ impl GenGuard {
         // from its configurable pacing interval; the guard still requires a
         // fresh cool reading before admitting the next turn.
         policy.cool_down_ns = 0;
-        #[cfg(feature = "alioth")]
-        let mut guard = ThermalGuard::new(policy, sensor, clock);
-        #[cfg(not(feature = "alioth"))]
         let guard = ThermalGuard::new(policy, sensor, clock);
-        #[cfg(feature = "alioth")]
-        guard.set_state_observer(crate::board::cpufreq::set_guard_state);
         Self {
             guard,
             sensor,
@@ -2518,6 +3284,7 @@ impl GenGuard {
             temp_mc: None,
             hot: false,
             stopped_warning: false,
+            braking: false,
         }
     }
 
@@ -2553,6 +3320,13 @@ impl GenGuard {
             app.pacing_interval_ns()
                 .saturating_sub(now.saturating_sub(end))
         });
+        // As the console's chat. A stop is remembered until the next run.
+        let pacing = benchmark::thermal_guard::chat_pause_ns(
+            pacing,
+            self.stopped_warning,
+            self.temp_mc,
+            crate::thermal::CHAT_RESUME_BELOW_MC,
+        );
         let cooldown = self.guard.cooldown_remaining_ns(now);
         app.set_thermal_cooldown_at(now, pacing.max(cooldown));
     }
@@ -2564,6 +3338,8 @@ impl GenGuard {
             // `requested_ns = 0`: sensor-backed turns rely on temperature,
             // rise and sensor-loss checks plus token budget; no-sensor policy
             // still applies its own bounded envelope inside the guard.
+            #[cfg(feature = "alioth")]
+            crate::board::cpufreq::governor_run_starting();
             match self.guard.begin_at(now, requested, 0, sample) {
                 Ok(()) => {
                     self.stopped_warning = false;
@@ -2583,6 +3359,12 @@ impl GenGuard {
                 }
             }
         }
+        // The decode rate appears once the prompt has been processed.
+        crate::thermal::phase(if app.stats().decode_tok_s.is_none() {
+            crate::thermal::Phase::Prefill
+        } else {
+            crate::thermal::Phase::Decode
+        });
         if !self.guard.check_now() {
             self.stop(
                 app,
@@ -2594,12 +3376,32 @@ impl GenGuard {
                         .unwrap_or("Unknown")
                 ),
             );
+        } else if self.braking != self.guard.is_braking() {
+            self.braking = self.guard.is_braking();
+            self.show_hot_warning(app);
         }
+    }
+
+    /// Called between the layers of a step; `false` abandons the step. The
+    /// stop itself is reported by `after_step`.
+    fn between_layers(&mut self) -> bool {
+        !self.guard.is_active() || self.guard.check_now()
     }
 
     fn after_step(&mut self, app: &mut App, now: u64) {
         if !self.guard.is_active() {
             return;
+        }
+        // A stop taken inside the step.
+        if self.guard.is_halted() && !self.stopped_warning {
+            let reason = self.guard.stop_reason();
+            self.stop(
+                app,
+                format!(
+                    "generation stopped: {}",
+                    reason.map(|reason| reason.as_str()).unwrap_or("Unknown")
+                ),
+            );
         }
         if app.stats().generated_tokens > self.guard.generated_tokens() && !self.guard.note_token()
         {
@@ -2616,6 +3418,10 @@ impl GenGuard {
         }
         if !app.is_generating() {
             self.guard.end_run(now);
+            crate::thermal::phase(crate::thermal::Phase::Idle);
+            if core::mem::take(&mut self.braking) && !self.stopped_warning {
+                self.show_hot_warning(app);
+            }
             self.last_end_ns = Some(now);
             self.update_cooldown(app, now);
         }
@@ -2624,11 +3430,19 @@ impl GenGuard {
     fn stop(&mut self, app: &mut App, warning: String) {
         println!("BMLLM: TUI thermal {}", warning);
         self.stopped_warning = true;
+        self.braking = false;
         app.set_thermal_warning(Some(warning));
         app.on_action(UiAction::Cancel);
+        if let Some(reason) = self.guard.stop_reason() {
+            app.note_reply_end(&crate::thermal::stopped_line(reason));
+        }
     }
 
     fn show_hot_warning(&self, app: &mut App) {
+        if self.braking {
+            app.set_thermal_warning(Some("Slowing down to cool".into()));
+            return;
+        }
         app.set_thermal_warning(self.temp_mc.filter(|_| self.hot).map(|t| {
             format!(
                 "hot {} C (stop at {} C)",
@@ -2637,4 +3451,14 @@ impl GenGuard {
             )
         }));
     }
+}
+
+/// The heap's free blocks for the benchmark's session beside the chat's, the
+/// largest 16 MiB shorter: what the interface still allocates must not fail.
+fn free_blocks_beside_chat(out: &mut [u64]) -> usize {
+    let n = crate::board::heap::free_blocks(out);
+    if let Some(largest) = out[..n].iter_mut().max() {
+        *largest = largest.saturating_sub(16 << 20);
+    }
+    n
 }

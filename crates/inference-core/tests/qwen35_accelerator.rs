@@ -6,9 +6,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use backend_api::{
-    AcceleratorBackend, BackendError, BufferRequest, Capabilities, DeviceClass, FallbackPolicy,
-    FenceId, FenceState, GraphIo, GraphOp, OpGraph, Submission, TensorHandle, Timeout,
-    WeightRequest,
+    AcceleratorBackend, BackendError, BufferRequest, Capabilities, DeviceClass, FallbackMode,
+    FallbackPolicy, FenceId, FenceState, GraphIo, GraphOp, OpGraph, Submission, TensorHandle,
+    Timeout, WeightRequest,
 };
 use backend_scalar::Scalar;
 use inference_core::conversation::{Conversation, Recovery};
@@ -271,6 +271,39 @@ fn matrix_bytes(ty: u32, rows: usize, cols: usize, seed: u64) -> Vec<u8> {
 }
 
 fn build_synthetic_gguf(cfg: &Qwen35Config, projection_ty: u32) -> Vec<u8> {
+    build_synthetic_gguf_with(cfg, projection_ty, false, false)
+}
+
+/// Rewrites one F32 matrix entry as two, cut after `rows` rows.
+fn split_entry(entries: &mut Vec<Entry>, merged: &str, first: &str, second: &str, rows: usize) {
+    let i = entries
+        .iter()
+        .position(|e| e.name.ends_with(merged))
+        .unwrap();
+    let e = entries.remove(i);
+    let cols = e.dims[0] as usize;
+    let (head, tail) = e.data.split_at(rows * cols * 4);
+    for (k, (suffix, data)) in [(first, head), (second, tail)].into_iter().enumerate() {
+        entries.insert(
+            i + k,
+            Entry {
+                name: e.name.replace(merged, suffix),
+                dims: vec![cols as u64, (data.len() / 4 / cols) as u64],
+                ty: e.ty,
+                data: data.to_vec(),
+            },
+        );
+    }
+}
+
+/// `rotated` declares an identity `prism.hadamard.*` rotation of every
+/// quantized projection (beta/alpha stays F32: it may not be listed).
+fn build_synthetic_gguf_with(
+    cfg: &Qwen35Config,
+    projection_ty: u32,
+    split: bool,
+    rotated: bool,
+) -> Vec<u8> {
     let mut entries: Vec<Entry> = Vec::new();
     let mut seed = 100u64;
     entries.push(Entry {
@@ -520,7 +553,50 @@ fn build_synthetic_gguf(cfg: &Qwen35Config, projection_ty: u32) -> Vec<u8> {
     }
     let tokens: Vec<String> = (0..cfg.vocab_size).map(|i| format!("t{i}")).collect();
     kv_str_array(&mut kv, "tokenizer.ggml.tokens", &tokens);
-    let kv_count = 21u64;
+    let mut kv_count = 21u64;
+
+    if split {
+        split_entry(
+            &mut entries,
+            "attn_qkv_gate.weight",
+            "attn_qkv.weight",
+            "attn_gate.weight",
+            conv_channels,
+        );
+        split_entry(
+            &mut entries,
+            "ssm_beta_alpha.weight",
+            "ssm_beta.weight",
+            "ssm_alpha.weight",
+            cfg.ssm.v_heads,
+        );
+    }
+
+    if rotated {
+        for e in &mut entries {
+            if e.name.contains("ssm_beta_alpha") {
+                let (rows, cols) = (e.dims[1] as usize, e.dims[0] as usize);
+                e.ty = 0;
+                e.data = matrix_bytes(0, rows, cols, 77);
+            }
+        }
+        let names: Vec<String> = entries
+            .iter()
+            .filter(|e| e.ty == projection_ty && e.name != "token_embd.weight")
+            .map(|e| e.name.clone())
+            .collect();
+        kv_u32(&mut kv, "prism.hadamard.version", 1);
+        kv_u32(&mut kv, "prism.hadamard.block_size", 4);
+        kv_str(
+            &mut kv,
+            "prism.hadamard.transform",
+            "normalized-sylvester-walsh-hadamard",
+        );
+        kv_str(&mut kv, "prism.hadamard.axis", "input-last-dimension");
+        kv_str(&mut kv, "prism.hadamard.sign_mode", "identity");
+        kv_str_array(&mut kv, "prism.hadamard.weight_names", &names);
+        kv_count += 6;
+    }
 
     let mut offsets = Vec::new();
     let mut off = 0u64;
@@ -698,6 +774,128 @@ fn exact_f32_qwen35_projections_match_cpu_logits_and_state_bit_for_bit() {
     assert_eq!(detach.released_bytes, report.total_charged_bytes);
     assert_eq!(*charged.borrow(), 0);
     assert_eq!(control.borrow().live_bytes, 0);
+}
+
+#[test]
+fn rotated_model_with_an_accelerator_stays_on_the_cpu() {
+    let cfg = synthetic_config();
+    let bytes = build_synthetic_gguf_with(&cfg, 8, false, true);
+    let (_gguf, _, model) = load_qwen(&bytes);
+    let unrotated = build_synthetic_gguf_with(&cfg, 8, false, false);
+    let (_gu, _, unrotated) = load_qwen(&unrotated);
+    let prompt = [1u32, 2, 3, 5, 7];
+    let run = |session: &mut Session<'_, '_>| {
+        session
+            .prefill(&prompt, &Scalar, &InlinePool, &mut NoHook)
+            .unwrap();
+        let mut logits = session.logits().to_vec();
+        for tok in [3u32, 4] {
+            session
+                .decode(tok, &Scalar, &InlinePool, &mut NoHook)
+                .unwrap();
+            logits.extend_from_slice(session.logits());
+        }
+        logits
+    };
+    let expected = run(&mut Session::new(&model, opts()).unwrap());
+    assert_ne!(
+        expected,
+        run(&mut Session::new(&unrotated, opts()).unwrap()),
+        "the fixture's rotation must matter"
+    );
+
+    for fallback in [
+        FallbackPolicy::DISABLED,
+        FallbackPolicy::PER_OP_ALLOW_NUMERIC_CHANGE,
+    ] {
+        let control = Rc::new(RefCell::new(Control::default()));
+        let charged = Rc::new(RefCell::new(0u64));
+        let backend = RecordingBackend::new(mock_config(true), control.clone());
+        let config = AcceleratorConfig {
+            allow_f32_matmul: true,
+            allow_q8_0_f32_matmul: true,
+            allow_numeric_change: true,
+            fallback,
+            ..AcceleratorConfig::default()
+        };
+        let plan = Session::plan_with_accelerator(&model, &opts(), &backend, &config);
+        let prepared = plan.map(|p| p.accelerator().prepared_weight_count());
+        let mut session = Session::new(&model, opts()).unwrap();
+        let attached = session.attach_accelerator(
+            Box::new(backend),
+            config,
+            Box::new(SimpleMemory {
+                charged: charged.clone(),
+            }),
+        );
+        println!(
+            "{fallback:?}: planned weights {prepared:?}, attach {:?}",
+            attached.as_ref().map(|r| r.prepared_weights)
+        );
+        if let Ok(report) = attached {
+            assert_eq!(report.prepared_weights, 0);
+        }
+        assert_bits_equal(&run(&mut session), &expected);
+        assert_eq!(control.borrow().submitted_ops, 0);
+    }
+}
+
+#[test]
+fn split_projections_stay_on_the_cpu_and_match_merged_bit_for_bit() {
+    let cfg = synthetic_config();
+    let merged = build_synthetic_gguf(&cfg, 0);
+    let split = build_synthetic_gguf_with(&cfg, 0, true, false);
+    let (_gm, _, merged) = load_qwen(&merged);
+    let (_gs, _, split) = load_qwen(&split);
+    let prompt = [1u32, 2, 3, 5, 7];
+    let run = |session: &mut Session<'_, '_>| {
+        session
+            .prefill(&prompt, &Scalar, &InlinePool, &mut NoHook)
+            .unwrap();
+        let mut logits = vec![session.logits().to_vec()];
+        for tok in [3u32, 4] {
+            session
+                .decode(tok, &Scalar, &InlinePool, &mut NoHook)
+                .unwrap();
+            logits.push(session.logits().to_vec());
+        }
+        logits
+    };
+    let expected = run(&mut Session::new(&merged, opts()).unwrap());
+
+    let control = Rc::new(RefCell::new(Control::default()));
+    let charged = Rc::new(RefCell::new(0u64));
+    let backend = RecordingBackend::new(mock_config(false), control.clone());
+    let config = AcceleratorConfig {
+        allow_f32_matmul: true,
+        allow_numeric_change: true,
+        fallback: FallbackPolicy {
+            mode: FallbackMode::PerOp,
+            ..FallbackPolicy::DISABLED
+        },
+        ..AcceleratorConfig::default()
+    };
+    let plan = Session::plan_with_accelerator(&split, &opts(), &backend, &config).unwrap();
+    // The two split pairs of the single recurrent layer are not prepared.
+    assert_eq!(plan.accelerator().prepared_weight_count(), 12);
+    let mut accel = Session::new(&split, opts()).unwrap();
+    accel
+        .attach_accelerator(
+            Box::new(backend),
+            config,
+            Box::new(SimpleMemory {
+                charged: charged.clone(),
+            }),
+        )
+        .unwrap();
+    for (got, want) in run(&mut accel).iter().zip(&expected) {
+        assert_bits_equal(got, want);
+    }
+    assert!(control.borrow().submitted_ops > 0);
+    // Two matmul nodes of the recurrent layer are planned on the CPU.
+    let report = accel.backend_execution_report();
+    assert!(report.matmul_ops_per_backend[0] > 0);
+    assert!(report.matmul_ops_per_backend[1] > 0);
 }
 
 #[test]

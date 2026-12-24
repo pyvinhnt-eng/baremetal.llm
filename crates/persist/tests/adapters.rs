@@ -73,6 +73,8 @@ fn conversation_created_from_raw_bytes_uses_record_fields_only() {
             text: "hi".into(),
             token_ids: vec![5],
         }],
+        tokens_saved: true,
+        template_tokens: vec![],
     };
     let bytes = record.encode().unwrap();
     let decoded = ConversationRecord::decode(&bytes).unwrap();

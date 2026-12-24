@@ -150,6 +150,100 @@ impl<D: BlockDevice> FileStore for AnyFs<D> {
     }
 }
 
+/// Two volumes seen as one, read-only. A file that both have is the first's.
+#[derive(Debug)]
+pub struct Overlay<A, B> {
+    pub first: A,
+    pub second: Option<B>,
+}
+
+impl<A: FileStore, B: FileStore> Overlay<A, B> {
+    /// The answer of the first volume unless it does not have `path`.
+    fn either<R>(
+        &mut self,
+        mut a: impl FnMut(&mut A) -> Result<R, StorageError>,
+        b: impl FnOnce(&mut B) -> Result<R, StorageError>,
+    ) -> Result<R, StorageError> {
+        match (a(&mut self.first), &mut self.second) {
+            (Err(StorageError::NotFound), Some(second)) => b(second),
+            (answer, _) => answer,
+        }
+    }
+}
+
+impl<A: FileStore, B: FileStore> FileStore for Overlay<A, B> {
+    fn info(&mut self) -> StoreInfo {
+        let first = self.first.info();
+        let second = self.second.as_mut().map(|s| s.info());
+        let add = |a: Option<u64>, b: Option<Option<u64>>| match b {
+            Some(b) => a?.checked_add(b?),
+            None => a,
+        };
+        StoreInfo {
+            total_bytes: add(first.total_bytes, second.map(|s| s.total_bytes)),
+            free_bytes: add(first.free_bytes, second.map(|s| s.free_bytes)),
+            read_only: true,
+        }
+    }
+
+    fn list(&mut self, dir: &str) -> Result<Vec<DirEntry>, StorageError> {
+        let mut all = match self.first.list(dir) {
+            Err(StorageError::NotFound) if self.second.is_some() => None,
+            other => Some(other?),
+        };
+        let more = match self.second.as_mut().map(|s| s.list(dir)) {
+            None | Some(Err(StorageError::NotFound)) => None,
+            Some(other) => Some(other?),
+        };
+        for entry in more.into_iter().flatten() {
+            let all = all.get_or_insert_with(Vec::new);
+            // Both file systems ignore the case of a name.
+            if !all.iter().any(|e| e.name.eq_ignore_ascii_case(&entry.name)) {
+                all.try_reserve(1)
+                    .map_err(|_| StorageError::QuotaExceeded)?;
+                all.push(entry);
+            }
+        }
+        all.ok_or(StorageError::NotFound)
+    }
+
+    fn size(&mut self, path: &str) -> Result<u64, StorageError> {
+        self.either(|a| a.size(path), |b| b.size(path))
+    }
+
+    fn read_at(&mut self, path: &str, offset: u64, buf: &mut [u8]) -> Result<usize, StorageError> {
+        match (self.first.read_at(path, offset, buf), &mut self.second) {
+            (Err(StorageError::NotFound), Some(second)) => second.read_at(path, offset, buf),
+            (answer, _) => answer,
+        }
+    }
+
+    fn write_atomic(&mut self, _path: &str, _data: &[u8]) -> Result<(), StorageError> {
+        Err(StorageError::ReadOnly)
+    }
+
+    fn remove(&mut self, _path: &str) -> Result<(), StorageError> {
+        Err(StorageError::ReadOnly)
+    }
+
+    fn create_dir_all(&mut self, _dir: &str) -> Result<(), StorageError> {
+        Err(StorageError::ReadOnly)
+    }
+
+    fn io_stats(&self) -> Option<IoStats> {
+        let second = self.second.as_ref().and_then(|s| s.io_stats());
+        match (self.first.io_stats(), second) {
+            (Some(a), Some(b)) => Some(a.saturating_add(b)),
+            (a, b) => a.or(b),
+        }
+    }
+
+    fn refresh(&mut self) -> Result<(), StorageError> {
+        self.first.refresh()?;
+        self.second.as_mut().map_or(Ok(()), |s| s.refresh())
+    }
+}
+
 /// True when sector 0 carries a FAT32 BPB signature (`"FAT32   "` at offset
 /// 82 and `0x55AA` at 510). Does not validate the rest of the BPB.
 pub fn fat32_probe(sector0: &[u8]) -> bool {
@@ -209,6 +303,99 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn an_overlay_shows_both_volumes_and_prefers_the_first() {
+        let dir = temp_dir("overlay");
+        let image = |name: &str, files: &[(&str, &[u8])]| {
+            let list = files
+                .iter()
+                .enumerate()
+                .map(|(i, (guest, data))| {
+                    let host = dir.join(format!("{name}{i}"));
+                    fs::write(&host, data).unwrap();
+                    (host, guest.to_string())
+                })
+                .collect::<Vec<_>>();
+            let raw = dir.join(name);
+            mkdisk::build_image(&raw, Some(40), &list).unwrap();
+            fs::read(raw).unwrap()
+        };
+        let mut a = image(
+            "a",
+            &[("models/one.gguf", b"one"), ("models/both.gguf", b"A")],
+        );
+        let mut b = image(
+            "b",
+            &[
+                ("models/two.gguf", b"two"),
+                ("models/both.gguf", b"BB"),
+                ("extra/x.bin", b"x"),
+            ],
+        );
+        let mount = |bytes| mount_auto(MemBlockDevice::new(bytes, 512)).unwrap();
+        let mut s = Overlay {
+            first: mount(&mut a),
+            second: Some(mount(&mut b)),
+        };
+        let mut names: Vec<_> = s
+            .list("models")
+            .unwrap()
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+        names.sort();
+        assert_eq!(names, ["both.gguf", "one.gguf", "two.gguf"]);
+        assert_eq!(s.list("extra").unwrap().len(), 1);
+        assert_eq!(s.list("none").unwrap_err(), StorageError::NotFound);
+        assert_eq!(s.read_all("models/one.gguf").unwrap(), b"one");
+        assert_eq!(s.read_all("models/two.gguf").unwrap(), b"two");
+        assert_eq!(s.read_all("models/both.gguf").unwrap(), b"A");
+        assert_eq!(s.size("models/three.gguf"), Err(StorageError::NotFound));
+        assert_eq!(s.write_atomic("n", b"x"), Err(StorageError::ReadOnly));
+        assert_eq!(s.remove("models/two.gguf"), Err(StorageError::ReadOnly));
+        s.refresh().unwrap();
+        // A damaged first volume is an error, not a reason to look further.
+        let mut s = Overlay {
+            first: Broken,
+            second: s.second,
+        };
+        assert!(matches!(
+            s.size("models/two.gguf"),
+            Err(StorageError::Corrupt(_))
+        ));
+        assert!(matches!(s.list("models"), Err(StorageError::Corrupt(_))));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    struct Broken;
+    impl FileStore for Broken {
+        fn info(&mut self) -> StoreInfo {
+            StoreInfo {
+                total_bytes: None,
+                free_bytes: None,
+                read_only: true,
+            }
+        }
+        fn list(&mut self, _: &str) -> Result<Vec<DirEntry>, StorageError> {
+            Err(StorageError::Corrupt("test"))
+        }
+        fn size(&mut self, _: &str) -> Result<u64, StorageError> {
+            Err(StorageError::Corrupt("test"))
+        }
+        fn read_at(&mut self, _: &str, _: u64, _: &mut [u8]) -> Result<usize, StorageError> {
+            Err(StorageError::Corrupt("test"))
+        }
+        fn write_atomic(&mut self, _: &str, _: &[u8]) -> Result<(), StorageError> {
+            Err(StorageError::ReadOnly)
+        }
+        fn remove(&mut self, _: &str) -> Result<(), StorageError> {
+            Err(StorageError::ReadOnly)
+        }
+        fn create_dir_all(&mut self, _: &str) -> Result<(), StorageError> {
+            Err(StorageError::ReadOnly)
+        }
     }
 
     #[test]

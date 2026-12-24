@@ -1,0 +1,31 @@
+Explain how a heat pipe works.
+BMLLM: THERMAL ok mode=chat state=Ok reason=StartOk no_sensor_policy=refuse temp=39900
+bot> A **heat pipe** is a passive heat transfer device that transfers thermal energy from a hot source to a cold sink. It operates on the principle of **conduction** (heat transfer through direct contact) and **convection** (heat transfer via fluid movement), making it highly efficient at moving heat between two points, even without external power.
+
+Here is a step-by-step explanation of how it works:
+
+### 1. The Core Components
+A heat pipe consists of three main parts:
+*   **The Cap**: A sealed end
+BMLLM: THERMAL BRAKE event=engaged temp=48800 row_cap=0 row=2/2/2 MHz=518/940/1075
+(slowing down to cool)
+ that holds the
+BMLLM: THERMAL BRAKE event=confirmed temp=46900 row_cap=0 row=0/0/0 MHz=288/710/844
+ heat source (the hot side).
+*   **The Wires**: Thin, flexible metal tubes that connect the cap to the cold sink
+BMLLM: THERMAL BRAKE event=recovering temp=45700 row_cap=0 row=0/0/0 MHz=288/710/844
+.
+*   **The Fluid**: A liquid (usually mercury or a mixture of mercury and alcohol) that flows between the wires.
+
+### 2. The Working Mechanism: The "Loop"
+The heat pipe functions as a closed loop. As heat flows from the hot side to the cold side, it travels through the fluid, and the fluid flows back to the hot side. This creates a continuous path for heat to move.
+
+### 3. The Step-by-Step Process
+
+**Step 1: Heat Transfer from the Hot Side**
+The
+BMLLM: THERMAL summary mode=chat last=46900 min=39900 max=50400 samples=27 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: THERMAL brakes mode=chat count=1
+BMLLM: CHAT turn prompt=20 reply=256 stop=limit prefill_tok_s=55.13 decode_tok_s=14.63 ttft_ms=365.796 ctx=278/2048 think=0 replay=0
+BMLLM: PROFILE mode=chat label="Physical bare metal (unvalidated thermal)" {"enabled":true,"compiled_in":true,"boot_ns":110067064791,"fs_mount_ns":270294583,"model_discovery_ns":null,"model_load_ns":10748124011,"model_load_bytes":547308096,"storage_bytes_per_s":55032302.3458909,"tokenization_ns":212604,"tokenization_tokens":20,"prefill_ns":362774115,"prefill_tokens":20,"prompt_tok_s":55.13072507943407,"ttft_ns":365795781,"ttft_ms":365.795781,"decode_ns":17425930469,"decode_tokens":255,"decode_tok_s":14.63336494161011,"layer_ns":[544042384,560207453,550560775,393661153,472116206,550890566,471492292,393848015,553764229,470961721,471076231,423396164,473930928,471708545,553150935,391299118,472398844,550083708,470958853,392436517,551122283,549723080,548595097,6453412504],"layer_calls":[257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257,257],"peak_heap_bytes":662797652,"kv_cache_bytes":70533120,"kv_cache_used_tokens":278,"kv_cache_capacity_tokens":2048,"kv_cache_used_permille":135,"alloc_failures":0}
+you> 

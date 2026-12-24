@@ -1893,3 +1893,33 @@ fn llama_paged_planned_region_bound_equals_largest_charged_tile() {
     );
     assert_eq!(largest_charged, 1024);
 }
+
+/// `bytes` with `prism.hadamard.version = 1` inserted as the first metadata
+/// entry, padded to 64 bytes so tensor data stays aligned.
+fn declare_rotation(bytes: &[u8]) -> Vec<u8> {
+    let mut extra = Vec::new();
+    kv_u32(&mut extra, "prism.hadamard.version", 1);
+    kv_str(&mut extra, "x.pad", "p");
+    assert_eq!(extra.len() % 32, 0);
+    let count = u64::from_le_bytes(bytes[16..24].try_into().unwrap()) + 2;
+    let mut out = bytes[..16].to_vec();
+    out.extend_from_slice(&count.to_le_bytes());
+    out.extend_from_slice(&extra);
+    out.extend_from_slice(&bytes[24..]);
+    out
+}
+
+#[test]
+fn rotation_metadata_on_llama_is_refused_resident_and_paged() {
+    let bytes = build_llama();
+    let gguf = model_format::Gguf::parse(&bytes, &model_format::Limits::default()).unwrap();
+    assert!(Model::load(&gguf).is_ok());
+    let rotated = declare_rotation(&bytes);
+    let gguf = model_format::Gguf::parse(&rotated, &model_format::Limits::default()).unwrap();
+    let want = "prism.hadamard: unsupported architecture";
+    let resident = Model::load(&gguf).map(|_| ()).unwrap_err();
+    assert!(format!("{resident:?}").contains(want), "{resident:?}");
+    let mut provider = open_provider(&rotated, 1 << 20, 4096);
+    let paged = Model::load_paged(&mut provider).map(|_| ()).unwrap_err();
+    assert!(format!("{paged:?}").contains(want), "{paged:?}");
+}

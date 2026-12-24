@@ -231,9 +231,9 @@ Agent C's fix merged; `input-drivers::VirtioInput` is used again.
 
 | # | Item / block | Invariant / bounds |
 |---|---|---|
-| A74 | `wfe` asm | Event wait, no memory operands; not `nomem` (compiler barrier) so the EPOCH re-check after a wake is not hoisted (audit H14-8). |
-| A75 | `dsb ish; sev` asm | `dsb ish` makes the EPOCH publication visible to all PEs before SEV wakes them (SEV is not a barrier; audit H14-8). Not `nomem`. |
-| A76 | `secondary_main` `&*job` deref | Job published with Release before epoch increment; core 0 waits `done==n_tasks` (Acquire) and all idle bits (Acquire) before returning/dropping stack job; `'static` cast erases stack lifetime only; index checked `< n`. |
+| A74 | `wfe` asm | Event wait, no memory operands; not `nomem` (compiler barrier) so the submission re-check after a wake is not hoisted (audit H14-8). |
+| A75 | `dsb ish; sev` asm | `dsb ish` makes the submission visible to all PEs before SEV wakes them (SEV is not a barrier; audit H14-8). Not `nomem`. |
+| A76 | `job_loop` `&*job` deref | Only a participant of the polled submission (epoch and participant mask are one word, `crates/worker-sync`). Job stored with Release before the submission; the caller waits `done==n_tasks` and the acknowledgement of every participant (Acquire) before returning; a timed-out wait panics, and the kernel aborts without unwinding (`compile_error!` otherwise), so the frame stays; `'static` cast erases stack lifetime only; index checked `< n`. |
 
 ### `platform/alioth/src/board.rs`
 
@@ -595,6 +595,8 @@ adjacent `// SAFETY:` comment. Line numbers are at commit 972dadb.
 | P20-U13 | `platform/android/src/npu/ounpu_ffi.rs` (feature `npu`, Android only) | `dlopen`/`dlsym`/`dlclose`, 12 transmuted C ABI v1 function pointers, tensor create/copy/execute/destroy | Null checks on every handle/symbol; `size_of` check before each transmute; compile-time layout asserts for `OunpuRuntimeOptions` (32 B) and `OunpuOperation` (96 B); runtime destroyed before libraries close; error messages capped at 16 KiB (P20-A-03); zero handles on success rejected (P20-A-04). Never linked into bare metal (contract 11). |
 | P20-U14 | `crates/tui/src/model_host.rs` `pub unsafe fn ModelSlot::with_owner` and its kernel caller `kernel/src/tui_mode.rs` | ties engine/bench borrows to a heap-pinned owner | Field order drops engine, bench, then owner; owner is `Box<PinnedModel>` whose `model` drops before `bytes`; no accessor moves a box out. |
 | P20-U15 | `platform/qemu-virt/src/heap.rs` `free_summary` `read_link` | reads free-list next pointers | Called only under the heap spinlock via `with_state`; chunks are 16-byte aligned, ≥ 16 B, written by `small_free`. |
+| P27-U1 | `kernel/src/gpu_mode.rs` `Owned`, `loaded`, `unload`, the slice `pin` in `load_into`; its callers in `kernel/src/tui_mode.rs` | lets the GPU's model be freed | The bytes are in `Kept`, never resized, last field of `GpuModel`, so dropped after model, backend and GGUF. The box is made with `Box::into_raw` and taken back once, by `unload`, which refuses while an `InUse` exists. The TUI's slot owns an `InUse` that is dropped after engine and benchmark runner; the App drops the slot before it selects. The console modes never call `unload`. |
+| P27-U2 | `platform/alioth/src/usb/mod.rs` `NET_RX`, `NET_TX`; `usb/dwc3.rs` `dma_read_bytes`, `dma_write_bytes` in words | frame queues of the USB network card; faster copies of uncached memory | The statics are borrowed once, in the boot-time `init`, and only the driver has them, behind its lock. Word accesses only where the offset is a multiple of 8 in a pool that starts on a page; the same bounds as the byte accesses. |
 | P20-U16 | test-only `GlobalAlloc` wrappers: `crates/exec-graph/tests/zero_alloc.rs`, `crates/inference-core/tests/qwen35_zero_alloc.rs`, `crates/paged-weights/tests/alloc.rs`, `crates/tokenizer/tests/alloc_bounds.rs` | forward to `System` | Unchanged layout/pointer/size forwarded; only atomics updated or null injected. |
 
 ## Phase 21 Q3 — `backend-aarch64` K-quant kernels
@@ -635,3 +637,70 @@ carry adjacent `// SAFETY:` comments; runtime dispatch checks `features.neon`
 
 No unsafe code was added for the transport state machine, the quarantine depot,
 the governor, backend provenance or the prepared-region adapters.
+
+## Phase 26: `crates/kgsl` (used by `tools/kgsl-run` and `bmllm --gpu` on Android)
+
+| ID | Item | Operation | Why it is sound |
+|---|---|---|---|
+| P26-KR1 | `crates/kgsl/src/device.rs` `call`, `extern` block | `ioctl` with a `#[repr(C)]` argument | The request encodes `size_of::<T>()`; each struct size is checked at compile time; pointed-to data outlives the call. |
+| P26-KR2 | `crates/kgsl/src/device.rs` `Bo::new` | `mmap` of a KGSL object | The kernel picks the address; failure is checked; the mapping is unmapped only by P26-KR6. |
+| P26-KR3 | `crates/kgsl/src/device.rs` `Bo::words`, `Bo::copy_out`, `Bo::atomic` | slice over, bulk copy from, and atomic poll of, the mapping | Bounds are asserted; `&mut self` makes the slice unique; the slice and the copy are used only while no submission runs (`Device` refuses otherwise), after cache flush and either uncached or I/O-coherent memory; during a submission the CPU only loads the marker word atomically. |
+| P26-KR4 | `crates/kgsl/src/device.rs` `Device::open` | volatile read of the device info the kernel wrote | A live local of the right type. |
+| P26-KR5 | `crates/kgsl/src/device.rs` `unsafe impl Send for Bo` | a raw pointer moved between threads | The mapping is process-wide and unmapped only by P26-KR6, which needs `&mut Device`; writes go through `&mut Device`. |
+| P26-KR6 | `crates/kgsl/src/device.rs` `Device::free` | `munmap` of a buffer's mapping before the free ioctl | Refused while a submission may run; the exact mapping of `Bo::new`; `&mut self` means no slice of it is borrowed; the `Bo` is emptied so no access follows. |
+| P26-GM1 | `platform/hosted/src/gpu.rs` `Mapping::new`, `drop`, `extern` block | `mmap`/`munmap` of the model file (`--gpu` only) | The kernel picks the address; failure is checked; unmapped only on drop. |
+| P26-GM2 | `platform/hosted/src/gpu.rs` `Mapping::deref`, `deref_mut` | slices over the mapping | Length is the mapped length; private writable mapping, `&mut self` for the mutable slice; the file must not change while mapped. |
+| P26-GM3 | `platform/hosted/src/gpu.rs` `drop_pages` | `madvise(MADV_DONTNEED)` | Only whole pages inside an unwritten file mapping (the slice is checked to lie in it): the next access reads the same bytes. |
+| P26-AF1 | `platform/hosted/src/affinity.rs` `set_mask`, `extern` block | `sched_setaffinity` on the calling thread | The bionic/glibc declaration; a live 128-byte, 8-aligned mask whose size is passed; the call only reads it. |
+
+## Phase 26E review of the Phase 24 and 25 additions
+
+These were merged without a review record and reviewed afterwards, on the
+merged code: bounds, alignment, aliasing, asm operands and options, and the
+safe callers. No out-of-bounds, alignment or asm-operand fault was found. Two
+safe APIs did not enforce what their unsafe code needs (R26-G1, R26-G2); see
+below for what has since been closed. `drivers/sm8250/src/geni_spi.rs` was not reviewed.
+
+| ID | Item | Operation | Why it is sound |
+|---|---|---|---|
+| R26-U1 | `backends/aarch64/src/neon.rs` `ld_u8x8`, `ld_u16`, `ld_u32` reads in `decode_qk_scales`, `q8k_bsum_pairs`; F16, F32 tail and Q8_0 scale reads | `LD1 .8b`, `LDRH`, `LDR` asm (`pure, readonly, nostack`) replacing byte loads | Same bytes as before: two per f16 (`off + 2 <= row.len()`), four per f32 tail, 12 scale bytes, `o + 4 <= 292`. Unaligned `LDRH`/`LDR` need Normal memory with SCTLR.A clear, as `ld_u32` already did. |
+| R26-U2 | `neon.rs` `dot_neon`, `load_f16x4`, `drive!`; `pub(crate)` on existing loads and stores | Register-only NEON; four halves from a local array; row/token tiling over kernel pointers | `load_f16x4` reads inside `[u16; 4]`. `drive!` asserts `xq` and `out` lengths, takes pointers only from checked slices (`w.row`, `xq[..]`) and writes `out` by checked index. It must expand inside an `unsafe fn` that guarantees features and weight type. |
+| R26-U3 | `backends/aarch64/src/ternary.rs` kernels (`sources`, `scales`, `reduce`, `unpack`, interleaved, tiled, stage) | NEON loads from weight and activation rows | `WeightMatrix::new` fixes the row length (`cols / 256` blocks, `cols` a multiple of 256). Block reads end by byte 54 of a weight block and by byte 260 of a 292-byte activation block. Row and token pointers come from checked slices; `R <= 4`; the tiled kernel takes at most `TILE` tokens. `run_stage` asserts 4 rows and 4 activation rows. |
+| R26-U4 | `ternary.rs` `opaque!` and the unpack barrier | Comment-only asm | `opaque!`: one `inout(vreg)` operand, `pure, nomem`. The barrier takes the trit buffer's address with `readonly` and is not `pure`, so the stores stay. |
+| R26-U5 | `backends/aarch64/src/kquant_low.rs` `by_lane`, `q3_scales`, `q3_weight`, Q3_K and Q2_K kernels | NEON loads; `ST1` into local arrays | Q3_K block reads end by 110, Q2_K by 84, activation reads by 292. `q3_scales` writes 32 bytes of `[u32; 8]`; the lane stores write 8 f32 of `[f32; 8]`, f32 aligned. Entered through `drive!` (R26-U2). |
+| R26-U6 | `backends/aarch64/src/lib.rs` `low_bit_matmul` and its two callers | Calls the kernels above by `w.ty()` | Under `neon()`; `dotprod()` implies `neon()`. `matvec` and `matmul` assert activation, row and output lengths first. |
+| R26-U7 | `backends/aarch64/src/tq1_bench.rs` `matmul`, `stage`, `q3k`, `run_q3k`, `run` | `unsafe fn` wrappers around the kernels | Build the matrix with the right type from an exactly sized slice; slices are length-checked. A token count large enough to wrap the length products ends in a slice panic, not an out-of-bounds access. `dotprod` is the caller's contract (R26-G1). |
+| R26-U8 | `backends/aarch64/src/tests.rs` `TQ1_0` parity calls | Test-only kernel calls | `dotprod` cases are skipped unless detected. |
+| R26-U9 | `kernel/src/perf_probe.rs` `pmu_start`, `pmu_read` | `MSR`/`MRS` of the PMU, `ISB` | EL1 counter registers of the calling core; no memory operands, so `nomem, nostack` hold. Counter values are measurements only. `run_tq1` passes the detected `dotprod`. |
+| R26-U10 | `platform/alioth/src/cpufreq.rs` `GOVERNOR` | `&mut` to a `static mut` in `on_tick` | Only the boot core unmasks IRQs and they do not nest; other code sets the atomic restart flag. |
+| R26-U11 | `platform/alioth/src/ufs_dsu.rs` `EXTENTS`, `EXTRA`, `CANDIDATE` | `static mut` extent tables | `find` takes `&mut` to both, only while `FOUND` is `None`. `with_store` takes `&` to `EXTENTS` only after `FOUND` is set, and `count` comes from `map_extents`, which bounds it by the table size. Re-entry is refused (R26-G2). |
+
+Open gaps:
+
+* **R26-G1, closed for `tq1_bench`.** `matmul`, `stage`, `q3k`, `run_q3k` and
+  `run` are `unsafe fn`: `dotprod` may be true only on a core that has
+  `FEAT_DotProd`. The callers are `kernel/src/perf_probe.rs`, which passes the
+  detected value to the boot core and the pool, and the `tq1_bench` example,
+  which detects it on the host.
+* **R26-G1, still open for `Aarch64::new`.** It is a safe `const fn` that trusts
+  a `CpuFeatures`, a plain public struct. A forged `neon`, `dotprod` or `fp16`
+  reaches the matching instructions from safe code. It has 86 call sites in 47
+  files, tests included, so it is not changed here. Closing it takes one of:
+  (a) `Aarch64::new` becomes `unsafe fn` and every call states where the
+  features came from; (b) `CpuFeatures` gets private fields, built only by the
+  detection code (`platform-hosted`, `platform-qemu-virt`, alioth, Android)
+  through an `unsafe` constructor, and tests use that constructor. (b) keeps
+  `Aarch64::new` and its callers safe and puts the `unsafe` where detection
+  happens.
+* **R26-G2, closed.** `ufs_dsu::with_store` takes an `AtomicBool` before it
+  makes any reference to its statics and releases it from a drop guard, so a
+  nested call returns `Err`. Tested on the host (`ufs_dsu::tests`).
+
+## Added on 2026-12-24 (USB resume and network)
+
+Reviewed by reading each site; no external audit.
+
+| Site | Invariant |
+|---|---|
+| `platform/alioth/src/usb/dwc3.rs`: 64-bit reads and writes of the DMA pool | Only at offsets that are multiples of 8 in a page-aligned pool; the length is the caller's slice, inside the pool. |
+| `platform/alioth/src/usb/mod.rs`: `LOG_BUFFER`, `NET_RX`, `NET_TX` | Borrowed once, by `init`, which has one caller, in `boot.rs`; the driver then owns them and is used under `LOCK`. |

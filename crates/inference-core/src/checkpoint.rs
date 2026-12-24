@@ -53,8 +53,15 @@ pub enum CheckpointAdmission {
 /// Exact Qwen3.5 checkpoint geometry computed from the model's validated
 /// configuration without allocating. Returns `{0, 0}` for Llama.
 pub fn plan(model: &Model<'_>) -> CheckpointPlan {
-    let Arch::Qwen35(w) = &model.arch else {
-        return CheckpointPlan::default();
+    let w = match &model.arch {
+        Arch::Qwen35(w) => w,
+        Arch::Lfm3(w) => {
+            return CheckpointPlan {
+                recurrent_bytes: 0,
+                conv_bytes: w.conv_state_bytes(),
+            }
+        }
+        Arch::Llama(_) | Arch::GraniteMoe(_) => return CheckpointPlan::default(),
     };
     let cfg = &w.cfg;
     let rec_layers = cfg
@@ -367,7 +374,7 @@ impl<'m, 'a> Session<'m, 'a> {
     /// True when this session has non-truncatable recurrent/conv state
     /// (Qwen3.5).
     pub(crate) fn has_recurrent_state(&self) -> bool {
-        matches!(self.state, SessionState::Qwen35(_))
+        matches!(self.state, SessionState::Qwen35(_) | SessionState::Lfm3(_))
     }
 
     /// Copies the Qwen3.5 recurrent + conv state into the caller's buffers.
@@ -375,6 +382,7 @@ impl<'m, 'a> Session<'m, 'a> {
     pub(crate) fn snapshot_recurrent_state(&self, rec: &mut [f32], conv: &mut [f32]) -> bool {
         match &self.state {
             SessionState::Qwen35(q) => q.snapshot_recurrent(rec, conv),
+            SessionState::Lfm3(s) => rec.is_empty() && s.snapshot(conv),
             SessionState::Llama(_) => false,
         }
     }
@@ -400,6 +408,13 @@ impl<'m, 'a> Session<'m, 'a> {
                 }
                 self.pos = pos;
                 true
+            }
+            SessionState::Lfm3(s) => {
+                let done = rec.is_empty() && s.restore(conv);
+                if done {
+                    self.pos = pos;
+                }
+                done
             }
             SessionState::Llama(_) => false,
         }

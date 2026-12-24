@@ -1,0 +1,19 @@
+repack: q4_0x4 0 tensors, 0 bytes, 32 ms; q8_0x4 0 tensors, 0 bytes, 13 ms
+gpu: 75 matrices, 1090286976 bytes of GPU weights (t2), GPU rows 60 % at prefill and 90 % at decode; 577228032 bytes of the file left to the GPU, 288588096 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+affinity: cores [4, 5, 6, 7], 4 workers
+[220, 220, 318, 220, 220, 11, 378, 220, 11, 11, 82, 378, 68, 470, 391, 62, 318, 348, 11, 11, 82, 220, 11, 220]
+backend: a650-kgsl+cpu
+workers: 4
+kv_type: f32
+prefill: 55.31 tok/s (65 tokens in 1175.153 ms)
+decode: 8.50 tok/s (23 tokens in 2704.851 ms)
+ttft: 1175.772 ms
+memory: kv_cache=32563200 B scratch=25928620 B session_total=58491820 B weights=1936480128 B
+memory_ledger: weights=1936480128 B tokenizer=17145630 B metadata=2042995 B kv-cache=3145728 B recurrent-state=28311552 B conv-history=1105920 B scratch=25928620 B live=2014160573 B peak=2014160573 B
+generated_tokens: 24
+gpu: calls=1875 cpu_calls=0 submissions=1875 gpu_ms=1977.4 checked_words=0 off=false
+gpu-time: repack_ms=5.2 write_ms=5.3 submit_ms=1977.4 read_ms=20.6 sibling_ms=0.0 heat_ms=3.7 other_ms=0.0 between_calls_ms=2996.5 gpu_busy_ms=1882.5
+gpu-fallback: phase=decode type=F16 reason="no GPU kernel for this type" cpu_calls=414 shapes=1
+gpu-fallback: phase=decode type=Q3_K reason="not a matrix the model offers for upload" cpu_calls=89424 shapes=1
+gpu-fallback: phase=prefill type=F16 reason="no GPU kernel for this type" cpu_calls=90 shapes=1
+gpu-fallback: phase=prefill type=Q3_K reason="not a matrix the model offers for upload" cpu_calls=3888 shapes=1

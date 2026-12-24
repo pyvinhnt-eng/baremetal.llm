@@ -47,9 +47,16 @@ fn ufs_read(off: usize) -> u32 {
 /// Prints the snapshot. Read-only.
 pub fn dump() {
     for (name, off) in REGS {
-        crate::uart::print(format_args!("BMLLM: ufs-state {}=0x{:08x}\n", name, ufs_read(off)));
+        crate::uart::print(format_args!(
+            "BMLLM: ufs-state {}=0x{:08x}\n",
+            name,
+            ufs_read(off)
+        ));
     }
-    crate::uart::print(format_args!("BMLLM: ufs-state UTMRLRSR=0x{:08x}\n", ufs_read(UTMRLRSR)));
+    crate::uart::print(format_args!(
+        "BMLLM: ufs-state UTMRLRSR=0x{:08x}\n",
+        ufs_read(UTMRLRSR)
+    ));
 
     let cr0 = smmu_read(0x0);
     let idr0 = smmu_read(0x20);
@@ -88,7 +95,10 @@ pub fn dump() {
             ));
         }
     }
-    crate::uart::print(format_args!("BMLLM: ufs-state smmu smr-matches={}\n", matched));
+    crate::uart::print(format_args!(
+        "BMLLM: ufs-state smmu smr-matches={}\n",
+        matched
+    ));
     context_banks();
 }
 

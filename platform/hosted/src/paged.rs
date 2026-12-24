@@ -223,6 +223,9 @@ impl Backend for PagedBackend<'_> {
         });
     }
 
+    fn lost(&self) -> bool {
+        self.inner.lost()
+    }
     fn quantize_row_q8_0(&self, x: &[f32], out: &mut [u8]) {
         self.inner.quantize_row_q8_0(x, out)
     }

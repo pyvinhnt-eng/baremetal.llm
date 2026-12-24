@@ -1,0 +1,7 @@
+<|im_start|>user
+What is the capital of France? Answer in one word.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+

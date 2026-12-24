@@ -14,16 +14,158 @@
 //! from `new_guard` and use `admit` each turn to enforce cooldown across turns.
 
 use crate::board::KernelPlatform;
-use benchmark::thermal_guard::{policy_for_bootargs, ThermalGuard, ThermalState};
+use alloc::format;
+use alloc::string::String;
+#[cfg(feature = "alioth")]
+pub use benchmark::governor::Phase;
+use benchmark::thermal_guard::{
+    policy_for_bootargs, ThermalGuard, ThermalPolicy, ThermalReason, ThermalState,
+};
 use core::fmt;
+use platform_api::Clock;
+
+/// Host stand-in so callers need no `cfg` of their own.
+#[cfg(not(feature = "alioth"))]
+#[derive(Clone, Copy)]
+pub enum Phase {
+    Idle,
+    Prefill,
+    Decode,
+    Sustained,
+    Loading,
+}
+
+/// Tells the CPU governor what the running mode is doing.
+pub fn phase(phase: Phase) {
+    #[cfg(feature = "alioth-gpu-infer")]
+    if matches!(phase, Phase::Idle) {
+        crate::gpu_mode::rest();
+    }
+    #[cfg(feature = "alioth")]
+    crate::board::cpufreq::set_phase(phase);
+    #[cfg(not(feature = "alioth"))]
+    let _ = phase;
+}
+
+/// Marks model loading until dropped, so that every way out of a load,
+/// errors included, returns the governor to idle.
+#[must_use = "dropping the marker ends the loading phase"]
+pub struct Loading(());
+
+pub fn loading() -> Loading {
+    phase(Phase::Loading);
+    Loading(())
+}
+
+impl Drop for Loading {
+    fn drop(&mut self) {
+        phase(Phase::Idle);
+    }
+}
+
+/// Connects a guard to the platform clock guard. With `bmllm.brake=on` or
+/// `bmllm.governor=on` it also opts in to braking on a rapid rise and traces
+/// the run; otherwise a rapid rise stops.
+#[cfg(feature = "alioth")]
+pub fn connect_clocks(guard: &mut ThermalGuard<'_>) {
+    use crate::board::cpufreq;
+    guard.set_state_observer(cpufreq::set_guard_state);
+    if cpufreq::brake_on() {
+        guard.set_trace_hook(trace);
+        guard.set_brake_hooks(benchmark::brake::BrakeHooks {
+            readback: cpufreq::brake_readback,
+            set_row_cap: cpufreq::set_brake_cap,
+            event: brake_event,
+            limits: benchmark::brake::BrakeLimits::FAST,
+        });
+    }
+}
+
+/// At most one line a second, printed by the running mode between steps.
+#[cfg(feature = "alioth")]
+fn trace(sample: benchmark::thermal_guard::TraceSample) {
+    let [(r0, m0), (r1, m1), (r2, m2)] = crate::board::cpufreq::cluster_clocks();
+    println!();
+    println!(
+        "BMLLM: THERMAL TRACE ms={} temp={} state={} tok={} row={}/{}/{} MHz={}/{}/{}",
+        sample.elapsed_ns / 1_000_000,
+        sample.temp_mc,
+        sample.state.as_str(),
+        sample.tokens,
+        r0,
+        r1,
+        r2,
+        m0,
+        m1,
+        m2
+    );
+}
+
+/// At most four lines per brake and `BRAKE_MAX_PER_RUN` brakes per run.
+#[cfg(feature = "alioth")]
+fn brake_event(event: benchmark::brake::BrakeEvent) {
+    use benchmark::brake::{BrakeEventKind, NO_CAP};
+    let kind = match event.kind {
+        BrakeEventKind::Engaged => "engaged",
+        BrakeEventKind::Confirmed => "confirmed",
+        BrakeEventKind::Recovering => "recovering",
+        BrakeEventKind::Released => "released",
+    };
+    let [(r0, m0), (r1, m1), (r2, m2)] = crate::board::cpufreq::cluster_clocks();
+    println!();
+    println!(
+        "BMLLM: THERMAL BRAKE event={} temp={} row_cap={} row={}/{}/{} MHz={}/{}/{}",
+        kind,
+        event.temp_mc,
+        Temp((event.row_cap != NO_CAP).then_some(event.row_cap as i32)),
+        r0,
+        r1,
+        r2,
+        m0,
+        m1,
+        m2
+    );
+    if event.kind == BrakeEventKind::Engaged {
+        println!("(slowing down to cool)");
+    }
+}
 
 pub fn new_guard(platform: &KernelPlatform) -> ThermalGuard<'_> {
-    let policy = policy_for_bootargs(platform.bootargs());
+    guard_with(platform, policy_for_bootargs(platform.bootargs()))
+}
+
+/// Below this a chat takes the next message without the pause after a reply
+/// (the owner's decision, 2026-12-23). Measurements keep the full pause.
+pub const CHAT_RESUME_BELOW_MC: i32 = 50_000;
+
+/// The guard of a chat.
+pub fn new_chat_guard(platform: &KernelPlatform) -> ThermalGuard<'_> {
+    let mut policy = policy_for_bootargs(platform.bootargs());
+    policy.resume_at_once_below_millicelsius = Some(CHAT_RESUME_BELOW_MC);
+    guard_with(platform, policy)
+}
+
+/// What to tell someone whose message was refused.
+pub fn refused_line(guard: &ThermalGuard<'_>, clock: &dyn Clock) -> String {
+    if guard.state() != ThermalState::Cooldown {
+        return String::from("(not sent: temperature safety check failed)");
+    }
+    let secs = guard
+        .cooldown_remaining_ns(clock.now_ns())
+        .div_ceil(1_000_000_000);
+    format!(
+        "(not sent: the phone is cooling down; send it again below {} C, or in {} s)",
+        CHAT_RESUME_BELOW_MC / 1000,
+        secs
+    )
+}
+
+fn guard_with(platform: &KernelPlatform, policy: ThermalPolicy) -> ThermalGuard<'_> {
     let guard = ThermalGuard::new(policy, platform.thermal, &platform.clock);
     #[cfg(feature = "alioth")]
     let guard = {
         let mut guard = guard;
-        guard.set_state_observer(crate::board::cpufreq::set_guard_state);
+        connect_clocks(&mut guard);
         guard
     };
     guard
@@ -36,6 +178,7 @@ pub fn admit(guard: &mut ThermalGuard<'_>, mode: &str, tokens: usize, max_ns: u6
     let policy = guard.policy();
     match guard.begin_now(tokens, max_ns) {
         Ok(()) => {
+            phase(Phase::Prefill);
             println!(
                 "BMLLM: THERMAL ok mode={} state={} reason={} no_sensor_policy={} temp={}",
                 mode,
@@ -96,12 +239,34 @@ pub fn report_stop(guard: &ThermalGuard<'_>, mode: &str) {
     );
 }
 
+/// The line a chat shows when the guard ended a reply. It names heat only
+/// when heat was the cause.
+pub fn stopped_line(reason: ThermalReason) -> String {
+    let heat = matches!(
+        reason,
+        ThermalReason::OverTemperature
+            | ThermalReason::RapidRise
+            | ThermalReason::BrakeHot
+            | ThermalReason::BrakeOvershoot
+            | ThermalReason::BrakeStillRising
+            | ThermalReason::BrakeUnconfirmed
+            | ThermalReason::BrakeClockLost
+    );
+    let why = if heat {
+        "the phone got too hot"
+    } else {
+        "safety check"
+    };
+    format!("(reply stopped: {why}, {})", reason.as_str())
+}
+
 /// Logs a thermal stop if present, ends the run, and records telemetry.
 pub fn finish(guard: &mut ThermalGuard<'_>, mode: &str) {
     if guard.is_halted() {
         report_stop(guard, mode);
     }
     guard.finish_now();
+    phase(Phase::Idle);
     let t = guard.telemetry();
     println!(
         "BMLLM: THERMAL summary mode={} last={} min={} max={} samples={} invalid={} throttle_events={} termination={}",
@@ -114,4 +279,7 @@ pub fn finish(guard: &mut ThermalGuard<'_>, mode: &str) {
         t.throttle_events,
         t.termination.map(|r| r.as_str()).unwrap_or("none")
     );
+    if t.brakes > 0 {
+        println!("BMLLM: THERMAL brakes mode={} count={}", mode, t.brakes);
+    }
 }

@@ -9,6 +9,8 @@ use backend_api::{
     OpDisposition, OpGraph, OpKind, PreparedRegionRequest, Submission, TensorHandle, Timeout,
     WeightRequest,
 };
+#[cfg(feature = "ternary")]
+use backend_api::{Tq1Q8KMatmul, Tq1Q8KWeight};
 use openunifiednpu::{
     Device, DeviceKind, ErrorKind, ExecutionPolicy, Operation, Prepared, Runtime,
 };
@@ -146,6 +148,12 @@ struct PreparedRegionIdentity {
 
 enum SlotData {
     Raw(Vec<u8>),
+    #[cfg(feature = "ternary")]
+    Ternary {
+        rows: u32,
+        cols: u32,
+        op: Box<OwnedPrepared>,
+    },
     Prepared {
         rows: u32,
         cols: u32,
@@ -858,9 +866,204 @@ pub(crate) fn map_ounpu_error(
     }
 }
 
+/// OUNPU operation kind name of the ternary matmul.
+#[cfg(feature = "ternary")]
+pub const TERNARY_KERNEL_OP: &str = "matmul_tq1_0_q8_k_f32_v1";
+
+#[cfg(feature = "ternary")]
+impl OunpuAndroidAdapter {
+    /// Shape checks and the exact OUNPU prepared bound, before any allocation.
+    fn validate_ternary_weight(
+        &self,
+        request: &Tq1Q8KWeight,
+    ) -> Result<(Operation, u64), BackendError> {
+        // OUNPU implements the op on its CPU backend only.
+        if self.config.backend != OunpuBackend::Cpu {
+            return Err(BackendError::UnsupportedCapability(
+                "OUNPU has the TQ1_0 op on its CPU backend only",
+            ));
+        }
+        let caps = self.capabilities();
+        request.validate_for(&caps)?;
+        let op = Operation::MatMulTq1_0Q8KF32V1 {
+            m: 1,
+            k: request.cols as usize,
+            n: request.rows as usize,
+        };
+        let bound = self
+            .bound_device
+            .prepare_bound(&op)
+            .map_err(|e| map_ounpu_error(&e, 0, 0, DType::TQ1_0))?;
+        let bound = bound as u64;
+        if bound > caps.max_tensor_bytes {
+            return Err(BackendError::ExceedsLimit {
+                requested: bound,
+                limit: caps.max_tensor_bytes,
+            });
+        }
+        Ok((op, bound))
+    }
+
+    fn prepare_ternary(
+        &mut self,
+        request: &Tq1Q8KWeight,
+        data: &[u8],
+    ) -> Result<TensorHandle, BackendError> {
+        if self.poisoned {
+            return Err(BackendError::Poisoned);
+        }
+        let (op, bound) = self.validate_ternary_weight(request)?;
+        if data.len() as u64 != request.source_len_bytes {
+            return Err(BackendError::InvalidArgument(
+                "weight data length does not match request",
+            ));
+        }
+        self.check_budget(bound)?;
+        let before = self.runtime.prepared_bytes();
+        let prepared = self.runtime.prepare(&op, data).map_err(|e| {
+            if matches!(e.kind, ErrorKind::Backend) {
+                self.poisoned = true;
+            }
+            map_ounpu_error(&e, 0, bound, DType::TQ1_0)
+        })?;
+        let committed = self.runtime.prepared_bytes().saturating_sub(before) as u64;
+        if committed > bound {
+            return Err(BackendError::Device(
+                "OUNPU prepared bytes exceed Device::prepare_bound",
+            ));
+        }
+        let owned = OwnedPrepared::new(Arc::clone(&self.runtime), prepared);
+        Ok(self.install_slot(
+            SlotData::Ternary {
+                rows: request.rows,
+                cols: request.cols,
+                op: Box::new(owned),
+            },
+            bound,
+            Alignment::BYTE,
+        ))
+    }
+
+    /// Runs one `Q8_K` row at a time through the op prepared for `m = 1`. The
+    /// activations are passed through unchanged: no rotation, no requantizing.
+    fn execute_ternary(
+        &mut self,
+        matmul: &Tq1Q8KMatmul<'_>,
+    ) -> Result<(Vec<u8>, Provenance), BackendError> {
+        let Some(SlotData::Ternary { rows, cols, op }) = &self.slot(matmul.weight)?.data else {
+            return Err(BackendError::InvalidArgument(
+                "weight handle is not a prepared TQ1_0 weight",
+            ));
+        };
+        if (*rows, *cols) != (matmul.rows, matmul.cols) {
+            return Err(BackendError::InvalidArgument(
+                "prepared TQ1_0 weight has a different shape",
+            ));
+        }
+        if !matches!(self.slot(matmul.out)?.data, Some(SlotData::Raw(_))) {
+            return Err(BackendError::InvalidArgument(
+                "output handle is not a raw buffer",
+            ));
+        }
+        let tokens = matmul.tokens as usize;
+        let in_row = matmul.activations.len() / tokens;
+        let out_row = matmul.rows as usize * 4;
+        let mut result = zeroed_vec(tokens * out_row)?;
+        let expected_backend = self.backend_name();
+        let mut provenance = None;
+        let mut failed = None;
+        for (input, out) in matmul
+            .activations
+            .chunks_exact(in_row)
+            .zip(result.chunks_exact_mut(out_row))
+        {
+            let report = match op.inner.execute(&[input], &mut [out]) {
+                Ok(report) => report,
+                Err(e) => {
+                    failed = Some(e);
+                    break;
+                }
+            };
+            if report.op != TERNARY_KERNEL_OP
+                || report.backend != expected_backend
+                || !report.prepared
+                || report.fallback.is_some()
+            {
+                return Err(BackendError::FallbackDisabled {
+                    op: OpKind::MatMul,
+                    op_index: 0,
+                });
+            }
+            provenance = Some(Provenance {
+                backend: report.backend,
+                kernel_id: report.kernel,
+                device_kind: report.device_kind,
+                implementation: report.implementation.as_str(),
+                prepared: report.prepared,
+                fallback: false,
+            });
+        }
+        if let Some(e) = failed {
+            if matches!(e.kind, ErrorKind::Backend) {
+                self.poisoned = true;
+            }
+            return Err(map_ounpu_error(&e, 0, in_row as u64, DType::TQ1_0));
+        }
+        let provenance =
+            provenance.ok_or(BackendError::InvalidArgument("TQ1_0 matmul tokens is zero"))?;
+        Ok((result, provenance))
+    }
+
+    fn submit_ternary(&mut self, matmul: &Tq1Q8KMatmul<'_>) -> Result<Submission, BackendError> {
+        if self.poisoned {
+            return Err(BackendError::Poisoned);
+        }
+        self.check_fence_admission()?;
+        matmul.validate()?;
+        let next = self
+            .next_fence
+            .checked_add(1)
+            .ok_or(BackendError::Device("OUNPU fence counter exhausted"))?;
+        let (bytes, provenance) = self.execute_ternary(matmul)?;
+        self.write(matmul.out, 0, &bytes)?;
+        self.last_provenance = Some(provenance);
+        self.next_fence = next;
+        let fence = FenceId(next);
+        self.record_fence(fence);
+        let mut report = ExecutionReport::new(1);
+        report.record(OpDisposition::Backend);
+        Ok(Submission { fence, report })
+    }
+}
+
 impl AcceleratorBackend for OunpuAndroidAdapter {
     fn capabilities(&self) -> Capabilities {
         self.capabilities_impl()
+    }
+
+    #[cfg(feature = "ternary")]
+    fn tq1_q8_k(&self) -> bool {
+        self.config.backend == OunpuBackend::Cpu
+    }
+
+    #[cfg(feature = "ternary")]
+    fn tq1_q8_k_weight_bytes(&self, request: &Tq1Q8KWeight) -> Result<u64, BackendError> {
+        self.validate_ternary_weight(request)
+            .map(|(_, bound)| bound)
+    }
+
+    #[cfg(feature = "ternary")]
+    fn prepare_tq1_q8_k_weight(
+        &mut self,
+        request: &Tq1Q8KWeight,
+        data: &[u8],
+    ) -> Result<TensorHandle, BackendError> {
+        self.prepare_ternary(request, data)
+    }
+
+    #[cfg(feature = "ternary")]
+    fn submit_tq1_q8_k(&mut self, op: &Tq1Q8KMatmul<'_>) -> Result<Submission, BackendError> {
+        self.submit_ternary(op)
     }
 
     fn device_class(&self) -> DeviceClass {

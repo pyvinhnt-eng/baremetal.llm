@@ -731,3 +731,30 @@ The crate is not in the public source snapshot.
   machine code is written independently; no function bodies or comments
   were copied. The layouts are source-cited and not verified on the device.
 * Phase 23 licensing review: listed for owner review (F23-LIC-1).
+
+## USB network card and web page (2026-12-24)
+
+- CDC-ECM descriptors, requests and notifications: the USB-IF class documents CDC 1.2 and ECM 1.2, layouts only. No
+  driver source was read or copied.
+- TCP/IP: `smoltcp` 0.14.0 from crates.io, licence 0BSD, and its dependency `managed`, 0BSD. Added to the allow-list in
+  `deny.toml`.
+- The page `crates/web-chat/src/page.html` was written for this project and loads nothing from elsewhere.
+
+## LFM3-Omni-2B (2026-12-24)
+
+- Model facts, order of operations, prompt layout and tensor names: llama.cpp b12099 (MIT), its `tools/mtmd` and model
+  code, read as the reference. `crates/inference-core/src/{lfm3,vision,audio,speech}.rs` are our own Rust; no llama.cpp
+  source is in this repository. The programs in `tools/lfm3/*.cpp` call its public interface and are built against a copy
+  the user fetches.
+- The model files (`LiquidAI/LFM3-Omni-2B-GGUF`, LFM Open License 1.0) are not distributed.
+- Two spoken test clips, made with a commercial system voice, are left out of the public source; the test skips them.
+
+## Adreno 650 driver and kernels (2026-12-23)
+
+- `drivers/adreno`: packet, register, descriptor and dispatch layouts from Mesa (MIT), commit and files in
+  `drivers/adreno/MESA-NOTICE.md`. Start-up values are hardware facts, partly from GPL-2.0 kernels read as documentation
+  only, partly recorded on the owner's phone; no code was copied. Sources: `docs/phase26/SOURCE-PROVENANCE.md`.
+- `crates/kgsl`: our own definitions of the Android kernel's public user interface (`msm_kgsl.h`, GPL-2.0 WITH
+  Linux-syscall-note).
+- `tools/adreno-compiler/artifacts`: our own kernels, compiled with Mesa.
+- Qualcomm's and Xiaomi's GPU firmware is not distributed. Images that hold it must not be shared.

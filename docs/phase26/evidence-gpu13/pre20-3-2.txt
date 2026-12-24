@@ -1,0 +1,14 @@
+gpu: 151 matrices, 93808640 bytes of GPU weights (t2), GPU rows 20 % at prefill and 0 % at decode; 0 bytes of the file left to the GPU, 84427776 of its rows kept for the CPU in one phase; activations and outputs cached, I/O coherent
+affinity: cores [4, 5, 6, 7], 4 workers
+[561, 3177, 6522, 15417, 506, 11292, 303, 279, 6353, 321, 32147, 506, 7810, 303, 279, 11129, 13, 19560, 3428, 2445, 1238, 2812, 310, 1301, 11, 310, 16686, 6265, 321, 310, 944, 383]
+backend: a650-kgsl+cpu
+workers: 4
+kv_type: f32
+prefill: 164.72 tok/s (126 tokens in 764.954 ms)
+decode: 35.09 tok/s (31 tokens in 883.453 ms)
+ttft: 765.503 ms
+memory: kv_cache=47235072 B scratch=8687916 B session_total=55922988 B weights=436458752 B
+memory_ledger: weights=436458752 B tokenizer=17145630 B metadata=2008384 B kv-cache=27033600 B recurrent-state=18874368 B conv-history=1327104 B scratch=8687916 B live=511535754 B peak=511535754 B
+generated_tokens: 32
+gpu: calls=301 cpu_calls=0 submissions=301 gpu_ms=565.8 checked_words=0 off=false
+gpu-time: repack_ms=9.4 write_ms=2.5 submit_ms=565.8 read_ms=7.2 sibling_ms=0.0 heat_ms=0.9 other_ms=0.0 between_calls_ms=714.0 gpu_busy_ms=323.7

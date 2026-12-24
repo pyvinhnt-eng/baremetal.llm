@@ -21,6 +21,7 @@ pub mod boot;
 pub mod cpufreq;
 pub mod facts;
 pub mod failsafe;
+pub mod gpu;
 pub mod memclk;
 pub mod mmu;
 pub mod platform;
@@ -91,6 +92,21 @@ impl core::fmt::Display for InitError {
     }
 }
 
+use core::sync::atomic::{AtomicU64, Ordering};
+
+static TICK_MAX: AtomicU64 = AtomicU64::new(0);
+static TICK_TOTAL: AtomicU64 = AtomicU64::new(0);
+
+/// `(longest, total)` time in the timer interrupt since the last call, in
+/// microseconds.
+pub fn take_tick_us() -> (u64, u64) {
+    let us = |ticks: u64| ticks.saturating_mul(1_000_000) / board::TIMER_FREQ_HZ;
+    (
+        us(TICK_MAX.swap(0, Ordering::Relaxed)),
+        us(TICK_TOTAL.swap(0, Ordering::Relaxed)),
+    )
+}
+
 /// Single IRQ dispatch called by the kernel's IRQ stub (stage 2 only).
 pub fn on_irq() {
     let intid = gic::acknowledge();
@@ -98,11 +114,17 @@ pub fn on_irq() {
         return;
     }
     if intid == timer::intid() {
+        let start = timer::counter_value();
         timer::on_interrupt();
         failsafe::on_tick();
         cpufreq::on_tick();
         // Poll the opt-in USB CDC-ACM console from the timer tick (try-lock).
         crate::usb::poll();
+        // Opt-in touch sampling, last so that nothing above waits on it.
+        crate::touch::on_tick();
+        let ticks = timer::counter_value().wrapping_sub(start);
+        TICK_MAX.fetch_max(ticks, Ordering::Relaxed);
+        TICK_TOTAL.fetch_add(ticks, Ordering::Relaxed);
     }
     gic::end_interrupt(intid);
 }

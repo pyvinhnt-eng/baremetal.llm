@@ -17,9 +17,14 @@
 //! * **Runtime stops:** `EmergencyStop` on `>= max_millicelsius` or a rapid
 //!   rise, `SensorFault` on sensor loss/invalid readings, plus optional token
 //!   and time budgets.
+//! * **Brake (opt-in):** a platform that controls its clocks may install
+//!   [`BrakeHooks`]; a rapid rise below the throttle temperature then enters
+//!   `Braking` (lowest row) before any emergency stop. See [`crate::brake`].
 //! * **Cooldown:** a normally-ended or emergency-stopped run enters
 //!   `Cooldown`; a later admission requires both `cool_down_ns` elapsed and a
-//!   validated reading `<= resume_below_millicelsius`.
+//!   validated reading `<= resume_below_millicelsius`. With
+//!   `resume_at_once_below_millicelsius` a run that no emergency stop ended may
+//!   be followed at once by the next, given a reading below that.
 //! * **Telemetry:** last temperature, min/max, sample count, invalid count,
 //!   throttle events and termination reason are exposed read-only.
 //!
@@ -27,6 +32,9 @@
 //! [`ThermalGuard::reason`], [`ThermalGuard::telemetry`] and
 //! [`ThermalGuard::stop_reason`].
 
+use crate::brake::{
+    Brake, BrakeEvent, BrakeEventKind, BrakeHooks, ClockReadback, BRAKE_POLL_NS, NO_CAP,
+};
 use core::fmt;
 use inference_core::StepHook;
 use platform_api::{Clock, ThermalSensor, CPU_TEMP_MAX_MILLICELSIUS, CPU_TEMP_MIN_MILLICELSIUS};
@@ -59,6 +67,9 @@ pub enum ThermalState {
     EmergencyStop,
     Cooldown,
     SensorFault,
+    /// Recoverable: the clock is held low or stepping back up after a rapid
+    /// rise. Only reachable with [`BrakeHooks`] installed.
+    Braking,
 }
 
 impl ThermalState {
@@ -70,6 +81,7 @@ impl ThermalState {
             Self::EmergencyStop => "EmergencyStop",
             Self::Cooldown => "Cooldown",
             Self::SensorFault => "SensorFault",
+            Self::Braking => "Braking",
         }
     }
 }
@@ -92,6 +104,14 @@ pub enum ThermalReason {
     TokenBudget,
     TimeBudget,
     Reset,
+    Braking,
+    BrakeRecovering,
+    BrakeReleased,
+    BrakeUnconfirmed,
+    BrakeClockLost,
+    BrakeOvershoot,
+    BrakeStillRising,
+    BrakeHot,
 }
 
 impl ThermalReason {
@@ -113,6 +133,14 @@ impl ThermalReason {
             Self::TokenBudget => "TokenBudget",
             Self::TimeBudget => "TimeBudget",
             Self::Reset => "Reset",
+            Self::Braking => "Braking",
+            Self::BrakeRecovering => "BrakeRecovering",
+            Self::BrakeReleased => "BrakeReleased",
+            Self::BrakeUnconfirmed => "BrakeUnconfirmed",
+            Self::BrakeClockLost => "BrakeClockLost",
+            Self::BrakeOvershoot => "BrakeOvershoot",
+            Self::BrakeStillRising => "BrakeStillRising",
+            Self::BrakeHot => "BrakeHot",
         }
     }
 }
@@ -171,6 +199,17 @@ impl NoSensorPolicy {
     }
 }
 
+/// The pause before the next message of a chat, of which `left_ns` remains:
+/// none once the phone is below `below_mc`, the whole one after an emergency
+/// stop or without a reading.
+pub fn chat_pause_ns(left_ns: u64, after_stop: bool, temp_mc: Option<i32>, below_mc: i32) -> u64 {
+    if !after_stop && temp_mc.is_some_and(|t| t < below_mc) {
+        0
+    } else {
+        left_ns
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ThermalPolicy {
     pub warn_millicelsius: i32,
@@ -181,6 +220,8 @@ pub struct ThermalPolicy {
     pub poll_interval_ns: u64,
     pub cool_down_ns: u64,
     pub resume_below_millicelsius: i32,
+    /// Below this the cool-down after a normal run need not elapse.
+    pub resume_at_once_below_millicelsius: Option<i32>,
     pub min_valid_millicelsius: i32,
     pub max_valid_millicelsius: i32,
     pub max_consecutive_failures: u32,
@@ -205,6 +246,7 @@ impl Default for ThermalPolicy {
             poll_interval_ns: DEFAULT_POLL_INTERVAL_NS,
             cool_down_ns: DEFAULT_COOL_DOWN_NS,
             resume_below_millicelsius: DEFAULT_RESUME_BELOW_MILLICELSIUS,
+            resume_at_once_below_millicelsius: None,
             min_valid_millicelsius: DEFAULT_MIN_VALID_MILLICELSIUS,
             max_valid_millicelsius: DEFAULT_MAX_VALID_MILLICELSIUS,
             max_consecutive_failures: DEFAULT_MAX_CONSECUTIVE_FAILURES,
@@ -262,7 +304,23 @@ pub struct ThermalTelemetry {
     pub samples: u32,
     pub invalid: u32,
     pub throttle_events: u32,
+    /// Brakes engaged (see [`crate::brake`]).
+    pub brakes: u32,
     pub termination: Option<ThermalReason>,
+}
+
+/// Shortest time between two trace samples.
+pub const TRACE_INTERVAL_NS: u64 = 1_000_000_000;
+
+/// One line of the optional temperature trace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TraceSample {
+    /// Since the run was admitted.
+    pub elapsed_ns: u64,
+    pub temp_mc: i32,
+    pub state: ThermalState,
+    /// Tokens generated so far in this run.
+    pub tokens: usize,
 }
 
 /// Fail-closed thermal guard and `StepHook` adapter.
@@ -280,11 +338,19 @@ pub struct ThermalGuard<'a> {
     deadline_ns: Option<u64>,
     last_poll_ns: u64,
     cooldown_start_ns: Option<u64>,
+    /// The cool-down follows an emergency stop: it always runs its time.
+    cooldown_after_stop: bool,
     rise_history: [Option<(u64, i32)>; RISE_HISTORY_LEN],
     next_sample: usize,
     consecutive_failures: u32,
     telemetry: ThermalTelemetry,
     state_observer: Option<fn(ThermalState)>,
+    brake_hooks: Option<BrakeHooks>,
+    brake: Option<Brake>,
+    run_brakes: u32,
+    trace_hook: Option<fn(TraceSample)>,
+    run_start_ns: u64,
+    last_trace_ns: Option<u64>,
 }
 
 impl fmt::Debug for ThermalGuard<'_> {
@@ -323,11 +389,18 @@ impl<'a> ThermalGuard<'a> {
             deadline_ns: None,
             last_poll_ns: 0,
             cooldown_start_ns: None,
+            cooldown_after_stop: false,
             rise_history: [None; RISE_HISTORY_LEN],
             next_sample: 0,
             consecutive_failures: 0,
             telemetry: ThermalTelemetry::default(),
             state_observer: None,
+            brake_hooks: None,
+            brake: None,
+            run_brakes: 0,
+            trace_hook: None,
+            run_start_ns: 0,
+            last_trace_ns: None,
         }
     }
 
@@ -338,6 +411,42 @@ impl<'a> ThermalGuard<'a> {
     /// Reports each state transition to the platform frequency guard.
     pub fn set_state_observer(&mut self, observer: fn(ThermalState)) {
         self.state_observer = Some(observer);
+    }
+
+    /// Opts in to braking on a rapid rise. Only a platform that can lower its
+    /// clock and read it back may call this.
+    pub fn set_brake_hooks(&mut self, hooks: BrakeHooks) {
+        self.brake_hooks = Some(hooks);
+    }
+
+    /// Reports at most one valid sample per [`TRACE_INTERVAL_NS`] of an
+    /// active run. It is called from the polling mode, never from an
+    /// interrupt, and changes no decision.
+    pub fn set_trace_hook(&mut self, hook: fn(TraceSample)) {
+        self.trace_hook = Some(hook);
+    }
+
+    fn trace(&mut self, now_ns: u64, sample: Result<i32, SensorError>) {
+        let (Some(hook), Ok(temp_mc)) = (self.trace_hook, sample) else {
+            return;
+        };
+        let due = self
+            .last_trace_ns
+            .is_none_or(|last| now_ns.saturating_sub(last) >= TRACE_INTERVAL_NS);
+        if !self.active || !due || !self.plausible(temp_mc) {
+            return;
+        }
+        self.last_trace_ns = Some(now_ns);
+        hook(TraceSample {
+            elapsed_ns: now_ns.saturating_sub(self.run_start_ns),
+            temp_mc,
+            state: self.state,
+            tokens: self.tokens,
+        });
+    }
+
+    pub fn is_braking(&self) -> bool {
+        self.brake.is_some() && self.state == ThermalState::Braking
     }
 
     /// Read-only guard state for modes and diagnostics.
@@ -393,6 +502,14 @@ impl<'a> ThermalGuard<'a> {
         self.policy
             .cool_down_ns
             .saturating_sub(now_ns.saturating_sub(start))
+    }
+
+    fn cool_enough(&self, temp_mc: i32) -> bool {
+        !self.cooldown_after_stop
+            && self
+                .policy
+                .resume_at_once_below_millicelsius
+                .is_some_and(|limit| temp_mc < limit)
     }
 
     fn plausible(&self, temp_mc: i32) -> bool {
@@ -489,6 +606,13 @@ impl<'a> ThermalGuard<'a> {
         self.last_poll_ns = now_ns;
         self.rise_history.fill(None);
         self.next_sample = 0;
+        self.brake = None;
+        self.run_brakes = 0;
+        self.run_start_ns = now_ns;
+        self.last_trace_ns = None;
+        if let Some(hooks) = self.brake_hooks {
+            (hooks.set_row_cap)(NO_CAP);
+        }
     }
 
     /// Admits a run at `now_ns` using an explicit sample. Pure entry point for
@@ -574,7 +698,7 @@ impl<'a> ThermalGuard<'a> {
                 }
                 if self.state == ThermalState::Cooldown {
                     let remaining = self.cooldown_remaining_ns(now_ns);
-                    if remaining > 0 {
+                    if remaining > 0 && !self.cool_enough(temp_mc) {
                         return Err(ThermalRefusal::Cooldown(remaining));
                     }
                     if temp_mc > self.policy.resume_below_millicelsius {
@@ -591,12 +715,14 @@ impl<'a> ThermalGuard<'a> {
                 }
                 self.rapid_rise(now_ns, temp_mc);
                 let (state, reason) = self.classify_temp(temp_mc);
+
                 if state == ThermalState::Throttled {
                     self.telemetry.throttle_events =
                         self.telemetry.throttle_events.saturating_add(1);
                 }
                 self.set_state(state, reason);
                 self.telemetry.termination = None;
+                self.trace(now_ns, Ok(temp_mc));
                 Ok(())
             }
         }
@@ -642,10 +768,170 @@ impl<'a> ThermalGuard<'a> {
         }
     }
 
+    fn emergency(&mut self, reason: ThermalReason) -> bool {
+        self.set_state(ThermalState::EmergencyStop, reason);
+        self.halted = true;
+        self.telemetry.throttle_events = self.telemetry.throttle_events.saturating_add(1);
+        self.telemetry.termination = Some(reason);
+        false
+    }
+
+    fn brake_event(hooks: &BrakeHooks, kind: BrakeEventKind, temp_mc: i32, row_cap: u32) {
+        (hooks.event)(BrakeEvent {
+            kind,
+            temp_mc,
+            row_cap,
+        });
+    }
+
+    /// Enters the brake instead of stopping. `false` when the platform has not
+    /// opted in, does not control its clocks, the chip is already at the
+    /// throttle temperature, or the per-run cap is used up.
+    fn engage_brake(&mut self, now_ns: u64, temp_mc: i32) -> bool {
+        let Some(hooks) = self.brake_hooks else {
+            return false;
+        };
+        if temp_mc >= self.policy.throttle_millicelsius
+            || self.run_brakes >= hooks.limits.max_per_run
+            || (hooks.readback)() == ClockReadback::Uncontrolled
+        {
+            return false;
+        }
+        self.run_brakes += 1;
+        self.telemetry.brakes = self.telemetry.brakes.saturating_add(1);
+        self.brake = Some(Brake::new(now_ns, temp_mc));
+        (hooks.set_row_cap)(0);
+        self.set_state(ThermalState::Braking, ThermalReason::Braking);
+        Self::brake_event(&hooks, BrakeEventKind::Engaged, temp_mc, 0);
+        true
+    }
+
+    /// One valid sample below the stop temperature while braking.
+    fn brake_sample(&mut self, now_ns: u64, temp_mc: i32) -> bool {
+        let (Some(hooks), Some(mut brake)) = (self.brake_hooks, self.brake) else {
+            return self.emergency(ThermalReason::RapidRise);
+        };
+        if temp_mc >= self.policy.throttle_millicelsius {
+            return self.emergency(ThermalReason::BrakeHot);
+        }
+        let ClockReadback::Controlled { low, top_row } = (hooks.readback)() else {
+            return self.emergency(ThermalReason::BrakeClockLost);
+        };
+        let limits = hooks.limits;
+        if brake.recovering {
+            // A short flat window can end the hold early; the overshoot stop
+            // still covers the whole `flat_ns` after entry.
+            if now_ns.saturating_sub(brake.entry_ns) < limits.flat_ns
+                && temp_mc.saturating_sub(brake.entry_mc) >= limits.overshoot_mc
+            {
+                return self.emergency(ThermalReason::BrakeOvershoot);
+            }
+            // Recovery is a ramp under the ordinary rise rule.
+            if self.rapid_rise(now_ns, temp_mc) {
+                self.brake = None;
+                return self.engage_brake(now_ns, temp_mc)
+                    || self.emergency(ThermalReason::RapidRise);
+            }
+            let low_mc = self
+                .rise_history
+                .iter()
+                .flatten()
+                .filter(|(at, _)| now_ns.saturating_sub(*at) <= self.policy.rise_window_ns)
+                .fold(temp_mc, |low, &(_, mc)| low.min(mc));
+            let rise = temp_mc.saturating_sub(low_mc);
+            if rise >= limits.down_at_mc {
+                brake.row_cap = brake.row_cap.saturating_sub(cpufreq_policy::THROTTLE_STEP);
+                brake.last_step_ns = now_ns;
+                (hooks.set_row_cap)(brake.row_cap);
+            } else if temp_mc >= limits.cool_from_mc
+                && now_ns.saturating_sub(brake.last_step_ns) >= limits.cool_step_ns
+            {
+                brake.row_cap = brake.row_cap.saturating_sub(1);
+                brake.last_step_ns = now_ns;
+                (hooks.set_row_cap)(brake.row_cap);
+            } else if rise < limits.up_below_mc
+                // No step up in the warn band, like the ordinary clock policy.
+                && temp_mc < self.policy.warn_millicelsius.min(limits.climb_below_mc)
+                && now_ns.saturating_sub(brake.last_step_ns) >= limits.step_ns
+            {
+                brake.row_cap = brake.row_cap.saturating_add(limits.step_rows);
+                brake.last_step_ns = now_ns;
+                (hooks.set_row_cap)(brake.row_cap);
+            }
+            if brake.row_cap >= top_row {
+                self.brake = None;
+                (hooks.set_row_cap)(NO_CAP);
+                let (state, _) = self.classify_temp(temp_mc);
+                self.set_state(state, ThermalReason::BrakeReleased);
+                Self::brake_event(&hooks, BrakeEventKind::Released, temp_mc, NO_CAP);
+            } else {
+                self.brake = Some(brake);
+            }
+            return true;
+        }
+
+        let elapsed = now_ns.saturating_sub(brake.entry_ns);
+        if temp_mc.saturating_sub(brake.entry_mc) >= limits.overshoot_mc {
+            return self.emergency(ThermalReason::BrakeOvershoot);
+        }
+        if brake.confirmed {
+            if !low {
+                return self.emergency(ThermalReason::BrakeClockLost);
+            }
+        } else if low {
+            // The readback is judged before the time: a poll that comes late
+            // still confirms a brake that did take effect.
+            brake.confirmed = true;
+            Self::brake_event(&hooks, BrakeEventKind::Confirmed, temp_mc, 0);
+        } else if elapsed >= limits.confirm_ns {
+            return self.emergency(ThermalReason::BrakeUnconfirmed);
+        }
+        if temp_mc > brake.flat_low_mc.saturating_add(limits.flat_tolerance_mc) {
+            brake.flat_since_ns = now_ns;
+            brake.flat_low_mc = temp_mc;
+        } else {
+            brake.flat_low_mc = brake.flat_low_mc.min(temp_mc);
+        }
+        let flat_for = now_ns.saturating_sub(brake.flat_since_ns);
+        brake.settled |= flat_for >= limits.flat_ns;
+        if !brake.settled && elapsed >= limits.settle_ns {
+            return self.emergency(ThermalReason::BrakeStillRising);
+        }
+        if brake.confirmed
+            && flat_for >= limits.recover_flat_ns
+            && temp_mc <= brake.entry_mc - limits.hysteresis_mc
+        {
+            // A recovery that starts early has also settled.
+            brake.recovering = true;
+            // Never a jump in the warn band.
+            let jump_below = limits.resume_below_mc.min(self.policy.warn_millicelsius);
+            brake.row_cap = if temp_mc < jump_below {
+                limits.resume_row
+            } else {
+                0
+            };
+            brake.last_step_ns = now_ns;
+            self.rise_history.fill(None);
+            self.next_sample = 0;
+            self.rapid_rise(now_ns, temp_mc);
+            self.set_state(ThermalState::Braking, ThermalReason::BrakeRecovering);
+            (hooks.set_row_cap)(brake.row_cap);
+            Self::brake_event(&hooks, BrakeEventKind::Recovering, temp_mc, brake.row_cap);
+        }
+        self.brake = Some(brake);
+        true
+    }
+
     /// Polls at `now_ns` with an explicit sample. Returns `false` when the
     /// guard has halted the active run. Enforces throttle only through the
     /// caller (`check_now`); this pure entry point processes every sample.
     pub fn poll_at(&mut self, now_ns: u64, sample: Result<i32, SensorError>) -> bool {
+        let running = self.process_sample(now_ns, sample);
+        self.trace(now_ns, sample);
+        running
+    }
+
+    fn process_sample(&mut self, now_ns: u64, sample: Result<i32, SensorError>) -> bool {
         if !self.active {
             self.observe_cooldown(now_ns, sample);
             return !self.is_halted();
@@ -673,7 +959,9 @@ impl<'a> ThermalGuard<'a> {
             Ok(temp_mc) if !self.plausible(temp_mc) => {
                 self.record_invalid();
                 self.consecutive_failures = self.consecutive_failures.saturating_add(1);
-                if self.consecutive_failures >= self.policy.max_consecutive_failures {
+                if self.brake.is_some()
+                    || self.consecutive_failures >= self.policy.max_consecutive_failures
+                {
                     self.fault(ThermalReason::InvalidReading);
                     return false;
                 }
@@ -692,13 +980,14 @@ impl<'a> ThermalGuard<'a> {
                     self.telemetry.termination = Some(ThermalReason::OverTemperature);
                     return false;
                 }
+                if self.brake.is_some() {
+                    return self.brake_sample(now_ns, temp_mc) && self.check_budgets(now_ns);
+                }
                 if self.rapid_rise(now_ns, temp_mc) {
-                    self.set_state(ThermalState::EmergencyStop, ThermalReason::RapidRise);
-                    self.halted = true;
-                    self.telemetry.throttle_events =
-                        self.telemetry.throttle_events.saturating_add(1);
-                    self.telemetry.termination = Some(ThermalReason::RapidRise);
-                    return false;
+                    if !self.engage_brake(now_ns, temp_mc) {
+                        return self.emergency(ThermalReason::RapidRise);
+                    }
+                    return self.check_budgets(now_ns);
                 }
                 if temp_mc >= self.policy.throttle_millicelsius {
                     if self.state != ThermalState::Throttled {
@@ -744,7 +1033,12 @@ impl<'a> ThermalGuard<'a> {
         if self.no_sensor_active {
             return true;
         }
-        if now_ns.saturating_sub(self.last_poll_ns) >= self.policy.poll_interval_ns {
+        let interval = if self.brake.is_some_and(|b| !b.recovering) {
+            self.policy.poll_interval_ns.min(BRAKE_POLL_NS)
+        } else {
+            self.policy.poll_interval_ns
+        };
+        if now_ns.saturating_sub(self.last_poll_ns) >= interval {
             self.last_poll_ns = now_ns;
             let sample = self.read_sample();
             return self.poll_at(now_ns, sample);
@@ -780,9 +1074,12 @@ impl<'a> ThermalGuard<'a> {
         self.active = false;
         self.halted = false;
         self.no_sensor_active = false;
+        // A row cap left by a brake stays until the next admission.
+        self.brake = None;
         if self.state == ThermalState::SensorFault {
             return;
         }
+        self.cooldown_after_stop = self.state == ThermalState::EmergencyStop;
         self.set_state(ThermalState::Cooldown, ThermalReason::RunEnded);
         self.cooldown_start_ns = Some(now_ns);
         if self.telemetry.termination.is_none() {
@@ -811,8 +1108,12 @@ impl<'a> ThermalGuard<'a> {
     /// Clears all run/timing state and telemetry, retaining policy/sensor.
     pub fn reset(&mut self) {
         let observer = self.state_observer;
+        let hooks = self.brake_hooks;
+        let trace = self.trace_hook;
         *self = Self::new(self.policy, self.sensor, self.clock);
         self.state_observer = observer;
+        self.brake_hooks = hooks;
+        self.trace_hook = trace;
     }
 
     /// One-line stop diagnostic body (`reason=... temp=...`).
@@ -1069,7 +1370,10 @@ pub mod cpufreq_policy {
                 reason: FreqReason::Throttle,
             };
         }
-        if decision.reason == FreqReason::Restore && guard_state != ThermalState::Ok {
+        // Braking may restore: the brake's own row cap bounds it.
+        if decision.reason == FreqReason::Restore
+            && !matches!(guard_state, ThermalState::Ok | ThermalState::Braking)
+        {
             return HOLD;
         }
         decision
@@ -1334,6 +1638,53 @@ mod tests {
             guard.begin_now(16, 0),
             Err(ThermalRefusal::Cooldown(DEFAULT_COOL_DOWN_NS))
         );
+    }
+
+    #[test]
+    fn a_chat_waits_only_while_warm_after_a_stop_or_without_a_reading() {
+        let left = 60_000_000_000;
+        assert_eq!(chat_pause_ns(left, false, Some(49_999), 50_000), 0);
+        assert_eq!(chat_pause_ns(left, false, Some(50_000), 50_000), left);
+        assert_eq!(chat_pause_ns(left, true, Some(30_000), 50_000), left);
+        assert_eq!(chat_pause_ns(left, false, None, 50_000), left);
+        assert_eq!(chat_pause_ns(0, true, None, 50_000), 0);
+    }
+
+    #[test]
+    fn a_cool_phone_may_go_on_at_once_but_not_after_a_stop() {
+        let clock = MockClock::new(0);
+        let sensor = MockSensor::new(Some(49_000));
+        let policy = ThermalPolicy {
+            resume_at_once_below_millicelsius: Some(50_000),
+            ..ThermalPolicy::default()
+        };
+        let mut guard = guard_with(policy, Some(&sensor), &clock);
+        assert!(guard.begin_now(16, 0).is_ok());
+        guard.end_run(0);
+        sensor.set(Some(50_000));
+        assert_eq!(
+            guard.begin_now(16, 0),
+            Err(ThermalRefusal::Cooldown(DEFAULT_COOL_DOWN_NS))
+        );
+        sensor.set(Some(49_999));
+        assert!(guard.begin_now(16, 0).is_ok());
+        // An emergency stop is followed by the whole cool-down.
+        sensor.set(Some(72_000));
+        clock.set(1_000_000_000);
+        assert!(!guard.check_now());
+        guard.end_run(1_000_000_000);
+        sensor.set(Some(40_000));
+        assert_eq!(
+            guard.begin_now(16, 0),
+            Err(ThermalRefusal::Cooldown(DEFAULT_COOL_DOWN_NS))
+        );
+        clock.set(61_000_000_000);
+        assert!(guard.begin_now(16, 0).is_ok());
+        // Without the option the time always counts.
+        let mut guard = guard_with(ThermalPolicy::default(), Some(&sensor), &clock);
+        assert!(guard.begin_now(16, 0).is_ok());
+        guard.end_run(61_000_000_000);
+        assert!(guard.begin_now(16, 0).is_err());
     }
 
     #[test]

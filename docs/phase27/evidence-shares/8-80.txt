@@ -1,0 +1,96 @@
+BMLLM: bootargs: bmllm.stage=2 bmllm.smp=on bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.models=dsu bmllm.model=models/loyal-6gb.gguf bmllm.governor=on bmllm.cpufreq=10 bmllm.memclk=2092 bmllm.failsafe=reset bmllm.wdt=on bmllm.deadline=330 bmllm.prompt=long bmllm.gpu=infer bmllm.gpu_level=7 bmllm.mode=gpuinfer bmllm.gpu_share=80 bmllm.gpu_arena_mb=5100 (+63 other)
+BMLLM: gpu READY fences=1 refused_accesses=0
+BMLLM: GPU_SPLIT share=80 file=6163839520 cpu_bytes=2048193024 gpu_bytes=5169152000 heap_free=2768277632
+BMLLM: MODEL_LOAD path=models/loyal-6gb.gguf ms=64061 read_ms=35719 sha256=fd6c4ab8bad7bd626b70c14fe139818b2501c54ced96130672afc01aed8ec079 verified=true gpu_matrices=400 heap_free=719893728
+BMLLM: PROMPT_TOKENS 760,3177,6522,15417,506,11292,303,279,6353,321,32147,506,7810,303,279,11129,13,19560,3428,2445,1238,2812,310,1301,11,310,16686,6265,321,310,944,383,6859,3658,506,279,1248,12269,3043,279,10708,13,1848,35774,1017,513,13046,883,3712,11,7785,321,4477,11,321,5316,628,9138,1973,12156,13,7745,2182,279,5395,7481,279,13640,321,2235,30457,310,264,11012,2956,383,279,2018,6220,11,1521,1599,14811,995,4439,364,264,1925,1332,781,1362,3788,1070,1973,11639,13,357,491,11554,557,5617,506,279,1788,854,11,748,421,1208,852,4021,958,279,30129,628,5372,1396,6220,13,561,2748,579,8858,1381,682,3238,34044,11,8153,25076,321,264,2526,6228,11,1332,264,10756,15339,68030,1396,7670,12967,13,4188,6357,4565,321,8577,11,1345,3672,958,279,6258,310,1353,364,264,11183,466,264,73499,13,733,10151,279,13159,4661,279,4599,369,1724,430,1575,13,1049,682,1330,22544,12052,11,264,34393,440,264,2342,7397,321,21664,75721,303,279,26609,13,561,1901,314,279,6522,15533,310,884,264,24279,1727,1007,11,440,7141,421,3492,628,16686,364,29201,506,2046,13,1946,2216,364,424,11,1292,682,5158,310,279,6092,14403,321,310,3679,2136,4948,13,8771,314,1070,599,2582,18018,321,18378,310,1438,13,733,2716,11,279,1379,2894,4203,506,279,6522,411,1007,998
+BMLLM: THERMAL TRACE ms=0 temp=49200 state=Ok tok=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL ok mode=infer state=Ok reason=StartOk no_sensor_policy=refuse temp=49200
+BMLLM: THERMAL TRACE ms=1043 temp=51200 state=Ok tok=0 row=2/2/2 MHz=518/940/1075
+BMLLM: THERMAL TRACE ms=2070 temp=53900 state=Ok tok=0 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=3092 temp=55000 state=Ok tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=4123 temp=56600 state=Ok tok=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL BRAKE event=engaged temp=57400 row_cap=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL TRACE ms=5125 temp=57400 state=Braking tok=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL BRAKE event=confirmed temp=55000 row_cap=0 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL BRAKE event=recovering temp=54600 row_cap=5 row=0/0/0 MHz=288/710/844
+BMLLM: THERMAL TRACE ms=6649 temp=55000 state=Braking tok=0 row=2/2/2 MHz=518/940/1075
+BMLLM: THERMAL TRACE ms=7676 temp=55800 state=Braking tok=0 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=8685 temp=57000 state=Braking tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=9689 temp=57700 state=Braking tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL BRAKE event=released temp=58100 row_cap=N/A row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL TRACE ms=10705 temp=58100 state=Ok tok=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL TRACE ms=11742 temp=58900 state=Ok tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=12763 temp=59700 state=Ok tok=0 row=9/9/9 MHz=1171/1670/1862
+BMLLM: THERMAL TRACE ms=13775 temp=59300 state=Ok tok=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL TRACE ms=14787 temp=59300 state=Ok tok=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL TRACE ms=15818 temp=59700 state=Ok tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=16829 temp=59300 state=Ok tok=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL TRACE ms=17862 temp=60500 state=Warning tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=18894 temp=60100 state=Warning tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=19914 temp=59700 state=Ok tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=20925 temp=60500 state=Warning tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=21951 temp=60100 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=22986 temp=59700 state=Ok tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=24001 temp=60800 state=Warning tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=25003 temp=59700 state=Ok tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=26037 temp=60100 state=Warning tok=0 row=7/7/7 MHz=979/1478/1632
+BMLLM: THERMAL TRACE ms=27038 temp=59700 state=Ok tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=28055 temp=61200 state=Warning tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=29079 temp=60100 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=30086 temp=60500 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=31096 temp=60100 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=32108 temp=60100 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=33119 temp=60100 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=34133 temp=60100 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=35161 temp=60500 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=36177 temp=60100 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=37196 temp=60100 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=38216 temp=60500 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=39243 temp=60100 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=40267 temp=60500 state=Warning tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=41288 temp=59700 state=Ok tok=0 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=42307 temp=60100 state=Warning tok=0 row=8/8/8 MHz=1075/1574/1747
+BMLLM: THERMAL TRACE ms=43379 temp=63600 state=Warning tok=2 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=44381 temp=63200 state=Warning tok=5 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=45381 temp=64000 state=Warning tok=7 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=46430 temp=64700 state=Warning tok=9 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=47433 temp=64300 state=Warning tok=12 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=48440 temp=63200 state=Warning tok=14 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=49440 temp=63600 state=Warning tok=16 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=50445 temp=64000 state=Warning tok=18 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=51518 temp=64300 state=Warning tok=20 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=52527 temp=64300 state=Warning tok=22 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=53537 temp=64000 state=Warning tok=24 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=54538 temp=63200 state=Warning tok=27 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=55541 temp=64000 state=Warning tok=29 row=6/6/6 MHz=883/1382/1516
+BMLLM: THERMAL TRACE ms=56543 temp=63600 state=Warning tok=31 row=6/6/6 MHz=883/1382/1516
+BMLLM: LAP tokens=32 tok_s=2.24 gpu_mc=Some(57700)
+BMLLM: THERMAL TRACE ms=57545 temp=63200 state=Warning tok=33 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=58637 temp=62800 state=Warning tok=35 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=59641 temp=62800 state=Warning tok=38 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=60681 temp=62400 state=Warning tok=39 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=61763 temp=62000 state=Warning tok=41 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=62765 temp=62800 state=Warning tok=44 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=63767 temp=62800 state=Warning tok=46 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=64771 temp=62800 state=Warning tok=48 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=65773 temp=62400 state=Warning tok=50 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=66774 temp=62000 state=Warning tok=52 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=67778 temp=62000 state=Warning tok=54 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=68780 temp=62400 state=Warning tok=56 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=69780 temp=62800 state=Warning tok=58 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=70785 temp=62800 state=Warning tok=60 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL TRACE ms=71787 temp=63200 state=Warning tok=62 row=4/4/4 MHz=691/1171/1305
+BMLLM: THERMAL summary mode=infer last=63200 min=49200 max=64700 samples=73 invalid=0 throttle_events=0 termination=RunEnded
+BMLLM: THERMAL brakes mode=infer count=1
+BMLLM: TOKENS 279,491,11554,11,279,11012,2956,364,13640,321,30457,11,321,279,12573,2748,579,8858,13,271,16,13,3437,369,279,1822,7193,314,279,20438,30,198,32,13,1946,7276,279,6522,579,8306,3979,13,198,33,13,1946,5862,12361,883,3110,4203,303,279,6522,13,198,34,13,1946,11587,264,6522,24279,13
+BMLLM: TIMINGS prefill_tok_s=6.14 decode_tok_s=2.10 prefill_ns=42512440521 decode_ns=30047292031 decode_steps=63
+BMLLM: GPU_STATS prefill Stats { matrices: 400, weight_bytes: 5168661504, gpu_calls: 6800, cpu_calls: 0, submissions: 6800, dispatches: 44368, shared_rows: 53021504, bytes_up: 863329536, bytes_down: 3256144128, checked_words: 0, gpu_time: 25.851922s, times: Times { wait: 12.877561707s, idle: 146.330669ms, command: 111.380007ms, repack: 356.193662ms, write: 79.728894ms, read: 5.411106725s, sibling: 0ns, heat: 282.706ms, busy: 25.538690712s, offload: 19.167817334s, span: 42.431165573s } }
+BMLLM: GPU_STATS all Stats { matrices: 400, weight_bytes: 5168661504, gpu_calls: 32000, cpu_calls: 0, submissions: 32000, dispatches: 69568, shared_rows: 249512960, bytes_up: 1071719424, bytes_down: 4042109952, checked_words: 0, gpu_time: 41.459798s, times: Times { wait: 15.963764615s, idle: 369.460476ms, command: 239.316606ms, repack: 450.587399ms, write: 102.462192ms, read: 6.702069658s, sibling: 0ns, heat: 1.574276s, busy: 40.854650255s, offload: 25.167687148s, span: 72.452098386s } }
+BMLLM: GPU_END off=false gpu_mc=Some(58500) heap_free=Some(458272256)
+BMLLM: INFER PASS
+BMLLM: cpufreq summary peak=65 C throttle_steps=0 ticks=13798 checks=276 no_reading=0
+BMLLM: cpufreq end silver cpu0-3: requested idx 4 = 691 MHz, running 691 MHz
+BMLLM: cpufreq end gold cpu4-6: requested idx 4 = 1171 MHz, running 1171 MHz
+BMLLM: cpufreq end prime cpu7: requested idx 4 = 1305 MHz, running 1305 MHz
+BMLLM: cpufreq end L3 cache: requested idx 4 = 729 MHz, running 729 MHz
+BMLLM: cpufreq end hottest CPU sensor 62 C

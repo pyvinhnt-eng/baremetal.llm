@@ -21,13 +21,20 @@ pub enum ChatTemplate {
     Raw,
     ChatMl,
     Zephyr,
+    /// LFM3: ChatML after a start token, with an empty think block before
+    /// every answer. Its own template renders earlier turns the same way.
+    Lfm3,
 }
+
+/// Only LFM3 templates write the empty think block without line breaks.
+const EMPTY_THINK: &str = "<think></think>";
 
 impl ChatTemplate {
     /// Detects the template from the model's `tokenizer.chat_template`
     /// metadata string.
     pub fn detect(template_str: Option<&str>) -> Self {
         match template_str {
+            Some(s) if s.contains("<|im_start|>") && s.contains(EMPTY_THINK) => Self::Lfm3,
             Some(s) if s.contains("<|im_start|>") => Self::ChatMl,
             Some(s) if s.contains("<|user|>") && s.contains("<|assistant|>") => Self::Zephyr,
             _ => Self::Raw,
@@ -40,6 +47,7 @@ impl ChatTemplate {
             Self::Raw => "raw",
             Self::ChatMl => "chatml",
             Self::Zephyr => "zephyr",
+            Self::Lfm3 => "lfm3",
         }
     }
 }
@@ -109,8 +117,9 @@ pub fn user_turn_tokens(
             // the first turn of a conversation may prepend BOS.
             encode_text(tokenizer, text, first_turn && tokenizer.add_bos, &mut out);
         }
-        ChatTemplate::ChatMl => {
-            if first_turn && tokenizer.add_bos {
+        ChatTemplate::ChatMl | ChatTemplate::Lfm3 => {
+            // LFM3's template writes the start token itself.
+            if first_turn && (tokenizer.add_bos || tpl == ChatTemplate::Lfm3) {
                 if let Some(bos) = tokenizer.bos {
                     out.push(bos);
                 }
@@ -122,6 +131,9 @@ pub fn user_turn_tokens(
             encode_text(tokenizer, "\n", false, &mut out);
             push_special(tokenizer, "<|im_start|>", &mut out);
             encode_text(tokenizer, "assistant\n", false, &mut out);
+            if tpl == ChatTemplate::Lfm3 {
+                encode_text(tokenizer, EMPTY_THINK, false, &mut out);
+            }
         }
         ChatTemplate::Zephyr => {
             if first_turn && tokenizer.add_bos {
@@ -146,8 +158,16 @@ pub fn user_turn_tokens(
 pub fn end_of_turn_token(tpl: ChatTemplate, tokenizer: &Tokenizer) -> Option<u32> {
     match tpl {
         ChatTemplate::Raw => None,
-        ChatTemplate::ChatMl => special_id(tokenizer, "<|im_end|>"),
+        ChatTemplate::ChatMl | ChatTemplate::Lfm3 => special_id(tokenizer, "<|im_end|>"),
         ChatTemplate::Zephyr => special_id(tokenizer, "</s>"),
+    }
+}
+
+/// Tokens the template puts between the end of an answer and the next turn.
+pub fn end_turn_suffix(tpl: ChatTemplate, tokenizer: &Tokenizer) -> Vec<u32> {
+    match tpl {
+        ChatTemplate::Lfm3 => qwen35_end_turn_suffix(tokenizer),
+        ChatTemplate::Raw | ChatTemplate::ChatMl | ChatTemplate::Zephyr => Vec::new(),
     }
 }
 
@@ -163,6 +183,7 @@ pub fn detect_qwen35(arch_qwen35: bool, template_str: Option<&str>) -> bool {
                 if s.contains("<|im_start|>")
                     && s.contains("<think>")
                     && s.contains("</think>")
+                    && !s.contains(EMPTY_THINK)
         )
 }
 

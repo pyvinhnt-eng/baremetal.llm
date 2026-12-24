@@ -162,7 +162,35 @@ fn gen(seed: u64, n: usize, scale: f32, bias: f32) -> Vec<f32> {
     out
 }
 
+/// Rotatable weight kinds (`blk.N.<kind>.weight`, plus `output.weight`).
+const ROTATABLE: [&str; 11] = [
+    "attn_q",
+    "attn_k",
+    "attn_v",
+    "attn_qkv",
+    "attn_qkv_gate",
+    "attn_gate",
+    "attn_output",
+    "ffn_gate",
+    "ffn_up",
+    "ffn_down",
+    "ssm_out",
+];
+
+fn rotatable(name: &str) -> bool {
+    name.split('.')
+        .nth(2)
+        .is_some_and(|k| ROTATABLE.contains(&k))
+}
+
 fn build_synthetic_gguf(cfg: &Qwen35Config) -> Vec<u8> {
+    build_synthetic_gguf_with(cfg, false, None)
+}
+
+/// `split` stores both projection pairs as two tensors. `rotation` stores the
+/// projections as `Q8_0` and, when `true`, declares `prism.hadamard.*` on all
+/// of them (numerics only matter for allocation here, so nothing is folded).
+fn build_synthetic_gguf_with(cfg: &Qwen35Config, split: bool, rotation: Option<bool>) -> Vec<u8> {
     let mtp_fixture = cfg.n_layers_all > cfg.n_layers;
     let mut entries: Vec<(String, Vec<u64>, Vec<f32>)> = Vec::new();
     let mut seed = 100u64;
@@ -513,13 +541,95 @@ fn build_synthetic_gguf(cfg: &Qwen35Config) -> Vec<u8> {
     }
     let tokens: Vec<String> = (0..cfg.vocab_size).map(|i| format!("t{i}")).collect();
     kv_str_array(&mut kv, "tokenizer.ggml.tokens", &tokens);
-    let kv_count = 21u64;
+    let mut kv_count = 21u64;
+
+    if split {
+        for (merged, first, second, head_rows) in [
+            ("attn_qkv_gate", "attn_qkv", "attn_gate", conv_channels),
+            ("ssm_beta_alpha", "ssm_beta", "ssm_alpha", cfg.ssm.v_heads),
+        ] {
+            while let Some(i) = entries.iter().position(|e| e.0.contains(merged)) {
+                let (name, dims, data) = entries.remove(i);
+                let (head, tail) = data.split_at(head_rows * cfg.dim);
+                for (k, (kind, part)) in [(first, head), (second, tail)].into_iter().enumerate() {
+                    let rows = (part.len() / cfg.dim) as u64;
+                    entries.insert(
+                        i + k,
+                        (
+                            name.replace(merged, kind),
+                            vec![dims[0], rows],
+                            part.to_vec(),
+                        ),
+                    );
+                }
+            }
+        }
+    }
+    // (GGML type id, bytes) per tensor.
+    let encoded: Vec<(u32, Vec<u8>)> = entries
+        .iter()
+        .map(|(name, _, data)| {
+            if rotation.is_none() || !rotatable(name) {
+                return (0, data.iter().flat_map(|v| v.to_le_bytes()).collect());
+            }
+            let mut raw = Vec::new();
+            for block in data.chunks_exact(32) {
+                raw.extend_from_slice(&0x1c00u16.to_le_bytes()); // 2^-8
+                raw.extend(block.iter().map(|v| (v * 256.0) as i8 as u8));
+            }
+            (8, raw)
+        })
+        .collect();
+    if rotation == Some(true) {
+        let names: Vec<String> = entries
+            .iter()
+            .map(|e| e.0.clone())
+            .filter(|n| rotatable(n))
+            .collect();
+        kv_u32(&mut kv, "prism.hadamard.version", 1);
+        kv_u32(&mut kv, "prism.hadamard.block_size", 4);
+        kv_str(
+            &mut kv,
+            "prism.hadamard.transform",
+            "normalized-sylvester-walsh-hadamard",
+        );
+        kv_str(&mut kv, "prism.hadamard.axis", "input-last-dimension");
+        kv_str(&mut kv, "prism.hadamard.sign_mode", "explicit");
+        push_str(&mut kv, "prism.hadamard.gdn_v_grouped");
+        kv.extend_from_slice(&7u32.to_le_bytes());
+        kv.push(1);
+        let mut widths = vec![cfg.dim, cfg.hidden_dim, cfg.ssm.inner, attn_heads_dim];
+        widths.sort_unstable();
+        widths.dedup();
+        for (key, values) in [
+            (
+                "prism.hadamard.sign_widths",
+                widths.iter().map(|&w| w as i32).collect::<Vec<i32>>(),
+            ),
+            (
+                "prism.hadamard.sign_values",
+                (0..widths.iter().sum::<usize>())
+                    .map(|i| if i % 3 == 0 { -1 } else { 1 })
+                    .collect(),
+            ),
+        ] {
+            push_str(&mut kv, key);
+            kv.extend_from_slice(&9u32.to_le_bytes());
+            kv.extend_from_slice(&5u32.to_le_bytes());
+            kv.extend_from_slice(&(values.len() as u64).to_le_bytes());
+            for v in values {
+                kv.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        kv_str_array(&mut kv, "prism.hadamard.weight_names", &names);
+        kv_count += 9;
+    }
 
     let mut offsets = Vec::new();
     let mut off = 0u64;
-    for (_, _, data) in &entries {
+    for (_, raw) in &encoded {
         offsets.push(off);
-        let bytes = data.len() as u64 * 4;
+        let bytes = raw.len() as u64;
         off = (off + bytes).div_ceil(32) * 32;
     }
     let mut out = Vec::new();
@@ -528,46 +638,56 @@ fn build_synthetic_gguf(cfg: &Qwen35Config) -> Vec<u8> {
     out.extend_from_slice(&(entries.len() as u64).to_le_bytes());
     out.extend_from_slice(&kv_count.to_le_bytes());
     out.extend_from_slice(&kv);
-    for ((name, dims, _), offset) in entries.iter().zip(offsets.iter()) {
+    for (((name, dims, _), (ty, _)), offset) in entries.iter().zip(&encoded).zip(&offsets) {
         push_str(&mut out, name);
         out.extend_from_slice(&(dims.len() as u32).to_le_bytes());
         for &d in dims {
             out.extend_from_slice(&d.to_le_bytes());
         }
-        out.extend_from_slice(&0u32.to_le_bytes()); // F32
+        out.extend_from_slice(&ty.to_le_bytes());
         out.extend_from_slice(&offset.to_le_bytes());
     }
     while !out.len().is_multiple_of(32) {
         out.push(0);
     }
     let data_start = out.len();
-    for ((_, _, data), offset) in entries.iter().zip(offsets.iter()) {
+    for ((_, raw), offset) in encoded.iter().zip(offsets.iter()) {
         let want = data_start + *offset as usize;
         if out.len() < want {
             out.resize(want, 0);
         }
-        for &v in data {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
+        out.extend_from_slice(raw);
     }
     out
 }
 
-#[test]
-fn synthetic_qwen35_decode_allocates_nothing() {
-    let cfg = synthetic_config();
-    let bytes = build_synthetic_gguf(&cfg);
-    let g = Gguf::parse(&bytes, &Limits::default()).unwrap();
+/// Widths that are multiples of 32 so projections can be `Q8_0`, with
+/// `v_heads = 3 * groups`.
+fn quantized_config() -> Qwen35Config {
+    let mut cfg = synthetic_config();
+    cfg.dim = 32;
+    cfg.hidden_dim = 32;
+    cfg.head_dim = 16;
+    cfg.ssm.state_size = 16;
+    cfg.ssm.v_heads = 6;
+    cfg.ssm.inner = 96;
+    cfg
+}
+
+/// Session build (live bytes and planned bytes), then allocation-free prefill
+/// and decode.
+fn check_decode_allocates_nothing(bytes: &[u8]) -> (u64, u64) {
+    let g = Gguf::parse(bytes, &Limits::default()).unwrap();
     let model = Model::load(&g).unwrap();
-    let mut session = Session::new(
-        &model,
-        SessionOptions {
-            kv_type: inference_core::KvType::F32,
-            context_len: 16,
-            max_bytes: u64::MAX,
-        },
-    )
-    .unwrap();
+    let options = SessionOptions {
+        kv_type: inference_core::KvType::F32,
+        context_len: 16,
+        max_bytes: u64::MAX,
+    };
+    let planned = Session::plan(&model, &options).unwrap().total_bytes();
+    let live_unbuilt = LIVE_BYTES.load(Ordering::Relaxed);
+    let mut session = Session::new(&model, options).unwrap();
+    let built = LIVE_BYTES.load(Ordering::Relaxed) - live_unbuilt;
     let backend = Scalar;
     let pool = SeqPool::<4>;
     let prompt = [1u32, 2, 5];
@@ -602,4 +722,22 @@ fn synthetic_qwen35_decode_allocates_nothing() {
         "Qwen3.5 prefill/decode performed {} allocation calls",
         calls_after - calls_before
     );
+    (built, planned)
+}
+
+#[test]
+fn synthetic_qwen35_decode_allocates_nothing() {
+    check_decode_allocates_nothing(&build_synthetic_gguf(&synthetic_config()));
+    check_decode_allocates_nothing(&build_synthetic_gguf_with(&synthetic_config(), true, None));
+    let cfg = quantized_config();
+    for split in [false, true] {
+        let plain =
+            check_decode_allocates_nothing(&build_synthetic_gguf_with(&cfg, split, Some(false)));
+        let rotated =
+            check_decode_allocates_nothing(&build_synthetic_gguf_with(&cfg, split, Some(true)));
+        // One activation row of the widest rotated input, planned and real.
+        let row = (cfg.ssm.inner * 4) as u64;
+        assert_eq!(rotated.1 - plain.1, row, "planned bytes");
+        assert_eq!(rotated.0 - plain.0, row, "allocated bytes");
+    }
 }

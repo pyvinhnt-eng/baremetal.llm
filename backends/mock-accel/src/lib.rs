@@ -758,6 +758,9 @@ fn raw_weight_bytes(weight_ty: DType, rows: u32, cols: u32) -> Option<u64> {
         | DType::Q4_K
         | DType::Q5_K
         | DType::Q6_K
+        | DType::Q2_K
+        | DType::Q3_K
+        | DType::TQ1_0
         | DType::Q8_K => None,
     }
 }
@@ -860,6 +863,9 @@ fn compute_prepared_matmul(
                 | DType::Q4_K
                 | DType::Q5_K
                 | DType::Q6_K
+                | DType::Q2_K
+                | DType::Q3_K
+                | DType::TQ1_0
                 | DType::Q8_K => return Err(BackendError::UnsupportedDType(weight_ty)),
             }
             out.extend_from_slice(&s.to_le_bytes());
@@ -2142,6 +2148,9 @@ mod tests {
             DType::Q8_0,
             DType::Q4_0x4,
             DType::Q8_0x4,
+            DType::Q2_K,
+            DType::Q3_K,
+            DType::TQ1_0,
         ] {
             let req = WeightRequest {
                 weight_ty: ty,

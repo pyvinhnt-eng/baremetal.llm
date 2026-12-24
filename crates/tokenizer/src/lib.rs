@@ -49,6 +49,8 @@ enum PreType {
     SmolLm,
     Gpt2Default,
     Qwen35,
+    /// Llama 3 rules; a word that is in the vocabulary is taken whole.
+    Llama3,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -249,7 +251,7 @@ pub fn try_split_qwen35(text: &str) -> Result<Vec<&str>, TokenizerError> {
     byte_offsets.extend(text.char_indices().map(|(i, _)| i));
     byte_offsets.push(text.len());
     let mut pieces: Vec<&str> = Vec::new();
-    split_qwen35_chars_each(&chars, &mut |start, end| {
+    split_chars_each(&chars, QWEN35_RULES, &mut |start, end| {
         pieces
             .try_reserve(1)
             .map_err(|_| TokenizerError::TooManyTokens)?;
@@ -259,14 +261,39 @@ pub fn try_split_qwen35(text: &str) -> Result<Vec<&str>, TokenizerError> {
     Ok(pieces)
 }
 
-/// Character-index version of [`split_qwen35`], matching llama.cpp's
-/// `unicode_regex_split_custom_qwen35` branch order and greedy semantics.
-/// Emits each non-empty piece range `(start, end)` without allocating.
-fn split_qwen35_chars_each(
+/// What differs between the two families of GPT-4 style word splitters.
+#[derive(Clone, Copy, Debug)]
+struct SplitRules {
+    /// Classes that continue a word.
+    word: u8,
+    /// Longest run of number characters in one piece.
+    digits: usize,
+}
+
+/// `[\p{L}\p{M}]+` and `\p{N}`.
+const QWEN35_RULES: SplitRules = SplitRules {
+    word: unicode_tables::LETTER | unicode_tables::MARK,
+    digits: 1,
+};
+
+/// `\p{L}+` and `\p{N}{1,3}` (Llama 3, also LFM2 and LFM3).
+const LLAMA3_RULES: SplitRules = SplitRules {
+    word: unicode_tables::LETTER,
+    digits: 3,
+};
+
+/// Character-index splitter matching llama.cpp's
+/// `unicode_regex_split_custom_qwen35` and `_llama3` branch order and greedy
+/// semantics. Emits each non-empty piece range `(start, end)` without
+/// allocating.
+fn split_chars_each(
     chars: &[char],
+    rules: SplitRules,
     emit: &mut dyn FnMut(usize, usize) -> Result<(), TokenizerError>,
 ) -> Result<(), TokenizerError> {
-    use unicode_tables::{LETTER, MARK, MASK_LMN_WS, NUMBER, WHITESPACE};
+    use unicode_tables::{NUMBER, WHITESPACE};
+    let word = rules.word;
+    let not_symbol = word | NUMBER | WHITESPACE;
     let n = chars.len();
     if n == 0 {
         return Ok(());
@@ -315,9 +342,9 @@ fn split_qwen35_chars_each(
         // [^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+
         if !(cpt == '\r' || cpt == '\n' || flags & NUMBER != 0) {
             let next_flags = flags_at(pos + 1);
-            if (flags | next_flags) & (LETTER | MARK) != 0 {
+            if (flags | next_flags) & word != 0 {
                 pos += 1;
-                while flags_at(pos) & (LETTER | MARK) != 0 {
+                while flags_at(pos) & word != 0 {
                     pos += 1;
                 }
                 emit_piece(&mut prev_end, pos, emit)?;
@@ -325,20 +352,23 @@ fn split_qwen35_chars_each(
             }
         }
 
-        // \p{N}
+        // \p{N}{1,digits}
         if flags & NUMBER != 0 {
-            pos += 1;
+            let first = pos;
+            while pos - first < rules.digits && flags_at(pos) & NUMBER != 0 {
+                pos += 1;
+            }
             emit_piece(&mut prev_end, pos, emit)?;
             continue;
         }
 
         // ' ?[^\s\p{L}\p{M}\p{N}]+[\r\n]*'
         let flags2 = if cpt == ' ' { flags_at(pos + 1) } else { flags };
-        if flags2 & MASK_LMN_WS == 0 {
+        if flags2 & not_symbol == 0 {
             if cpt == ' ' {
                 pos += 1;
             }
-            while pos < n && flags_at(pos) & MASK_LMN_WS == 0 {
+            while pos < n && flags_at(pos) & not_symbol == 0 {
                 pos += 1;
             }
             while pos < n && (chars[pos] == '\r' || chars[pos] == '\n') {
@@ -706,6 +736,7 @@ impl Tokenizer {
                 // regexes; Granite GGUFs declare "refact".
                 Some(MetaValue::Str("smollm" | "refact")) => PreType::SmolLm,
                 Some(MetaValue::Str("qwen35")) => PreType::Qwen35,
+                Some(MetaValue::Str("lfm2")) => PreType::Llama3,
                 Some(MetaValue::Str("default")) | None => PreType::Gpt2Default,
                 Some(MetaValue::Str(_)) => return Err(TokenizerError::UnsupportedModel),
                 Some(_) => return Err(TokenizerError::BadVocab),
@@ -1125,6 +1156,12 @@ impl Tokenizer {
         out: &mut Vec<u32>,
         limit: usize,
     ) -> Result<(), TokenizerError> {
+        // llama.cpp `ignore_merges`.
+        if self.pre == PreType::Llama3 {
+            if let Some(id) = self.token_id(word) {
+                return push_token(out, id, limit);
+            }
+        }
         let mut symbols: Vec<BpeSym> = Vec::new();
         let char_count = word.chars().count();
         symbols
@@ -1477,7 +1514,8 @@ impl Tokenizer {
                 }
                 Ok(())
             }
-            PreType::Qwen35 => split_qwen35_chars_each(chars, emit),
+            PreType::Qwen35 => split_chars_each(chars, QWEN35_RULES, emit),
+            PreType::Llama3 => split_chars_each(chars, LLAMA3_RULES, emit),
         }
     }
 }
@@ -2064,6 +2102,25 @@ mod tests {
         let mut out = Vec::new();
         t.encode("Hello", false, 64, &mut out).unwrap();
         assert_eq!(out, vec![8]);
+    }
+
+    #[test]
+    fn llama3_rules_split_marks_and_long_numbers() {
+        let split = |text: &str| {
+            let chars: Vec<char> = text.chars().collect();
+            let mut out: Vec<String> = Vec::new();
+            split_chars_each(&chars, LLAMA3_RULES, &mut |s, e| {
+                out.push(chars[s..e].iter().collect());
+                Ok(())
+            })
+            .unwrap();
+            out
+        };
+        assert_eq!(split("in 2026!"), ["in", " ", "202", "6", "!"]);
+        assert_eq!(split("1234567"), ["123", "456", "7"]);
+        // A combining mark does not continue a word here.
+        assert_eq!(split("cafe\u{301} x"), ["cafe", "\u{301}", " x"]);
+        assert_eq!(split("I'LL go\n\n ok"), ["I", "'LL", " go", "\n\n", " ok"]);
     }
 
     #[test]

@@ -4,7 +4,7 @@
 //! implements [`ModelHost`] over `model_store::ModelCatalog` + the mounted
 //! virtio-blk FAT32 `FileStore`, while host tests provide a scripted fake.
 
-use crate::engine::{BenchRunner, Engine};
+use crate::engine::{BenchRunner, Engine, MediaFile};
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
@@ -413,6 +413,14 @@ pub trait ModelHost {
     fn verify(&mut self, id: usize) -> Result<IntegrityState, ModelHostError>;
     fn select(&mut self, id: usize, config: &SelectConfig)
         -> Result<SelectedModel, ModelHostError>;
+
+    /// The image encoder that goes with the loaded model.
+    fn media_file(&mut self) -> Result<Box<dyn MediaFile>, ModelHostError> {
+        Err(ModelHostError::new(
+            ModelErrorKind::Other,
+            "there is no image encoder",
+        ))
+    }
 
     /// Latest profiler snapshot from the host (model load time, storage
     /// throughput, peak heap, allocator failures). Default: empty snapshot.

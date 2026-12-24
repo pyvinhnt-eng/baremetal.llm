@@ -125,6 +125,11 @@ fn qwen35_q4_0x4_bit_identical() {
 }
 
 #[test]
+fn lfm3_q4_0x4_bit_identical() {
+    check("lfm3/LFM3-Omni-2B-Q4_0.gguf", 3);
+}
+
+#[test]
 fn adopt_without_repack_is_refused() {
     let Some(plain) = model("stories260K-q4_0.gguf") else {
         return;

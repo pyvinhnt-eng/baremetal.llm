@@ -19,13 +19,32 @@ default = []
 embed-model = ["platform-qemu-virt/embed-model"]
 # alioth board build: kernel package for POCO F3 (SM8250) with embedded model.
 # Default image: stage-1 paint boot only (stage 2 off).
-alioth = ["platform-alioth/embed-model"]
+alioth = ["platform-alioth/embed-model", "dep:web-chat"]
 # alioth with stage 2 forced on at compile time (default OFF; opt-in only).
 alioth-stage2 = ["alioth", "platform-alioth/stage2"]
 # alioth stage 2 plus PSCI CPU_ON secondaries over SMC (default OFF).
 alioth-smp = ["alioth-stage2", "platform-alioth/smp"]
+# Can start the GPU without Android (`bmllm.gpu=start`). Hardware risk; OFF.
+alioth-gpu-start = ["alioth", "platform-alioth/gpu-start"]
+# The same with the owner's firmware from BMLLM_GPU_FW inside. Never publish it.
+alioth-gpu-start-fw = ["alioth-gpu-start", "platform-alioth/gpu-fw-embedded"]
+# After the start, check our GPU kernels against their test vectors.
+alioth-gpu-suite = ["alioth-gpu-start", "platform-alioth/gpu-suite"]
+
+# Models split between the CPU and the GPU (`bmllm.mode=gpuinfer`).
+alioth-gpu-infer = [
+    "alioth-gpu-start", "platform-alioth/gpu-infer",
+    "dep:adreno", "dep:gpu-offload", "dep:gpu-runner", "dep:split-load",
+    "dep:spin-mutex",
+]
 
 [dependencies]
+adreno = { path = "../drivers/adreno", optional = true }
+gpu-offload = { path = "../crates/gpu-offload", default-features = false, optional = true }
+gpu-runner = { path = "../crates/gpu-runner", features = ["alloc"], optional = true }
+split-load = { path = "../crates/split-load", optional = true }
+spin-mutex = { path = "../crates/spin-mutex", optional = true }
+web-chat = { path = "../crates/web-chat", optional = true }
 platform-api = { path = "../crates/platform-api" }
 platform-qemu-virt = { path = "../platform/qemu-virt" }
 platform-alioth = { path = "../platform/alioth" }

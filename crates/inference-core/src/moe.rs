@@ -1968,6 +1968,7 @@ mod tests {
         // Shape/type validation on synthetic TensorInfo values.
         let data = [0u8; 16];
         let bad_dims = TensorInfo {
+            first_row: 0,
             name: "x",
             dims: [DIM as u64, N_FF as u64, 0, 0],
             n_dims: 3,
@@ -1981,6 +1982,7 @@ mod tests {
             Err(MoeError::BadTensorShape)
         );
         let bad_ndims = TensorInfo {
+            first_row: 0,
             name: "x",
             dims: [DIM as u64, N_FF as u64, 0, 0],
             n_dims: 2,
@@ -1994,6 +1996,7 @@ mod tests {
             Err(MoeError::BadTensorShape)
         );
         let bad_len = TensorInfo {
+            first_row: 0,
             name: "x",
             dims: [DIM as u64, N_FF as u64, N_EXPERT as u64, 0],
             n_dims: 3,
@@ -2007,6 +2010,7 @@ mod tests {
             Err(MoeError::BadTensorShape)
         );
         let bad_ty = TensorInfo {
+            first_row: 0,
             name: "x",
             dims: [DIM as u64, N_FF as u64, N_EXPERT as u64, 0],
             n_dims: 3,
@@ -2683,6 +2687,55 @@ mod tests {
             residual: None,
             attention: None,
             logit_scale: 1.0,
+        }
+    }
+
+    #[test]
+    fn rotation_metadata_on_granite_moe_is_refused_resident_and_paged() {
+        let plain = build_granite_gguf(granite_defaults());
+        // `prism.hadamard.version = 1` plus padding to 64 bytes, inserted
+        // before the other metadata so tensor data stays aligned.
+        let mut extra = Vec::new();
+        for (key, ty, value) in [
+            ("prism.hadamard.version", 4u32, &1u32.to_le_bytes()[..]),
+            ("x.pad", 8, &[1, 0, 0, 0, 0, 0, 0, 0, b'p']),
+        ] {
+            extra.extend_from_slice(&(key.len() as u64).to_le_bytes());
+            extra.extend_from_slice(key.as_bytes());
+            extra.extend_from_slice(&ty.to_le_bytes());
+            extra.extend_from_slice(value);
+        }
+        assert_eq!(extra.len() % 32, 0);
+        let count = u64::from_le_bytes(plain[16..24].try_into().unwrap()) + 2;
+        let mut bytes = plain[..16].to_vec();
+        bytes.extend_from_slice(&count.to_le_bytes());
+        bytes.extend_from_slice(&extra);
+        bytes.extend_from_slice(&plain[24..]);
+
+        let load = |bytes: &[u8]| {
+            let g = model_format::Gguf::parse(bytes, &Limits::default()).unwrap();
+            let resident = crate::Model::load(&g).map(|_| ());
+            let mut provider = paged_weights::PagedWeights::open(
+                Box::new(MemShard(bytes.to_vec())),
+                CacheConfig {
+                    budget_bytes: 1 << 20,
+                    max_frame_bytes: 1 << 16,
+                },
+                &HeaderLimits::default(),
+            )
+            .unwrap();
+            [
+                resident,
+                crate::Model::load_paged(&mut provider).map(|_| ()),
+            ]
+        };
+        assert_eq!(load(&plain), [Ok(()), Ok(())]);
+        for got in load(&bytes) {
+            let got = format!("{got:?}");
+            assert!(
+                got.contains("prism.hadamard: unsupported architecture"),
+                "{got}"
+            );
         }
     }
 
@@ -3820,6 +3873,7 @@ mod tests {
     fn expert_tensor_ref_rejects_hostile_bounds_and_overflow() {
         let data = [0u8; 16];
         let make = |dims: [u64; 4], ty: GgmlType| TensorInfo {
+            first_row: 0,
             name: "x",
             dims,
             n_dims: 3,

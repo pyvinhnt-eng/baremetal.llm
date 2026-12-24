@@ -69,7 +69,7 @@ impl<'a> WeightRef<'a> {
     /// Logical weight bytes of the matrix (`rows * row_bytes`).
     pub fn len_bytes(&self) -> u64 {
         match self {
-            Self::Resident(m) => m.data().len() as u64,
+            Self::Resident(m) => m.held_data().len() as u64,
             Self::Paged { desc, .. } => {
                 u64::from(desc.rows).saturating_mul(u64::from(desc.row_bytes))
             }

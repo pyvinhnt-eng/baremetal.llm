@@ -1,0 +1,37 @@
+[package]
+name = "gpu-offload"
+description = "A compute backend that runs TQ1_0, Q4_0 and Q8_0 matmuls on the A650 and the rest on the CPU."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[features]
+default = ["std"]
+std = ["gpu-runner/std"]
+
+[dependencies]
+split-load = { path = "../split-load" }
+adreno-repack = { path = "../adreno-repack" }
+compute.workspace = true
+platform-api.workspace = true
+gpu-runner = { path = "../gpu-runner", features = ["alloc"] }
+spin-mutex = { path = "../spin-mutex" }
+adreno = { path = "../../drivers/adreno" }
+model-format.workspace = true
+model-store = { path = "../model-store" }
+
+[dev-dependencies]
+kgsl = { path = "../kgsl" }
+benchmark.workspace = true
+adreno = { path = "../../drivers/adreno", features = ["decode"] }
+adreno-package = { path = "../adreno-package" }
+backend-scalar.workspace = true
+backend-aarch64.workspace = true
+inference-core.workspace = true
+platform-hosted = { path = "../../platform/hosted" }
+tokenizer.workspace = true
+
+[lints]
+workspace = true

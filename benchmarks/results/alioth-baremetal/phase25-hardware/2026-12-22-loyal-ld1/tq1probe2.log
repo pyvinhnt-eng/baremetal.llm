@@ -1,0 +1,180 @@
+BMLLM: usb-acm: INIT OK (DWC3 device mode; reusing ABL clock/PHY state; test VID:PID 1209:0001)
+
+BMLLM: alioth stage2 boot_el=1 image=0xa0080000..0xa17d5b40 dtb=0xafdff000 size=844115
+BMLLM: alioth stage2 model="Qualcomm Technologies, Inc. xiaomi alioth" compatible="qcom,kona-mtp" ramoops=0xb0000000+0x400000
+BMLLM: alioth memory base=0x80000000 size=0x3bb00000
+BMLLM: alioth memory base=0xc0000000 size=0x1c0000000
+BMLLM: alioth stage2 reserved-memory nodes=22 (all excluded from heap)
+BMLLM: alioth cpu neon=e fp16=true dotprod=true i8mm=false sve=false pfr0=0x0000000011112222 isar0=0x0000100010211120 isar1=0x0000000000100001
+BMLLM: alioth dma-pool base=0x808a0000 size=0x8000
+BMLLM: alioth heap-extent base=0x80894000 size=0xc000
+BMLLM: alioth heap-extent base=0x808a8000 size=0x58000
+BMLLM: alioth heap-extent base=0x85e00000 size=0x400000
+BMLLM: alioth heap-extent base=0x8681c000 size=0xe4000
+BMLLM: alioth heap-extent base=0x92700000 size=0x9900000
+BMLLM: alioth heap-extent base=0x9e400000 size=0x1c80000
+BMLLM: alioth heap-extent base=0xa17d5b40 size=0xe6294c0
+BMLLM: alioth heap-extent base=0xafecd153 size=0x132ead
+BMLLM: alioth heap-extent base=0xb1400000 size=0xa700000
+BMLLM: alioth heap-extent base=0xc0000000 size=0x1c0000000
+BMLLM: alioth heap free=0x1e4924360 total=0x1e4924360 blocks=10 exclusions=27
+BMLLM: alioth gicv3 dist=0x17a00000+0x10000 redist=0x17a60000+0x100000
+BMLLM: alioth timer intid=27 cntfrq=19200000Hz (expected 19200000Hz on alioth)
+BMLLM: alioth psci method=Smc cpus_in_dtb=8
+BMLLM: failsafe reset_on_fatal=true deadline=300s wdt=armed (bite 13 s, pet 100 Hz)
+BMLLM: alioth smp secondaries ENABLED (PSCI CPU_ON over Smc)
+BMLLM: alioth core 0 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 1 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 2 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 3 online MIDR=0x51df805e Kryo 585 Silver (Cortex-A55)
+BMLLM: alioth core 4 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 5 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 6 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth core 7 online MIDR=0x411fd0d0 Kryo 585 Gold/Prime (Cortex-A77)
+BMLLM: alioth smp online=8/8 workers=8
+BMLLM: cpufreq silver cpu0-3 enable=1 lut_rows=17 MHz: 300 403 518 614 691 787 883 979 1075 1171 1248 1344 1420 1516 1612 1708 1804
+BMLLM: cpufreq gold cpu4-6 enable=1 lut_rows=18 MHz: 710 825 940 1056 1171 1286 1382 1478 1574 1670 1766 1862 1958 2054 2150 2246 2342 2419
+BMLLM: cpufreq prime cpu7 enable=1 lut_rows=21 MHz: 844 960 1075 1190 1305 1401 1516 1632 1747 1862 1977 2073 2169 2265 2361 2457 2553 2649 2745 2841 3187
+BMLLM: cpufreq L3 cache enable=1 lut_rows=14 MHz: 300 403 518 614 729 825 921 1017 1132 1228 1324 1420 1516 1612
+BMLLM: cpufreq handoff silver cpu0-3: requested idx 13 = 1516 MHz, running 1516 MHz
+BMLLM: cpufreq handoff gold cpu4-6: requested idx 0 = 710 MHz, running 710 MHz
+BMLLM: cpufreq handoff prime cpu7: requested idx 0 = 844 MHz, running 844 MHz
+BMLLM: cpufreq handoff L3 cache: requested idx 10 = 1324 MHz, running 1324 MHz
+BMLLM: cpufreq handoff hottest CPU sensor 42 C
+BMLLM: cpufreq set silver cpu0-3: requested idx 10 = 1248 MHz, running 1248 MHz
+BMLLM: cpufreq set gold cpu4-6: requested idx 10 = 1766 MHz, running 1766 MHz
+BMLLM: cpufreq set prime cpu7: requested idx 10 = 1977 MHz, running 1977 MHz
+BMLLM: cpufreq set L3 cache: requested idx 10 = 1324 MHz, running 1324 MHz
+BMLLM: cpufreq set hottest CPU sensor 42 C
+BMLLM: memclk MC0 Bcm { addr: 50000, unit: 2932e0, width: 10, vcd: 0 }
+BMLLM: memclk ACV Bcm { addr: 5007c, unit: 1, width: 0, vcd: b }
+BMLLM: memclk SH0 Bcm { addr: 50004, unit: 3d0900, width: 40, vcd: 1 }
+BMLLM: memclk SH4 Bcm { addr: 50014, unit: 3d0900, width: 40, vcd: 1 }
+BMLLM: memclk votes MC0=12397 ACV=8 SH0=16000 SH4=8000
+BMLLM: memclk request 2092 MHz Ok(())
+BMLLM: usb-acm: enumerated (configured=1) events=75 event_errors=0 tx_dropped=0 rx_overflow=0 last_event=0x0000c040
+BMLLM: alioth thermal sensor: TSENS0 CPU hottest 42 C
+BMLLM: cores online_mask=0xff main_core=7
+BMLLM: pool mask=0xf0 caller=core 7 workers=4
+BMLLM: bmllm_main device=xiaomi-alioth env=physical-bare-metal cpus=8 clock_freq=19200000Hz
+BMLLM: bootargs: bmllm.stage=2 bmllm.smp=on bmllm.usb=acm bmllm.smmu=usb-bypass bmllm.failsafe=reset bmllm.wdt=on bmllm.cpufreq=10 bmllm.memclk=2092 bmllm.mode=tq1probe bmllm.deadline=300 (+71 other)
+BMLLM: THERMAL ok mode=tq1probe state=Ok reason=StartOk no_sensor_policy=refuse temp=44900
+BMLLM: TQ1PROBE start dotprod=true core=7 workers=4 mhz=1977
+BMLLM: TQ1PROBE stage unpack-elements per_cycle=5.76 cycles_per_block=177.9 ins_per_block=360.0 mhz=1977/1977/1977
+BMLLM: TQ1PROBE stage dot1-macs per_cycle=20.02 cycles_per_block=51.1 ins_per_block=180.0 mhz=1977/1977/1977
+BMLLM: TQ1PROBE stage dot4-macs per_cycle=29.62 cycles_per_block=138.3 ins_per_block=493.0 mhz=1977/1977/1977
+BMLLM: TQ1PROBE stage reduce-terms per_cycle=1.10 cycles_per_block=14.6 ins_per_block=46.0 mhz=1977/1977/1977
+BMLLM: TQ1PROBE core rows=64 tokens=1 bytewise us=58.7 gmac_s=5.58 mac_per_cycle=2.82 ins_per_kmac=1523.0 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=1 inter4 us=32.2 gmac_s=10.16 mac_per_cycle=5.14 ins_per_kmac=452.4 mhz=1977/1979/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=1 inter2 us=31.7 gmac_s=10.33 mac_per_cycle=5.22 ins_per_kmac=467.4 mhz=1977/1979/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=1 tiled4x4 us=43.1 gmac_s=7.61 mac_per_cycle=3.84 ins_per_kmac=631.2 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=1 tiled2x8 us=50.6 gmac_s=6.47 mac_per_cycle=3.27 ins_per_kmac=690.8 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=2 bytewise us=88.8 gmac_s=7.38 mac_per_cycle=3.73 ins_per_kmac=1143.8 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=2 inter4 us=40.7 gmac_s=16.11 mac_per_cycle=8.14 ins_per_kmac=300.1 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=2 inter2 us=40.7 gmac_s=16.09 mac_per_cycle=8.13 ins_per_kmac=327.8 mhz=1977/1979/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=2 tiled4x4 us=51.8 gmac_s=12.65 mac_per_cycle=6.39 ins_per_kmac=406.9 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=2 tiled2x8 us=58.6 gmac_s=11.18 mac_per_cycle=5.65 ins_per_kmac=435.9 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=4 bytewise us=149.5 gmac_s=8.77 mac_per_cycle=4.43 ins_per_kmac=958.7 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=4 inter4 us=69.6 gmac_s=18.82 mac_per_cycle=9.51 ins_per_kmac=268.1 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=4 inter2 us=55.6 gmac_s=23.59 mac_per_cycle=11.92 ins_per_kmac=254.2 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=4 tiled4x4 us=58.0 gmac_s=22.61 mac_per_cycle=11.43 ins_per_kmac=243.4 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=4 tiled2x8 us=77.4 gmac_s=16.92 mac_per_cycle=8.55 ins_per_kmac=308.5 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=5 bytewise us=209.4 gmac_s=7.82 mac_per_cycle=3.96 ins_per_kmac=1071.4 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=5 inter4 us=102.0 gmac_s=16.06 mac_per_cycle=8.12 ins_per_kmac=304.9 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=5 inter2 us=87.6 gmac_s=18.71 mac_per_cycle=9.46 ins_per_kmac=296.8 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=5 tiled4x4 us=66.8 gmac_s=24.54 mac_per_cycle=12.40 ins_per_kmac=232.2 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=5 tiled2x8 us=86.1 gmac_s=19.03 mac_per_cycle=9.62 ins_per_kmac=283.0 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=8 bytewise us=300.9 gmac_s=8.71 mac_per_cycle=4.41 ins_per_kmac=958.6 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=8 inter4 us=139.2 gmac_s=18.83 mac_per_cycle=9.52 ins_per_kmac=268.0 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=8 inter2 us=111.1 gmac_s=23.60 mac_per_cycle=11.93 ins_per_kmac=254.2 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=8 tiled4x4 us=82.2 gmac_s=31.90 mac_per_cycle=16.13 ins_per_kmac=187.3 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=8 tiled2x8 us=99.3 gmac_s=26.41 mac_per_cycle=13.35 ins_per_kmac=237.2 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=16 bytewise us=601.8 gmac_s=8.71 mac_per_cycle=4.41 ins_per_kmac=958.5 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=16 inter4 us=278.4 gmac_s=18.83 mac_per_cycle=9.52 ins_per_kmac=268.0 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=16 inter2 us=222.8 gmac_s=23.54 mac_per_cycle=11.90 ins_per_kmac=254.1 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=16 tiled4x4 us=131.3 gmac_s=39.93 mac_per_cycle=20.19 ins_per_kmac=159.3 mhz=1977/1978/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=16 tiled2x8 us=175.2 gmac_s=29.92 mac_per_cycle=15.13 ins_per_kmac=205.2 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=32 bytewise us=1204.0 gmac_s=8.71 mac_per_cycle=4.40 ins_per_kmac=958.5 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=32 inter4 us=556.8 gmac_s=18.83 mac_per_cycle=9.52 ins_per_kmac=268.0 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=32 inter2 us=445.4 gmac_s=23.54 mac_per_cycle=11.90 ins_per_kmac=254.1 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=32 tiled4x4 us=246.6 gmac_s=42.52 mac_per_cycle=21.50 ins_per_kmac=145.3 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=64 tokens=32 tiled2x8 us=353.1 gmac_s=29.69 mac_per_cycle=15.01 ins_per_kmac=189.2 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=1 bytewise us=7966.7 gmac_s=5.26 mac_per_cycle=2.66 ins_per_kmac=1522.5 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=1 inter4 us=4397.7 gmac_s=9.54 mac_per_cycle=4.82 ins_per_kmac=452.0 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=1 inter2 us=4092.3 gmac_s=10.25 mac_per_cycle=5.18 ins_per_kmac=467.0 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=1 tiled4x4 us=5773.4 gmac_s=7.26 mac_per_cycle=3.67 ins_per_kmac=630.6 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=1 tiled2x8 us=6496.4 gmac_s=6.46 mac_per_cycle=3.26 ins_per_kmac=690.1 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=2 bytewise us=11799.4 gmac_s=7.11 mac_per_cycle=3.59 ins_per_kmac=1143.5 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=2 inter4 us=5464.2 gmac_s=15.35 mac_per_cycle=7.76 ins_per_kmac=299.8 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=2 inter2 us=5223.5 gmac_s=16.06 mac_per_cycle=8.12 ins_per_kmac=327.6 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=2 tiled4x4 us=6914.9 gmac_s=12.13 mac_per_cycle=6.13 ins_per_kmac=406.6 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=2 tiled2x8 us=7500.6 gmac_s=11.18 mac_per_cycle=5.66 ins_per_kmac=435.6 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=4 bytewise us=19931.2 gmac_s=8.42 mac_per_cycle=4.26 ins_per_kmac=958.4 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=4 inter4 us=9272.9 gmac_s=18.09 mac_per_cycle=9.15 ins_per_kmac=267.9 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=4 inter2 us=7317.9 gmac_s=22.93 mac_per_cycle=11.59 ins_per_kmac=254.0 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=4 tiled4x4 us=7959.5 gmac_s=21.08 mac_per_cycle=10.66 ins_per_kmac=243.3 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=4 tiled2x8 us=10127.4 gmac_s=16.57 mac_per_cycle=8.38 ins_per_kmac=308.3 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=5 bytewise us=27814.1 gmac_s=7.54 mac_per_cycle=3.81 ins_per_kmac=1071.3 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=5 inter4 us=13684.3 gmac_s=15.33 mac_per_cycle=7.75 ins_per_kmac=304.7 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=5 inter2 us=11471.1 gmac_s=18.28 mac_per_cycle=9.24 ins_per_kmac=296.6 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=5 tiled4x4 us=9150.1 gmac_s=22.92 mac_per_cycle=11.59 ins_per_kmac=232.1 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=5 tiled2x8 us=11277.3 gmac_s=18.60 mac_per_cycle=9.40 ins_per_kmac=282.9 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=8 bytewise us=39717.4 gmac_s=8.45 mac_per_cycle=4.27 ins_per_kmac=958.4 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=8 inter4 us=18390.3 gmac_s=18.25 mac_per_cycle=9.23 ins_per_kmac=267.9 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=8 inter2 us=14598.6 gmac_s=22.98 mac_per_cycle=11.62 ins_per_kmac=254.0 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=8 tiled4x4 us=11344.6 gmac_s=29.58 mac_per_cycle=14.96 ins_per_kmac=187.3 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=8 tiled2x8 us=14701.3 gmac_s=22.82 mac_per_cycle=11.54 ins_per_kmac=237.1 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=16 bytewise us=79322.3 gmac_s=8.46 mac_per_cycle=4.28 ins_per_kmac=958.4 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=16 inter4 us=37016.3 gmac_s=18.13 mac_per_cycle=9.17 ins_per_kmac=267.9 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=16 inter2 us=29103.3 gmac_s=23.06 mac_per_cycle=11.66 ins_per_kmac=254.0 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=16 tiled4x4 us=18349.0 gmac_s=36.57 mac_per_cycle=18.49 ins_per_kmac=159.3 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=16 tiled2x8 us=25136.6 gmac_s=26.70 mac_per_cycle=13.50 ins_per_kmac=205.2 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=32 bytewise us=157963.5 gmac_s=8.50 mac_per_cycle=4.30 ins_per_kmac=958.4 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=32 inter4 us=73145.3 gmac_s=18.35 mac_per_cycle=9.28 ins_per_kmac=267.9 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=32 inter2 us=57964.8 gmac_s=23.16 mac_per_cycle=11.71 ins_per_kmac=254.0 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=32 tiled4x4 us=34655.8 gmac_s=38.73 mac_per_cycle=19.58 ins_per_kmac=145.3 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE core rows=8192 tokens=32 tiled2x8 us=50990.5 gmac_s=26.32 mac_per_cycle=13.31 ins_per_kmac=189.2 mhz=1977/1977/1977 same=true
+BMLLM: TQ1PROBE pool rows=8192 tokens=1 bytewise us=2215.4 gmac_s=18.93 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=1 inter4 us=1199.9 gmac_s=34.95 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=1 inter2 us=1144.6 gmac_s=36.64 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=1 tiled4x4 us=1576.2 gmac_s=26.61 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=1 tiled2x8 us=1818.4 gmac_s=23.07 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=2 bytewise us=3239.3 gmac_s=25.90 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=2 inter4 us=1486.2 gmac_s=56.44 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=2 inter2 us=1461.4 gmac_s=57.40 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=2 tiled4x4 us=1886.9 gmac_s=44.46 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=2 tiled2x8 us=2133.5 gmac_s=39.32 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=4 bytewise us=5441.6 gmac_s=30.83 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=4 inter4 us=2525.2 gmac_s=66.44 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=4 inter2 us=2025.1 gmac_s=82.85 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=4 tiled4x4 us=2114.4 gmac_s=79.35 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=4 tiled2x8 us=2796.7 gmac_s=59.99 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=5 bytewise us=7666.9 gmac_s=27.35 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=5 inter4 us=3772.1 gmac_s=55.60 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=5 inter2 us=3273.5 gmac_s=64.06 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=5 tiled4x4 us=2527.8 gmac_s=82.96 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=5 tiled2x8 us=3129.3 gmac_s=67.02 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=8 bytewise us=10999.4 gmac_s=30.51 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=8 inter4 us=5147.3 gmac_s=65.19 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=8 inter2 us=4105.0 gmac_s=81.74 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=8 tiled4x4 us=3177.0 gmac_s=105.62 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=8 tiled2x8 us=4015.2 gmac_s=83.57 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=16 bytewise us=21869.2 gmac_s=30.69 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=16 inter4 us=10109.1 gmac_s=66.38 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=16 inter2 us=8058.1 gmac_s=83.28 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=16 tiled4x4 us=4989.9 gmac_s=134.49 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=16 tiled2x8 us=6884.4 gmac_s=97.48 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=32 bytewise us=43505.9 gmac_s=30.85 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE pool rows=8192 tokens=32 inter4 us=20096.1 gmac_s=66.79 mhz_before=1766-1977 mhz_after=1766-1977
+BMLLM: TQ1PROBE FAIL: stopped by time or thermal guard
+BMLLM: THERMAL STOP reason=RapidRise temp=53900 state=EmergencyStop mode=tq1probe
+BMLLM: THERMAL summary mode=tq1probe last=53900 min=44900 max=53900 samples=5 invalid=0 throttle_events=1 termination=RapidRise
+BMLLM: TQ1PROBE FAIL
+BMLLM: alioth stage2 DONE; holding screen (hold Power 10-15 s to reset)
+BMLLM: cpufreq summary peak=55 C throttle_steps=0 ticks=426 checks=9 no_reading=0
+BMLLM: cpufreq end silver cpu0-3: requested idx 10 = 1248 MHz, running 1248 MHz
+BMLLM: cpufreq end gold cpu4-6: requested idx 10 = 1766 MHz, running 1766 MHz
+BMLLM: cpufreq end prime cpu7: requested idx 10 = 1977 MHz, running 1977 MHz
+BMLLM: cpufreq end L3 cache: requested idx 10 = 1324 MHz, running 1324 MHz
+BMLLM: cpufreq end hottest CPU sensor 54 C
+BMLLM: holding; serial commands: 'reboot' | 'reboot bootloader'

@@ -265,7 +265,7 @@ fn runner_warmup_fixed_work_and_record() {
         freq: Some(&freq),
         alloc_peak: Some(&peak),
         alloc_reset_peak: Some(&reset),
-        largest_free_block: None,
+        free_blocks: None,
     };
     let mut hook = inference_core::NoHook;
     let out = run(&model, &cfg, &env, &mut hook).unwrap();
@@ -365,7 +365,7 @@ fn runner_warmup_fixed_work_and_record() {
         freq: Some(&zero_only),
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let out_no_core = run(&model, &cfg, &env_no_core, &mut hook).unwrap();
     for m in &out_no_core.runs {
@@ -411,7 +411,7 @@ fn runner_cancellation_keeps_completed_runs() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     // One rep with 3 prompt tokens + 3 decode calls = 6 hook visits.
     // Cancel during the second rep (visit 8).
@@ -493,7 +493,7 @@ fn runner_records_mid_run_min_max_samples_and_provenance() {
         freq: Some(&sensor),
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let mut hook = inference_core::NoHook;
     let out = run(&model, &cfg, &env, &mut hook).unwrap();
@@ -629,7 +629,7 @@ fn stepper_matches_run_and_reference_tokens_progress() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let mut stepper = BenchStepper::new(&model, &cfg, None);
     let mut hook = inference_core::NoHook;
@@ -648,7 +648,7 @@ fn stepper_matches_run_and_reference_tokens_progress() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let mut hook2 = inference_core::NoHook;
     let run_out = run(&model, &cfg, &env_b, &mut hook2).unwrap();
@@ -703,7 +703,7 @@ fn stepper_matches_run_and_reference_tokens_progress() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let mut stepper_eos = BenchStepper::new(&model, &cfg_eos, Some(0));
     let mut hook_eos = inference_core::NoHook;
@@ -733,7 +733,7 @@ fn stepper_prefill_batch_keeps_tokens_and_feeds_whole_chunks() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let clock_a = StepClock {
         t: Cell::new(0),
@@ -796,7 +796,7 @@ fn stepper_cancels_mid_prefill_and_mid_decode() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
 
     // Mid-prefill through the step hook: init step succeeds, prefill step
@@ -904,7 +904,7 @@ fn stepper_memory_budget_fails_cleanly() {
         freq: None,
         alloc_peak: None,
         alloc_reset_peak: None,
-        largest_free_block: None,
+        free_blocks: None,
     };
     let mut stepper = BenchStepper::new(&model, &cfg, None).with_max_bytes(1);
     let mut hook = inference_core::NoHook;

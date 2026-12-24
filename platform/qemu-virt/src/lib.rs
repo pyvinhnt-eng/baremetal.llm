@@ -402,6 +402,15 @@ pub fn boot(
             },
         )?;
     }
+    // Memory the identity map does not reach must not be handed out.
+    add_exclusion(
+        &mut exclusions,
+        &mut excl_count,
+        MemoryRegion {
+            base: mmu::MAPPED_END,
+            size: 1 << 40,
+        },
+    )?;
     sort_exclusions(&mut exclusions[..excl_count]);
     let (free_regions, free_count) =
         build_free_regions(&fdt.memory[..fdt.memory_count], &exclusions[..excl_count])?;

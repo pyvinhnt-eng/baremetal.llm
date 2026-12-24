@@ -164,6 +164,7 @@ pub fn run(platform: &mut KernelPlatform) -> bool {
         println!("BMLLM: PROBE FAIL: thermal admission refused");
         return false;
     };
+    crate::thermal::phase(crate::thermal::Phase::Sustained);
     let ok = run_inner(platform, &mut guard);
     crate::thermal::finish(&mut guard, "perfprobe");
     ok
@@ -176,6 +177,7 @@ pub fn run_memory(platform: &mut KernelPlatform) -> bool {
         println!("BMLLM: MEMPROBE FAIL: thermal admission refused");
         return false;
     };
+    crate::thermal::phase(crate::thermal::Phase::Sustained);
     const WORDS: usize = (256 << 20) / 8;
     let mut buf: Vec<u64> = Vec::new();
     let ok = if buf.try_reserve_exact(WORDS).is_err() {
@@ -195,6 +197,338 @@ pub fn run_memory(platform: &mut KernelPlatform) -> bool {
     crate::thermal::finish(&mut guard, "memprobe");
     println!("BMLLM: MEMPROBE {}", if ok { "PASS" } else { "FAIL" });
     ok
+}
+
+/// Streamed rows of the `tq1probe` case: 8.8 MB of weights, past the caches.
+const TQ1_ROWS: usize = 8192;
+
+/// Token counts of every `tq1probe` kernel case.
+const TQ1_TOKENS: [usize; 7] = [1, 2, 4, 5, 8, 16, 32];
+
+/// `bmllm.mode=tq1probe`: the `TQ1_0` kernels and the single stages of a
+/// block on synthetic rows, on the calling core and across the pool, under the
+/// same thermal guard as [`run`]. Needs no model and stops starting cases
+/// after 25 s.
+pub fn run_tq1(platform: &mut KernelPlatform) -> bool {
+    let Some(mut guard) = crate::thermal::begin(platform, "tq1probe", usize::MAX, 0) else {
+        println!("BMLLM: TQ1PROBE INCOMPLETE reason=thermal-admission-refused");
+        return false;
+    };
+    let mut mismatches = 0u32;
+    let done = tq1_inner(platform, &mut guard, &mut mismatches);
+    crate::thermal::finish(&mut guard, "tq1probe");
+    // A wrong output outranks a short run: the two need different responses.
+    match done {
+        _ if mismatches != 0 => println!("BMLLM: TQ1PROBE FAIL mismatches={mismatches}"),
+        Err(why) => println!("BMLLM: TQ1PROBE INCOMPLETE reason={why} mismatches=0"),
+        Ok(()) => println!("BMLLM: TQ1PROBE PASS"),
+    }
+    done.is_ok() && mismatches == 0
+}
+
+fn zeroed<T: Clone + Default>(len: usize) -> Option<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(len).ok()?;
+    v.resize(len, T::default());
+    Some(v)
+}
+
+/// Starts the calling core's cycle counter and event counter 0 (instructions
+/// retired), as section 8 of [`run_inner`] does.
+fn pmu_start() {
+    // SAFETY: EL1 PMU programming; counters only, no memory effects.
+    unsafe {
+        core::arch::asm!("msr pmselr_el0, xzr", "isb", "msr pmxevtyper_el0, {}",
+            in(reg) 0x08u64, options(nomem, nostack));
+        core::arch::asm!("msr pmccfiltr_el0, xzr", options(nomem, nostack));
+        core::arch::asm!("msr pmcntenset_el0, {}", in(reg) (1u64 << 31) | 1, options(nomem, nostack));
+        core::arch::asm!("msr pmcr_el0, {}", "isb", in(reg) 0b100_0111u64, options(nomem, nostack));
+    }
+}
+
+/// The architected timer and the two counters [`pmu_start`] enabled.
+fn pmu_read(platform: &KernelPlatform) -> backend_aarch64::tq1_bench::Sample {
+    let (cycles, instructions): (u64, u64);
+    // SAFETY: counter reads only.
+    unsafe {
+        core::arch::asm!("isb", "mrs {}, pmccntr_el0", "mrs {}, pmevcntr0_el0",
+            out(reg) cycles, out(reg) instructions, options(nomem, nostack));
+    }
+    backend_aarch64::tq1_bench::Sample {
+        ns: platform.clock.now_ns(),
+        cycles,
+        instructions,
+    }
+}
+
+/// The calling core's clock now, from about 1 M cycles of dependent adds.
+fn mhz_now(platform: &KernelPlatform) -> u64 {
+    let start = pmu_read(platform);
+    core::hint::black_box(add_chain(125_000));
+    let end = pmu_read(platform);
+    (end.cycles - start.cycles) * 1000 / end.ns.saturating_sub(start.ns).max(1)
+}
+
+/// Lowest and highest clock over the pool's cores, from timed dependent adds
+/// (one per cycle), so no counter of another core is needed.
+fn pool_mhz(platform: &KernelPlatform) -> (u64, u64) {
+    let best: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+    let clock = &platform.clock;
+    platform.workers.run(platform.workers.workers() * 4, &|_| {
+        let iters = 125_000u64;
+        let t0 = clock.now_ns();
+        core::hint::black_box(add_chain(iters));
+        let dt = clock.now_ns().saturating_sub(t0).max(1);
+        best[core_index()].fetch_max(8 * iters * 1000 / dt, Ordering::Relaxed);
+    });
+    let seen = best.iter().map(|b| b.load(Ordering::Relaxed));
+    let low = seen.clone().filter(|&m| m != 0).min().unwrap_or(0);
+    (low, seen.max().unwrap_or(0))
+}
+
+fn tq1_inner(
+    platform: &KernelPlatform,
+    guard: &mut benchmark::thermal_guard::ThermalGuard<'_>,
+    mismatches: &mut u32,
+) -> Result<(), &'static str> {
+    use backend_aarch64::tq1_bench as tb;
+
+    let clock = &platform.clock;
+    let pool: &dyn WorkerPool = &platform.workers;
+    // Detected on the boot core. Every SM8250 core has the same ISA features,
+    // and QEMU gives all its cores one model, so it holds for the pool too.
+    let dotprod = platform.info.cpu_features.dotprod;
+    let (Some(mut w), Some(mut xq), Some(mut out), Some(mut want)) = (
+        zeroed::<u8>(tb::weight_bytes(TQ1_ROWS)),
+        zeroed::<u8>(tb::XQ_BYTES),
+        zeroed::<f32>(TQ1_ROWS * tb::TOKENS),
+        zeroed::<f32>(TQ1_ROWS * tb::TOKENS),
+    ) else {
+        return Err("no-buffers");
+    };
+    tb::fill(&mut w, &mut xq);
+    let start = clock.now_ns();
+    let in_time = || clock.now_ns().saturating_sub(start) < 25_000_000_000;
+    // Why a run stopped early: its own time limit, or else the thermal guard
+    // (`thermal::finish` prints which of its rules).
+    let why = || if in_time() { "heat" } else { "time" };
+    pmu_start();
+    let read = || pmu_read(platform);
+    println!(
+        "BMLLM: TQ1PROBE start dotprod={} core={} workers={} mhz={}",
+        dotprod,
+        core_index(),
+        pool.workers(),
+        mhz_now(platform)
+    );
+
+    // 1. Single stages of a block on the calling core, everything cached.
+    for (i, (name, _, units)) in tb::STAGES.into_iter().enumerate() {
+        const PASSES: usize = 200;
+        let blocks = (PASSES * tb::COLS / 256) as f64;
+        let before = mhz_now(platform);
+        let mut live = || in_time() && guard.check_now();
+        // SAFETY: `dotprod` is the detected feature (above).
+        let best = unsafe { tb::stage(i, dotprod, &w, &xq, PASSES, 10, &read, &mut live) };
+        let Some(best) = best else {
+            return Err(why());
+        };
+        println!(
+            "BMLLM: TQ1PROBE stage {} per_cycle={:.2} cycles_per_block={:.1} ins_per_block={:.1} mhz={}/{}/{}",
+            name,
+            blocks * units as f64 / best.cycles.max(1) as f64,
+            best.cycles as f64 / blocks,
+            best.instructions as f64 / blocks,
+            before,
+            best.cycles * 1000 / best.ns,
+            mhz_now(platform)
+        );
+    }
+
+    // 2. The calling core: cache-resident rows, then streamed ones.
+    for (rows, reps) in [(tb::HOT_ROWS, 30), (TQ1_ROWS, 3)] {
+        for tokens in TQ1_TOKENS {
+            let weights = &w[..tb::weight_bytes(rows)];
+            // The reference: scalar on the cached rows. On the streamed ones
+            // it is too slow, so the first kernel, itself checked against
+            // scalar above, is.
+            let want = &mut want[..rows * tokens];
+            let mut live = || in_time() && guard.check_now();
+            let ready = if rows == tb::HOT_ROWS {
+                tb::scalar(weights, &xq, tokens, want, &mut live)
+            } else {
+                // SAFETY: `dotprod` is the detected feature.
+                live() && unsafe { tb::matmul(0, dotprod, weights, &xq, tokens, want) }
+            };
+            if !ready {
+                return Err(why());
+            }
+            let mut before = mhz_now(platform);
+            // SAFETY: `dotprod` is the detected feature.
+            let ran = unsafe {
+                tb::run(
+                    dotprod,
+                    weights,
+                    &xq,
+                    tokens,
+                    &mut out[..rows * tokens],
+                    want,
+                    reps,
+                    &read,
+                    &mut || in_time() && guard.check_now(),
+                    &mut |c| {
+                        *mismatches += u32::from(!c.same);
+                        let macs = (c.rows * c.tokens * tb::COLS) as f64;
+                        let after = mhz_now(platform);
+                        println!(
+                            "BMLLM: TQ1PROBE core rows={} tokens={} {} us={:.1} gmac_s={:.2} mac_per_cycle={:.2} ins_per_kmac={:.1} mhz={}/{}/{} same={}",
+                            c.rows,
+                            c.tokens,
+                            c.kernel,
+                            c.best.ns as f64 / 1e3,
+                            macs / c.best.ns as f64,
+                            macs / c.best.cycles.max(1) as f64,
+                            c.best.instructions as f64 * 1000.0 / macs,
+                            before,
+                            c.best.cycles * 1000 / c.best.ns,
+                            after,
+                            c.same
+                        );
+                        before = after;
+                    },
+                )
+            };
+            if !ran {
+                return Err(why());
+            }
+        }
+    }
+
+    // 2b. The Q3_K output head on the calling core, cache-resident rows.
+    for tokens in [1usize, 4] {
+        let before = mhz_now(platform);
+        let w = &w[..tb::weight_bytes(tb::HOT_ROWS)];
+        let mut live = || in_time() && guard.check_now();
+        // SAFETY: `dotprod` is the detected feature.
+        let ran = unsafe { tb::run_q3k(dotprod, w, &xq, tokens, &mut out, 30, &read, &mut live) };
+        let Some((rows, best)) = ran else {
+            return Err(why());
+        };
+        let macs = (rows * tokens * tb::COLS) as f64;
+        println!(
+            "BMLLM: TQ1PROBE q3k rows={} tokens={} us={:.1} gmac_s={:.2} mac_per_cycle={:.2} ins_per_kmac={:.1} mhz={}/{}/{}",
+            rows,
+            tokens,
+            best.ns as f64 / 1e3,
+            macs / best.ns as f64,
+            macs / best.cycles.max(1) as f64,
+            best.instructions as f64 * 1000.0 / macs,
+            before,
+            best.cycles * 1000 / best.ns,
+            mhz_now(platform)
+        );
+    }
+
+    // 3. All pool cores, each on 256-row slices of the streamed rows.
+    const SLICE: usize = 256;
+    for tokens in TQ1_TOKENS {
+        // The calling core's output is the reference for the pool's.
+        let want = &mut want[..TQ1_ROWS * tokens];
+        let go = in_time() && guard.check_now();
+        // SAFETY: `dotprod` is the detected feature.
+        if !go || !unsafe { tb::matmul(0, dotprod, &w, &xq, tokens, want) } {
+            return Err(why());
+        }
+        for (i, (name, _)) in tb::KERNELS.into_iter().enumerate() {
+            let before = pool_mhz(platform);
+            let mut best = u64::MAX;
+            for _ in 0..3 {
+                if !in_time() || !guard.check_now() {
+                    return Err(why());
+                }
+                let failed = AtomicU64::new(0);
+                let t0 = clock.now_ns();
+                pool.run_chunked(&mut out[..TQ1_ROWS * tokens], SLICE * tokens, &|s, slot| {
+                    let at = tb::weight_bytes(s * SLICE);
+                    let part = &w[at..at + tb::weight_bytes(SLICE)];
+                    // SAFETY: `dotprod` is detected and holds on every pool core.
+                    if !unsafe { tb::matmul(i, dotprod, part, &xq, tokens, slot) } {
+                        failed.fetch_add(1, Ordering::Relaxed);
+                    }
+                });
+                best = best.min(clock.now_ns().saturating_sub(t0).max(1));
+                if failed.load(Ordering::Relaxed) != 0 {
+                    return Err("kernel-refused-input");
+                }
+            }
+            // A slot holds its own `tokens * SLICE` values, token by token.
+            let same = out[..TQ1_ROWS * tokens]
+                .chunks_exact(SLICE * tokens)
+                .enumerate()
+                .all(|(s, slot)| {
+                    slot.chunks_exact(SLICE).enumerate().all(|(t, got)| {
+                        tb::same_bits(got, &want[t * TQ1_ROWS + s * SLICE..][..SLICE])
+                    })
+                });
+            *mismatches += u32::from(!same);
+            let after = pool_mhz(platform);
+            println!(
+                "BMLLM: TQ1PROBE pool rows={} tokens={} {} us={:.1} gmac_s={:.2} mhz_before={}-{} mhz_after={}-{} same={}",
+                TQ1_ROWS,
+                tokens,
+                name,
+                best as f64 / 1e3,
+                (TQ1_ROWS * tokens * tb::COLS) as f64 / best as f64,
+                before.0,
+                before.1,
+                after.0,
+                after.1,
+                same
+            );
+        }
+    }
+    // 4. Q3_K over the pool, one token, as the output head runs it.
+    {
+        const Q3_SLICE: usize = 64;
+        // Whole slices only: `run_chunked` leaves a short last one out.
+        let rows = tb::q3k_rows(w.len()) / Q3_SLICE * Q3_SLICE;
+        let want = &mut want[..rows];
+        let all = &w[..tb::q3k_weight_bytes(rows)];
+        let go = in_time() && guard.check_now();
+        // SAFETY: `dotprod` is the detected feature.
+        if !go || unsafe { tb::q3k(dotprod, all, &xq, 1, want) }.is_none() {
+            return Err(why());
+        }
+        let mut best = u64::MAX;
+        for _ in 0..3 {
+            if !in_time() || !guard.check_now() {
+                return Err(why());
+            }
+            let t0 = clock.now_ns();
+            pool.run_chunked(&mut out[..rows], Q3_SLICE, &|s, slot| {
+                let at = tb::q3k_weight_bytes(s * Q3_SLICE);
+                let part = &w[at..at + tb::q3k_weight_bytes(slot.len())];
+                // SAFETY: `dotprod` is detected and holds on every pool core.
+                unsafe { tb::q3k(dotprod, part, &xq, 1, slot) };
+            });
+            best = best.min(clock.now_ns().saturating_sub(t0).max(1));
+        }
+        let same = tb::same_bits(&out[..rows], want);
+        *mismatches += u32::from(!same);
+        println!(
+            "BMLLM: TQ1PROBE pool q3k rows={} tokens=1 us={:.1} gmac_s={:.2} same={}",
+            rows,
+            best as f64 / 1e3,
+            (rows * tb::COLS) as f64 / best as f64,
+            same
+        );
+    }
+
+    println!(
+        "BMLLM: TQ1PROBE seconds={:.1}",
+        clock.now_ns().saturating_sub(start) as f64 / 1e9
+    );
+    Ok(())
 }
 
 fn run_inner(

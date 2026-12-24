@@ -1,0 +1,39 @@
+chip_id 0x06050002
+stream kernel window_bytes fibers | GB_s wrong
+stream stream_ldg 67108864 1024 | 33.9 0
+stream stream_ldg 67108864 4096 | 31.5 0
+stream stream_ldg 67108864 16384 | 20.2 0
+stream stream_ldg 67108864 65536 | 25.2 0
+stream stream_ldg 16384 16384 | 112.1 0
+stream stream_ldg 1048576 16384 | 72.7 0
+stream stream_tex 67108864 1024 | 37.2 0
+stream stream_tex 67108864 4096 | 31.3 0
+stream stream_tex 67108864 16384 | 21.2 0
+stream stream_tex 67108864 65536 | 26.0 0
+stream stream_tex 16384 16384 | 137.8 0
+stream stream_tex 1048576 16384 | 83.8 0
+window matrix rows mask window_bytes | Gwt_s weight_GB_s wrong
+window loyal-ffn_down 5120 0 18496 | 250.1 66.4 0
+window loyal-ffn_down 5120 15 295936 | 228.5 60.7 0
+window loyal-ffn_down 5120 255 4734976 | 118.6 31.5 0
+window loyal-ffn_down 5120 4294967295 23674880 | 55.7 14.8 0
+size matrix rows dispatches | Gwt_s weight_GB_s wrong
+size loyal-ffn_down 256 1 | 9.4 2.5 0
+size loyal-ffn_down 1024 1 | 31.8 8.5 0
+size loyal-ffn_down 4096 1 | 63.4 16.8 0
+size loyal-ffn_down 5120 1 | 54.9 14.6 0
+size loyal-ffn_down 5120 4 | 36.0 9.5 0
+size loyal-ffn_down 5120 10 | 15.9 4.2 0
+window matrix rows mask window_bytes | Gwt_s weight_GB_s wrong
+window loyal-ffn_gate 17408 0 5440 | 321.2 85.3 0
+window loyal-ffn_gate 17408 15 87040 | 300.6 79.9 0
+window loyal-ffn_gate 17408 255 1392640 | 103.5 27.5 0
+window loyal-ffn_gate 17408 4294967295 23674880 | 65.2 17.3 0
+size matrix rows dispatches | Gwt_s weight_GB_s wrong
+size loyal-ffn_gate 256 1 | 10.3 2.7 0
+size loyal-ffn_gate 1024 1 | 33.4 8.9 0
+size loyal-ffn_gate 4096 1 | 60.9 16.2 0
+size loyal-ffn_gate 17408 1 | 63.4 16.8 0
+size loyal-ffn_gate 17408 4 | 62.7 16.7 0
+size loyal-ffn_gate 17408 14 | 34.6 9.2 0
+limit: all sampled words right in 3.1 s, hottest Some(40700) mC

@@ -364,10 +364,6 @@ Still **unverified or blocked** on physical alioth:
 * ramoops/pstore persistence across reset: the manual Power-hold reset is a
   cold boot and `/sys/fs/pstore` was empty; whether Android's pstore exposes
   the `DBGC` console record remains unverified;
-* physical touchscreen: `bmllm.touch=on` was verified on the phone on 2026-12-16
-  (`docs/phase16/touch-support-matrix.md`). The pin driver changed on 2026-12-22
-  and has not been retested there. Touch stays off by default because it writes
-  clock and power settings;
 * hardware UFS: `bmllm.ufs=probe` performs four read-only UFSHCI loads from
   `0x01d84000` (owner-approved window required). No UFS driver, DMA route or
   partition policy exists; alioth has no storage write path
@@ -428,6 +424,9 @@ with or without `memclk`, stopped within seconds on the guard's rapid-rise
 rule. `bmllm.ramp=on` (opt-in, with `bmllm.cpufreq=max|<index>`) avoids that:
 each run starts at the lowest clock and speeds up only while the temperature
 rises slowly, at the cost of slower first seconds. It never raises a limit.
+`bmllm.brake=on` (opt-in) slows to the lowest clock before a rapid-rise stop,
+and `bmllm.governor=on` also caps the clock by workload; see
+`docs/phase25/THERMAL.md`.
 `bmllm.mode=memprobe` measures memory bandwidth and
 latency with the same code as `bmllm membench` on Android or the host.
 

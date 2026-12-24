@@ -1,0 +1,11 @@
+[package]
+name = "spin-mutex"
+description = "A mutual exclusion lock that waits by spinning, for code without an operating system."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

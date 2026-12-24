@@ -1,0 +1,59 @@
+chip_id 0x06050002
+stream kernel pattern window_bytes fibers | GB_s_min GB_s_median wrong
+stream stream_ldg front 67108864 1024 | 33.5 33.6 0
+stream stream_ldg front 67108864 4096 | 32.6 32.7 0
+stream stream_ldg front 67108864 16384 | 23.9 24.0 0
+stream stream_ldg front 16384 16384 | 97.1 97.2 0
+stream stream_ldg front 1048576 16384 | 54.9 56.2 0
+stream stream_ldg runs 67108864 64 | 2.4 2.5 0
+stream stream_ldg runs 67108864 256 | 2.7 2.8 0
+stream stream_ldg runs 67108864 1024 | 5.2 5.3 0
+stream stream_ldg runs 67108864 4096 | 8.2 8.2 0
+stream stream_tex front 67108864 1024 | 37.1 37.1 0
+stream stream_tex front 67108864 4096 | 33.4 33.8 0
+stream stream_tex front 67108864 16384 | 24.8 24.8 0
+stream stream_tex front 16384 16384 | 111.6 112.5 0
+stream stream_tex front 1048576 16384 | 51.4 51.4 0
+stream stream_tex runs 67108864 64 | 2.3 2.3 0
+stream stream_tex runs 67108864 256 | 2.7 2.7 0
+stream stream_tex runs 67108864 1024 | 2.2 2.2 0
+stream stream_tex runs 67108864 4096 | 4.9 4.9 0
+pattern kernel matrix | Gwt_s_min Gwt_s_median wrong
+pattern gemv_t2r4s_tex_dp2 loyal-ffn_down | 52.7 53.5 0
+pattern gemv_t2r4p16_tex_dp2 loyal-ffn_down | 44.4 45.6 0
+pattern gemv_t2r4p32_tex_dp2 loyal-ffn_down | 37.8 38.3 0
+pattern gemv_t2r4g_tex_dp2 loyal-ffn_down | 98.6 99.2 0
+pattern gemv_t2r4gp_tex_dp2 loyal-ffn_down | 40.5 40.5 0
+pattern gemv_t2r4s_tex_dp2 loyal-ffn_down | 54.5 54.9 0
+window matrix rows mask window_bytes | Gwt_s weight_GB_s wrong
+window loyal-ffn_down 5120 0 18496 | 216.7 57.6 0
+window loyal-ffn_down 5120 15 295936 | 198.5 52.7 0
+window loyal-ffn_down 5120 255 4734976 | 111.9 29.7 0
+window loyal-ffn_down 5120 4294967295 23674880 | 54.3 14.4 0
+size matrix rows dispatches | Gwt_s weight_GB_s wrong
+size loyal-ffn_down 256 1 | 8.4 2.2 0
+size loyal-ffn_down 1024 1 | 29.2 7.7 0
+size loyal-ffn_down 4096 1 | 63.9 17.0 0
+size loyal-ffn_down 5120 1 | 54.4 14.4 0
+size loyal-ffn_down 5120 4 | 35.3 9.4 0
+size loyal-ffn_down 5120 10 | 15.1 4.0 0
+pattern kernel matrix | Gwt_s_min Gwt_s_median wrong
+pattern gemv_t2r4s_tex_dp2 loyal-ffn_gate | 63.7 63.9 0
+pattern gemv_t2r4p16_tex_dp2 loyal-ffn_gate | 61.8 62.0 0
+pattern gemv_t2r4p32_tex_dp2 loyal-ffn_gate | 43.5 43.5 0
+pattern gemv_t2r4g_tex_dp2 loyal-ffn_gate | 93.6 94.0 0
+pattern gemv_t2r4gp_tex_dp2 loyal-ffn_gate | 37.5 37.6 0
+pattern gemv_t2r4s_tex_dp2 loyal-ffn_gate | 59.6 62.1 0
+window matrix rows mask window_bytes | Gwt_s weight_GB_s wrong
+window loyal-ffn_gate 17408 0 5440 | 282.1 74.9 0
+window loyal-ffn_gate 17408 15 87040 | 263.6 70.0 0
+window loyal-ffn_gate 17408 255 1392640 | 101.2 26.9 0
+window loyal-ffn_gate 17408 4294967295 23674880 | 64.0 17.0 0
+size matrix rows dispatches | Gwt_s weight_GB_s wrong
+size loyal-ffn_gate 256 1 | 9.1 2.4 0
+size loyal-ffn_gate 1024 1 | 31.4 8.3 0
+size loyal-ffn_gate 4096 1 | 57.9 15.4 0
+size loyal-ffn_gate 17408 1 | 61.2 16.3 0
+size loyal-ffn_gate 17408 4 | 62.3 16.6 0
+size loyal-ffn_gate 17408 14 | 32.6 8.7 0
+limit: all sampled words right in 9.2 s, hottest Some(49600) mC

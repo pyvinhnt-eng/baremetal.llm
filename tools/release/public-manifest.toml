@@ -125,6 +125,26 @@ reason = "internal feasibility study tied to the excluded qcom-ipc research crat
 pattern = "crates/qcom-ipc/**"
 reason = "research crate whose wire layouts and protocol model follow GPL-2.0 Linux sources; held back from the public snapshot pending owner licensing review (F23-LIC-1); not used by any public build"
 
+[[exclude]]
+pattern = "docs/phase26/FINAL-REPORT.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase26/PROGRESS.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase26/GPU-REVIEW-*.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "docs/phase27/REVIEW-*.md"
+reason = "internal development record (plan, report, review or audit); technical reference documents stay"
+
+[[exclude]]
+pattern = "crates/tui/tests/data/*.pcm"
+reason = "spoken with a commercial system voice whose terms may not allow redistribution; the test skips them"
+
 # Agent scratch files should never be tracked. Presence at the commit is fatal.
 [[forbidden]]
 pattern = ".claude/"

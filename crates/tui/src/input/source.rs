@@ -14,14 +14,17 @@
 //! * [`UnavailableTouch`] is the placeholder for the FT3658U backend while it
 //!   is not validated: it never produces events and says why.
 
+use crate::transfer::TransferCommand;
 use alloc::collections::VecDeque;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use platform_api::{InputEvent, InputSource, Key, TouchPhase};
+use platform_api::{InputEvent, InputSource, Key, Rect, TouchPhase};
+
+use super::press::rect_contains;
 
 use super::hwkeys;
-use super::{Gesture, GestureRecognizer, UiAction};
+use super::{Gesture, GestureConfig, GestureRecognizer, UiAction};
 
 /// A request that only the platform can carry out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,6 +126,8 @@ pub trait ByteSource {
 
 /// Longest accepted line (bytes); longer lines are rejected, not truncated.
 pub const MAX_SERIAL_LINE: usize = 160;
+/// Forget the unfinished line (`usb_acm::link::CANCEL_LINE`).
+const CANCEL_LINE: u8 = 0x18;
 /// Bytes consumed per `poll`, bounding the work done between decode steps.
 pub const MAX_BYTES_PER_POLL: usize = 256;
 /// Down-to-Up time of a synthetic tap.
@@ -158,8 +163,16 @@ impl ParseError {
 /// A parsed serial command (before expansion to events).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SerialCommand {
-    Tap { x: u32, y: u32 },
-    Swipe { x1: u32, y1: u32, x2: u32, y2: u32 },
+    Tap {
+        x: u32,
+        y: u32,
+    },
+    Swipe {
+        x1: u32,
+        y1: u32,
+        x2: u32,
+        y2: u32,
+    },
     Key(String),
     Enter,
     Backspace,
@@ -168,6 +181,8 @@ pub enum SerialCommand {
     ScrollUp,
     ScrollDown,
     Status,
+    /// Saved chats to or from a computer; not an input.
+    Chats(TransferCommand),
     Reboot,
     RebootBootloader,
 }
@@ -240,6 +255,9 @@ pub fn parse_line(line: &str, width: u32, height: u32) -> Result<SerialCommand, 
         "up" => no_args(SerialCommand::ScrollUp),
         "down" => no_args(SerialCommand::ScrollDown),
         "status" => no_args(SerialCommand::Status),
+        word @ ("chat" | "chats") => TransferCommand::parse(word, rest)
+            .map(SerialCommand::Chats)
+            .ok_or(ParseError::BadArguments),
         "reboot" => match rest.trim() {
             "" => Ok(SerialCommand::Reboot),
             "bootloader" => Ok(SerialCommand::RebootBootloader),
@@ -336,7 +354,7 @@ pub fn expand(cmd: &SerialCommand, start_ns: u64, out: &mut Vec<InputItem>) -> u
             out.push(InputItem::Action(UiAction::ScrollDown));
             start_ns
         }
-        SerialCommand::Status => start_ns,
+        SerialCommand::Status | SerialCommand::Chats(_) => start_ns,
         SerialCommand::Reboot => {
             out.push(InputItem::System(SystemRequest::Reboot));
             start_ns
@@ -348,6 +366,13 @@ pub fn expand(cmd: &SerialCommand, start_ns: u64, out: &mut Vec<InputItem>) -> u
     }
 }
 
+/// What a line seen inside an engine step asks for at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EarlyLine {
+    Tap { x: u32, y: u32 },
+    Cancel,
+}
+
 /// USB-serial diagnostic backend: lines in, synthetic events out.
 #[derive(Debug)]
 pub struct SerialInput<B: ByteSource> {
@@ -356,11 +381,14 @@ pub struct SerialInput<B: ByteSource> {
     height: u32,
     line: Vec<u8>,
     overflow: bool,
+    /// `line` is complete and waits for the next `poll`.
+    line_ready: bool,
     pending: VecDeque<InputItem>,
     next_free_ns: u64,
     accepted: u32,
     rejected: u32,
     status_requested: bool,
+    transfers: VecDeque<TransferCommand>,
     last_error: Option<(String, ParseError)>,
 }
 
@@ -370,13 +398,16 @@ impl<B: ByteSource> SerialInput<B> {
             bytes,
             width,
             height,
-            line: Vec::new(),
+            // Never grows, so a byte read inside a step allocates nothing.
+            line: Vec::with_capacity(MAX_SERIAL_LINE),
             overflow: false,
+            line_ready: false,
             pending: VecDeque::new(),
             next_free_ns: 0,
             accepted: 0,
             rejected: 0,
             status_requested: false,
+            transfers: VecDeque::new(),
             last_error: None,
         }
     }
@@ -399,15 +430,68 @@ impl<B: ByteSource> SerialInput<B> {
         core::mem::take(&mut self.status_requested)
     }
 
+    /// The next command about saved chats, in order.
+    pub fn take_transfer(&mut self) -> Option<TransferCommand> {
+        self.transfers.pop_front()
+    }
+
     /// Most recent rejected line and why (cleared by `take_error`).
     pub fn take_error(&mut self) -> Option<(String, ParseError)> {
         self.last_error.take()
     }
 
+    fn take_byte(&mut self, b: u8) {
+        if b == CANCEL_LINE {
+            // The cable was pulled in the middle of it.
+            self.line.clear();
+            self.overflow = false;
+            return;
+        }
+        if self.line.len() >= MAX_SERIAL_LINE {
+            self.overflow = true;
+        } else {
+            self.line.push(b);
+        }
+    }
+
+    /// Reads up to the end of one line without acting on it or allocating,
+    /// and says whether it is one that wants feedback at once. The next
+    /// [`InputBackend::poll`] handles the line as usual; until then nothing
+    /// more is read, and each line is reported once.
+    pub fn poll_early(&mut self) -> Option<EarlyLine> {
+        if self.line_ready {
+            return None;
+        }
+        for _ in 0..MAX_BYTES_PER_POLL {
+            match self.bytes.read_byte()? {
+                b'\r' | b'\n' if self.line.is_empty() => {}
+                b'\r' | b'\n' => {
+                    self.line_ready = true;
+                    break;
+                }
+                b => self.take_byte(b),
+            }
+        }
+        if !self.line_ready || self.overflow {
+            return None;
+        }
+        let mut words = core::str::from_utf8(&self.line).ok()?.split_whitespace();
+        let command = words.next()?;
+        if command.eq_ignore_ascii_case("cancel") && words.next().is_none() {
+            return Some(EarlyLine::Cancel);
+        }
+        if !command.eq_ignore_ascii_case("tap") {
+            return None;
+        }
+        let x = parse_coord(words.next(), self.width).ok()?;
+        let y = parse_coord(words.next(), self.height).ok()?;
+        words.next().is_none().then_some(EarlyLine::Tap { x, y })
+    }
+
     fn finish_line(&mut self, now_ns: u64) {
         let overflow = core::mem::take(&mut self.overflow);
-        let raw = core::mem::take(&mut self.line);
-        let text = String::from_utf8_lossy(&raw).into_owned();
+        let text = String::from_utf8_lossy(&self.line).into_owned();
+        self.line.clear();
         let result = if overflow {
             Err(ParseError::TooLong)
         } else {
@@ -417,6 +501,10 @@ impl<B: ByteSource> SerialInput<B> {
             Ok(SerialCommand::Status) => {
                 self.accepted += 1;
                 self.status_requested = true;
+            }
+            Ok(SerialCommand::Chats(command)) => {
+                self.accepted += 1;
+                self.transfers.push_back(command);
             }
             Ok(cmd) => {
                 self.accepted += 1;
@@ -443,14 +531,16 @@ impl<B: ByteSource> InputBackend for SerialInput<B> {
         InputOrigin::SerialDiagnostic
     }
     fn poll(&mut self, now_ns: u64, sink: &mut dyn FnMut(InputItem)) {
+        if core::mem::take(&mut self.line_ready) {
+            self.finish_line(now_ns);
+        }
         for _ in 0..MAX_BYTES_PER_POLL {
             let Some(b) = self.bytes.read_byte() else {
                 break;
             };
             match b {
                 b'\r' | b'\n' => self.finish_line(now_ns),
-                _ if self.line.len() >= MAX_SERIAL_LINE => self.overflow = true,
-                _ => self.line.push(b),
+                _ => self.take_byte(b),
             }
         }
         while let Some(item) = self.pending.pop_front() {
@@ -461,12 +551,83 @@ impl<B: ByteSource> InputBackend for SerialInput<B> {
 
 // ------------------------------------------------------------------ router
 
+/// The latest positions of the first finger, for the speed of a flick.
+#[derive(Debug, Default, Clone, Copy)]
+struct Swipe {
+    /// `(y, t_ns)`, oldest first.
+    at: [(u32, u64); 4],
+    len: usize,
+}
+
+impl Swipe {
+    /// A finger that reported no movement for this long has come to rest.
+    const REST_NS: u64 = 60_000_000;
+    /// Only movement this recent counts towards the speed.
+    const WINDOW_NS: u64 = 100_000_000;
+
+    fn add(&mut self, y: u32, t_ns: u64) {
+        if self.len == self.at.len() {
+            self.at.rotate_left(1);
+            self.len -= 1;
+        }
+        self.at[self.len] = (y, t_ns);
+        self.len += 1;
+    }
+
+    /// Pixels per second (positive downwards) for a release at `up_ns`.
+    fn velocity(&self, up_ns: u64) -> i64 {
+        let seen = &self.at[..self.len];
+        let Some(&(y1, t1)) = seen.last() else {
+            return 0;
+        };
+        if up_ns.saturating_sub(t1) > Self::REST_NS {
+            return 0;
+        }
+        match seen
+            .iter()
+            .find(|&&(_, t)| t1.saturating_sub(t) <= Self::WINDOW_NS && t < t1)
+        {
+            Some(&(y0, t0)) => (i64::from(y1) - i64::from(y0)) * 1_000_000_000 / (t1 - t0) as i64,
+            None => 0,
+        }
+    }
+}
+
+/// The recogniser only follows slot 0; each finger has its own.
+fn as_primary(event: InputEvent) -> InputEvent {
+    match event {
+        InputEvent::Touch {
+            phase, x, y, t_ns, ..
+        } => InputEvent::Touch {
+            slot: 0,
+            phase,
+            x,
+            y,
+            t_ns,
+        },
+        other => other,
+    }
+}
+
 /// Turns [`InputItem`]s into app calls. One instance per event loop.
 #[derive(Debug, Default)]
 pub struct InputRouter {
     recognizer: GestureRecognizer,
+    /// The second finger: only its taps reach the app.
+    second: GestureRecognizer,
+    /// Per slot: the on-screen keyboard owns this finger.
+    on_keys: [bool; 2],
+    /// Per slot: where it went down, and the furthest it has been from there.
+    travel: [(u32, u32, u32); 2],
+    swipe: Swipe,
+    /// Where and when each contact last left a key, and whether its present
+    /// touch is ignored as a bounce of that.
+    key_up: [Option<(u32, u32, u64)>; 2],
+    bounce: [bool; 2],
     serial_recognizer: GestureRecognizer,
     dispatched: u64,
+    taps: u64,
+    last_tap_ns: u64,
 }
 
 impl InputRouter {
@@ -474,9 +635,51 @@ impl InputRouter {
         Self::default()
     }
 
+    /// A router whose tap tolerance suits a screen with this shorter side.
+    pub fn for_screen(shorter_side_px: u32) -> Self {
+        let cfg = GestureConfig::for_screen(shorter_side_px);
+        Self {
+            recognizer: GestureRecognizer::new(cfg),
+            second: GestureRecognizer::new(cfg),
+            ..Self::default()
+        }
+    }
+
     /// Items dispatched so far (for loop instrumentation).
     pub fn dispatched(&self) -> u64 {
         self.dispatched
+    }
+
+    /// Taps recognised from the touchscreen so far.
+    pub fn taps(&self) -> u64 {
+        self.taps
+    }
+
+    /// Release time of the latest touchscreen tap.
+    pub fn last_tap_ns(&self) -> u64 {
+        self.last_tap_ns
+    }
+
+    /// Looks ahead through touchscreen events that are still queued and
+    /// returns the release time of the first tap inside `rect`. Nothing is
+    /// consumed: the recogniser is copied, so a press that started before the
+    /// queued events counts too.
+    pub fn queued_tap_in(
+        &self,
+        rect: Rect,
+        events: impl IntoIterator<Item = InputEvent>,
+    ) -> Option<u64> {
+        let mut recognizers = [self.recognizer.clone(), self.second.clone()];
+        events.into_iter().find_map(|event| {
+            let InputEvent::Touch { slot, t_ns, .. } = event else {
+                return None;
+            };
+            let recognizer = recognizers.get_mut(usize::from(slot))?;
+            match recognizer.handle(as_primary(event)) {
+                Some(Gesture::Tap { x, y }) if rect_contains(rect, x, y) => Some(t_ns),
+                _ => None,
+            }
+        })
     }
 
     /// Applies one item to `app`. Returns a platform request, if any.
@@ -490,13 +693,12 @@ impl InputRouter {
         self.dispatched += 1;
         match item {
             InputItem::Event(event @ InputEvent::Touch { .. }) => {
-                let recognizer = if origin == InputOrigin::SerialDiagnostic {
-                    &mut self.serial_recognizer
+                if origin == InputOrigin::SerialDiagnostic {
+                    if let Some(g) = self.serial_recognizer.handle(event) {
+                        app.on_gesture(g);
+                    }
                 } else {
-                    &mut self.recognizer
-                };
-                if let Some(g) = recognizer.handle(event) {
-                    app.on_gesture(g);
+                    self.touch(app, origin, event, now_ns);
                 }
             }
             InputItem::Event(InputEvent::Key { key, pressed, .. }) => {
@@ -513,6 +715,110 @@ impl InputRouter {
             InputItem::System(r) => return Some(r),
         }
         None
+    }
+
+    fn touch(
+        &mut self,
+        app: &mut crate::app::App,
+        origin: InputOrigin,
+        event: InputEvent,
+        now_ns: u64,
+    ) {
+        let InputEvent::Touch {
+            slot,
+            phase,
+            x,
+            y,
+            t_ns,
+        } = event
+        else {
+            return;
+        };
+        let i = usize::from(slot);
+        if i >= self.on_keys.len() {
+            return;
+        }
+        let touchscreen = origin == InputOrigin::Touchscreen;
+        // Contact bounce is judged per contact: the other thumb may follow at
+        // any speed.
+        if phase == TouchPhase::Down {
+            self.bounce[i] = self.key_up[i].is_some_and(|(ux, uy, up)| {
+                let cfg = self.recognizer.config();
+                t_ns >= up
+                    && t_ns - up < cfg.debounce_ns
+                    && x.abs_diff(ux).max(y.abs_diff(uy)) <= cfg.slop_px
+            });
+        }
+        if self.bounce[i] {
+            return;
+        }
+        if i == 0 && phase != TouchPhase::Up {
+            if phase == TouchPhase::Down {
+                self.swipe = Swipe::default();
+            }
+            self.swipe.add(y, t_ns);
+        }
+        match phase {
+            TouchPhase::Down => {
+                app.touch_down(t_ns);
+                self.travel[i] = (x, y, 0);
+                self.on_keys[i] = app.key_touch_down(slot, x, y, t_ns);
+                if self.on_keys[i] {
+                    return;
+                }
+            }
+            TouchPhase::Move => {
+                let (sx, sy, far) = self.travel[i];
+                self.travel[i].2 = far.max(x.abs_diff(sx).max(y.abs_diff(sy)));
+                if self.on_keys[i] {
+                    app.key_touch_move(slot, x, y);
+                    return;
+                }
+            }
+            TouchPhase::Up => {
+                if self.on_keys[i] {
+                    self.on_keys[i] = false;
+                    self.key_up[i] = Some((x, y, t_ns));
+                    app.key_touch_up(slot, x, y, t_ns);
+                    if touchscreen {
+                        self.count_tap(t_ns);
+                    }
+                    return;
+                }
+            }
+        }
+        let recognizer = if i == 0 {
+            &mut self.recognizer
+        } else {
+            &mut self.second
+        };
+        let Some(g) = recognizer.handle(as_primary(event)) else {
+            return;
+        };
+        if let Gesture::Tap { x, y } = g {
+            // Buttons that destroy something keep the original tolerance.
+            let (sx, sy, far) = self.travel[i];
+            let far = far.max(x.abs_diff(sx).max(y.abs_diff(sy)));
+            if far > GestureConfig::DEFAULT.slop_px && app.is_destructive_at(x, y) {
+                return;
+            }
+            if touchscreen {
+                self.count_tap(t_ns);
+            }
+        } else if i != 0 {
+            return;
+        }
+        app.on_gesture(g);
+        if g == Gesture::DragEnd {
+            // Glide the list the drag started on, at the finger's last speed.
+            let (sx, sy, _) = self.travel[i];
+            app.start_glide(sx, sy, self.swipe.velocity(t_ns), now_ns);
+        }
+    }
+
+    fn count_tap(&mut self, t_ns: u64) {
+        self.taps += 1;
+        self.last_tap_ns = t_ns;
     }
 
     /// Time-driven gestures (long press / key repeat); call once per loop.
@@ -543,6 +849,37 @@ mod tests {
         fn read_byte(&mut self) -> Option<u8> {
             self.0.pop_front()
         }
+    }
+
+    #[test]
+    fn a_line_seen_inside_a_step_is_handled_once_by_the_next_poll() {
+        let text = "\ntap 3 4\ncancel\nkey tap\ntap 900 1\ncancel now\n";
+        let mut serial = SerialInput::new(Bytes::new(text), 100, 100);
+        let poll = |serial: &mut SerialInput<Bytes>| {
+            let mut items = Vec::new();
+            serial.poll(0, &mut |i| items.push(i));
+            items
+        };
+        assert_eq!(serial.poll_early(), Some(EarlyLine::Tap { x: 3, y: 4 }));
+        // The line waits, and nothing more is read.
+        assert_eq!(serial.poll_early(), None);
+        assert_eq!(serial.accepted(), 0);
+        // The poll handles it and all that follows.
+        assert_eq!(poll(&mut serial).len(), 2 + 1 + 6);
+        assert_eq!((serial.accepted(), serial.rejected()), (3, 2));
+
+        let mut serial = SerialInput::new(Bytes::new("key a\ncancel\n"), 100, 100);
+        // A line that wants no early feedback still holds its place.
+        assert_eq!(serial.poll_early(), None);
+        assert_eq!(serial.poll_early(), None);
+        assert_eq!(poll(&mut serial).len(), 3);
+
+        // Half a line: the rest comes later and nothing is lost.
+        let mut serial = SerialInput::new(Bytes::new("can"), 100, 100);
+        assert_eq!(serial.poll_early(), None);
+        serial.bytes_mut().0.extend(b"cel\n");
+        assert_eq!(serial.poll_early(), Some(EarlyLine::Cancel));
+        assert_eq!(poll(&mut serial).len(), 1);
     }
 
     fn p(s: &str) -> Result<SerialCommand, ParseError> {
@@ -757,6 +1094,56 @@ mod tests {
                 sink(e);
             }
         }
+    }
+
+    #[test]
+    fn a_queued_up_is_handled_before_the_long_press_timer() {
+        let mut router = InputRouter::new();
+        let at = |phase, t_ns| InputEvent::Touch {
+            slot: 0,
+            phase,
+            x: 10,
+            y: 10,
+            t_ns,
+        };
+        // Both events waited in the queue during a 2 s engine step, and are
+        // drained before the timer runs: a short tap stays a tap.
+        assert_eq!(router.recognize(at(TouchPhase::Down, 0)), None);
+        assert_eq!(
+            router.recognize(at(TouchPhase::Up, 80_000_000)),
+            Some(Gesture::Tap { x: 10, y: 10 })
+        );
+        assert_eq!(router.recognizer.tick(2_000_000_000), None);
+    }
+
+    #[test]
+    fn only_a_queued_tap_inside_the_rectangle_is_found_and_nothing_is_consumed() {
+        let mut router = InputRouter::new();
+        let at = |phase, x, t_ns| InputEvent::Touch {
+            slot: 0,
+            phase,
+            x,
+            y: 10,
+            t_ns,
+        };
+        let stop = Rect {
+            x: 100,
+            y: 0,
+            w: 50,
+            h: 50,
+        };
+        let queue = [
+            at(TouchPhase::Down, 10, 0),
+            at(TouchPhase::Up, 10, 1),
+            at(TouchPhase::Down, 120, 100_000_000),
+            at(TouchPhase::Up, 120, 150_000_000),
+        ];
+        assert_eq!(router.queued_tap_in(stop, queue), Some(150_000_000));
+        assert_eq!(router.queued_tap_in(stop, queue[..3].iter().copied()), None);
+        // The press was dispatched earlier; only the release is queued.
+        assert_eq!(router.recognize(queue[2]), None);
+        assert_eq!(router.queued_tap_in(stop, [queue[3]]), Some(150_000_000));
+        assert!(router.recognizer.is_down());
     }
 
     #[test]
