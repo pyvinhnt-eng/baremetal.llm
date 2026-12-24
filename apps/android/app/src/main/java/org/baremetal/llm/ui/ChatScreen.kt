@@ -676,7 +676,7 @@ fun ChatScreen(
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text("Chụp ảnh và dịch sang tiếng Việt") },
+                        text = { Text("Chụp và dịch") },
                         onClick = {
                             ocrMenu = false
                             ocrTranslate = true
@@ -684,7 +684,7 @@ fun ChatScreen(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Chọn ảnh và dịch sang tiếng Việt") },
+                        text = { Text("Chọn và dịch") },
                         onClick = {
                             ocrMenu = false
                             ocrTranslate = true
