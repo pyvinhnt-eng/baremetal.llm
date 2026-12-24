@@ -35,7 +35,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -201,7 +200,13 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean = false) {
 }
 
 @Composable
-fun ChatScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, modifier: Modifier) {
+fun ChatScreen(
+    vm: AppViewModel,
+    state: AppUiState,
+    settings: AppSettings,
+    voice: VoiceController,
+    modifier: Modifier,
+) {
     val chat = state.chat
     val palette = LocalBmllmPalette.current
     val busy = chat.generating || state.bench.running
@@ -215,8 +220,6 @@ fun ChatScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, modif
 
     // ---- voice chat: mic -> prompt, reply -> speech, then listen again.
     val context = LocalContext.current
-    val voice = remember { VoiceController(context) }
-    DisposableEffect(voice) { onDispose { voice.release() } }
     var voiceTurn by remember { mutableStateOf(false) }
     var wasGenerating by remember { mutableStateOf(chat.generating) }
     fun micGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==

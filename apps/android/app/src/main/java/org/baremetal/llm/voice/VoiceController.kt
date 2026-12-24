@@ -10,10 +10,19 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.Locale
+
+/** A TTS voice for the device language, as shown in Settings. */
+data class VoiceOption(
+    val name: String,
+    val label: String,
+    val offline: Boolean,
+    val installed: Boolean,
+)
 
 /**
  * Voice chat on top of the platform services: speech-to-text through the
@@ -38,6 +47,14 @@ class VoiceController(context: Context) {
     var ttsReady by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
+
+    /** Voices of the active TTS engine for the device language. */
+    var voices by mutableStateOf<List<VoiceOption>>(emptyList())
+        private set
+
+    /** Chosen voice name, or null for the engine's default voice. */
+    var selectedVoice by mutableStateOf(prefs.getString(PREF_VOICE, null))
+        private set
 
     private var speakRepliesState by mutableStateOf(prefs.getBoolean(PREF_SPEAK, true))
     var speakReplies: Boolean
@@ -165,6 +182,57 @@ class VoiceController(context: Context) {
         ttsReady = false
     }
 
+    /** Uses [name] for speech (null = engine default) and remembers it. */
+    fun selectVoice(name: String?) {
+        selectedVoice = name
+        prefs.edit().apply { if (name == null) remove(PREF_VOICE) else putString(PREF_VOICE, name) }.apply()
+        tts?.let { applyVoice(it) }
+    }
+
+    /** Speaks a short sample with the current voice, cutting off any speech. */
+    fun preview() {
+        val engine = tts ?: return
+        stopSpeaking()
+        pendingUtterances += 1
+        speaking = true
+        val sample = if (locale.language == "vi") {
+            "Xin chào, đây là giọng đọc tiếng Việt của trợ lý."
+        } else {
+            "Hello, this is how replies will sound."
+        }
+        engine.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "bmllm-preview-${utteranceSeq++}")
+    }
+
+    private fun loadVoices(engine: TextToSpeech) {
+        val all: Set<Voice> = runCatching { engine.voices }.getOrNull().orEmpty()
+        val mine = all.filter { it.locale.language == locale.language }
+        voices = mine
+            .map { v ->
+                val installed = TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in v.features.orEmpty()
+                VoiceOption(
+                    name = v.name,
+                    label = voiceLabel(v),
+                    offline = !v.isNetworkConnectionRequired,
+                    installed = installed,
+                )
+            }
+            .sortedWith(compareBy({ !it.offline }, { it.label }))
+        if (selectedVoice != null && voices.none { it.name == selectedVoice }) {
+            selectVoice(null)
+        } else {
+            applyVoice(engine)
+        }
+    }
+
+    private fun applyVoice(engine: TextToSpeech) {
+        val wanted = selectedVoice?.let { name -> runCatching { engine.voices }.getOrNull()?.firstOrNull { it.name == name } }
+        if (wanted != null) {
+            engine.voice = wanted
+        } else {
+            engine.setLanguage(locale)
+        }
+    }
+
     private fun speak(raw: String) {
         val engine = tts ?: return
         val text = cleanForSpeech(raw)
@@ -208,6 +276,7 @@ class VoiceController(context: Context) {
                     })
                     tts = t
                     ttsReady = true
+                    loadVoices(t)
                 }
                 engine != null -> {
                     // Google TTS missing or without this language: try the default engine.
@@ -225,6 +294,14 @@ class VoiceController(context: Context) {
     companion object {
         private const val PREF_SPEAK = "speak_replies"
         private const val GOOGLE_TTS = "com.google.android.tts"
+        private const val PREF_VOICE = "voice_name"
+
+        /** "vi-vn-x-gft-local" -> "Voice gft"; "vi-VN-language" -> "Engine default (vi-VN)". */
+        private fun voiceLabel(v: Voice): String = when {
+            "-x-" in v.name -> "Voice " + v.name.substringAfter("-x-").substringBefore('-')
+            v.name.endsWith("-language") -> "Engine default (${v.name.removeSuffix("-language")})"
+            else -> v.name
+        }
 
         private fun firstResult(bundle: Bundle?): String =
             bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()

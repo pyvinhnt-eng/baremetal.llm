@@ -16,7 +16,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import org.baremetal.llm.voice.VoiceController
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,7 +92,13 @@ private fun ThemeSelector(vm: AppViewModel, settings: AppSettings) {
 }
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, modifier: Modifier) {
+fun SettingsScreen(
+    vm: AppViewModel,
+    state: AppUiState,
+    settings: AppSettings,
+    voice: VoiceController,
+    modifier: Modifier,
+) {
     val palette = LocalBmllmPalette.current
     val busy = state.chat.generating || state.bench.running
     val modelMaxSeq = state.chat.modelInfo?.maxSeqLen
@@ -119,6 +129,10 @@ fun SettingsScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, m
                 color = palette.metadata,
                 modifier = Modifier.padding(top = 4.dp),
             )
+        }
+
+        SectionCard("Voice") {
+            VoiceSettings(voice)
         }
 
         SectionCard("Sampling & generation") {
@@ -372,4 +386,81 @@ fun SettingsScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, m
             LicenseAssetDialog(asset = asset, onDismiss = { licenseAsset = null })
         }
     }
+}
+
+@Composable
+private fun VoiceSettings(voice: VoiceController) {
+    val palette = LocalBmllmPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Read replies aloud", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Same as Voice on/off in Chat.",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.metadata,
+            )
+        }
+        Switch(
+            checked = voice.speakReplies,
+            onCheckedChange = { voice.speakReplies = it },
+            modifier = Modifier.semantics { contentDescription = "Read replies aloud toggle" },
+        )
+    }
+    if (!voice.ttsReady) {
+        Text(
+            voice.error ?: "Text-to-speech is starting…",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.amber,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        return
+    }
+    Text(
+        "Voice for ${java.util.Locale.getDefault().displayLanguage}. Tap one to hear it. " +
+            "Offline voices run on the phone; online ones send the text to the TTS provider.",
+        style = MaterialTheme.typography.labelSmall,
+        color = palette.metadata,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+    )
+    val options = listOf<org.baremetal.llm.voice.VoiceOption?>(null) + voice.voices
+    options.forEach { option ->
+        val selected = voice.selectedVoice == option?.name
+        val title = option?.label ?: "System default"
+        val detail = when {
+            option == null -> "The TTS engine picks the voice"
+            !option.installed -> "${if (option.offline) "offline" else "online"} · not downloaded yet"
+            option.offline -> "offline"
+            else -> "online"
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(
+                    selected = selected,
+                    role = Role.RadioButton,
+                    onClick = {
+                        voice.selectVoice(option?.name)
+                        voice.preview()
+                    },
+                ),
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Column(modifier = Modifier.padding(start = 8.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium)
+                Text(detail, style = MaterialTheme.typography.labelSmall, color = palette.metadata)
+            }
+        }
+    }
+    if (voice.voices.isEmpty()) {
+        Text(
+            "The TTS engine lists no separate voices for this language.",
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.metadata,
+        )
+    }
+    OutlinedButton(
+        onClick = { if (voice.speaking) voice.stopSpeaking() else voice.preview() },
+        modifier = Modifier.padding(top = 4.dp),
+    ) { Text(if (voice.speaking) "Stop" else "Play sample") }
 }
