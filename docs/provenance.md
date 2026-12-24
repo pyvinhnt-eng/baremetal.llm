@@ -731,3 +731,36 @@ The crate is not in the public source snapshot.
   machine code is written independently; no function bodies or comments
   were copied. The layouts are source-cited and not verified on the device.
 * Phase 23 licensing review: listed for owner review (F23-LIC-1).
+
+## Android voice chat — Vosk and JNA (2026-12-24)
+
+The Android app (`apps/android`) depends on these libraries from Maven
+Central for its optional offline voice mode. They are not vendored in this
+repository; Gradle downloads them and they are packaged into the APK.
+
+### Vosk speech recognition for Android 0.3.75 (linked)
+
+* Source: `com.alphacephei:vosk-android:0.3.75` (Maven Central),
+  project <https://github.com/alphacep/vosk-api>.
+* Copyright Alpha Cephei Inc. and the Vosk contributors.
+* Licence: Apache-2.0 (as declared in the published POM).
+* Contents: Java API (`org.vosk.*`) and a prebuilt `libvosk.so` per ABI. The
+  native library statically includes Kaldi and OpenFst (both Apache-2.0),
+  OpenBLAS (BSD-3-Clause) and CLAPACK (BSD-style licence); their symbols are
+  visible in the armeabi-v7a `libvosk.so`. Their notices are kept by the
+  upstream projects.
+* Use: `apps/android/app/src/main/java/org/baremetal/llm/voice/OfflineSpeech.kt`
+  calls the Java API; no Vosk source is copied.
+* Speech models (for example `vosk-model-small-vn-0.4`, Apache-2.0) are not
+  bundled; the user imports a model `.zip` into the app.
+
+### Java Native Access (JNA) 5.18.1 (linked)
+
+* Source: `net.java.dev.jna:jna:5.18.1` (Android `aar`), a dependency of
+  vosk-android; project <https://github.com/java-native-access/jna>.
+* Copyright the JNA authors.
+* Licence: dual LGPL-2.1-or-later or Apache-2.0, at the user's choice (per
+  the published POM). This project uses it under Apache-2.0.
+* Contents: Java classes (`com.sun.jna.*`) and `libjnidispatch.so` per ABI.
+  `proguard-rules.pro` keeps both libraries' classes from R8 because JNA
+  binds them by name.

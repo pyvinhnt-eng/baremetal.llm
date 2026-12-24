@@ -8,4 +8,10 @@ complete list, pinned sources and licence notices, including:
 - Spleen bitmap font 2.1.0 (BSD-2-Clause), docs/licenses/SPLEEN-LICENSE.txt
 - Fusion Pixel Font 12px Mono 2026.11.10 (SIL OFL 1.1), used only by the
   optional `cjk` cargo feature; docs/licenses/FUSION-PIXEL-OFL.txt
-Model weights are NOT distributed with this repository; see models/README.md.
+- Vosk speech recognition for Android 0.3.75 (Apache-2.0), linked into the
+  Android app for offline voice; its native library also contains Kaldi,
+  OpenFst (Apache-2.0), OpenBLAS (BSD-3-Clause) and CLAPACK (BSD-style)
+- Java Native Access (JNA) 5.18.1 (Apache-2.0, offered under LGPL-2.1-or-later
+  or Apache-2.0; used here under Apache-2.0), a dependency of Vosk
+Model weights and Vosk speech models are NOT distributed with this repository;
+see models/README.md.
