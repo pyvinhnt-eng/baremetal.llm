@@ -28,6 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -286,18 +287,42 @@ fun ChatScreen(
     var ocrMenu by remember { mutableStateOf(false) }
     var ocrNote by remember { mutableStateOf<String?>(null) }
     var ocrError by remember { mutableStateOf<String?>(null) }
+    // Set before the camera or picker opens: translate the photo's (English)
+    // text into Vietnamese instead of asking about it.
+    var ocrTranslate by rememberSaveable { mutableStateOf(false) }
     val photoFile = remember { File(context.cacheDir, "ocr/photo.jpg") }
     LaunchedEffect(input.isBlank()) { if (input.isBlank()) ocrNote = null }
     fun runOcr(uri: Uri, deleteAfter: File?) {
         ocrBusy = true
         ocrNote = null
         ocrError = null
-        val language = if (replyLang == ReplyLanguage.ENGLISH) "eng" else "vie"
+        val translate = ocrTranslate
+        val language = if (translate || replyLang == ReplyLanguage.ENGLISH) "eng" else "vie"
         scope.launch {
             try {
                 val text = ocr.recognize(uri, language)
                 if (text.isBlank()) {
                     ocrError = "No text found in the image. Try a sharper, well-lit photo with the text filling the frame."
+                } else if (translate) {
+                    val shown = "Dịch sang tiếng Việt:\n\"\"\"\n$text\n\"\"\""
+                    val now = vm.state.value
+                    if (text.length <= TRANSLATE_MAX_CHARS && !now.chat.generating && !now.bench.running) {
+                        // Measured on Qwen3.5 0.8B: this English instruction over the
+                        // fenced text gives the most natural Vietnamese, and no
+                        // reply-language line is added on top.
+                        vm.sendPrompt(
+                            shown,
+                            modelText = "Translate the following text into Vietnamese. " +
+                                "Reply with the translation only.\n\n\"\"\"\n$text\n\"\"\"",
+                        )
+                        ocrNote = "Translating ${text.length} characters read from the image. " +
+                            "A small model: check names, numbers and days against the original."
+                    } else {
+                        input = shown
+                        runCatching { inputFocus.requestFocus() }
+                        ocrNote = "Read ${text.length} characters: too long to translate at once with a " +
+                            "512-token context. Delete all but a part (about $TRANSLATE_MAX_CHARS characters), then Send."
+                    }
                 } else {
                     // Qwen3.5 0.8B answers about the text when it is fenced and the
                     // question is labelled after it; given the bare text it tends to
@@ -637,6 +662,7 @@ fun ChatScreen(
                         text = { Text("Chụp ảnh") },
                         onClick = {
                             ocrMenu = false
+                            ocrTranslate = false
                             startCamera()
                         },
                     )
@@ -644,6 +670,24 @@ fun ChatScreen(
                         text = { Text("Chọn ảnh") },
                         onClick = {
                             ocrMenu = false
+                            ocrTranslate = false
+                            pickImage.launch("image/*")
+                        },
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Chụp ảnh và dịch sang tiếng Việt") },
+                        onClick = {
+                            ocrMenu = false
+                            ocrTranslate = true
+                            startCamera()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Chọn ảnh và dịch sang tiếng Việt") },
+                        onClick = {
+                            ocrMenu = false
+                            ocrTranslate = true
                             pickImage.launch("image/*")
                         },
                     )
@@ -805,3 +849,6 @@ fun ChatScreen(
         )
     }
 }
+
+/** Longest photo text sent for translation in one go; longer text would overflow the 512-token context. */
+private const val TRANSLATE_MAX_CHARS = 600

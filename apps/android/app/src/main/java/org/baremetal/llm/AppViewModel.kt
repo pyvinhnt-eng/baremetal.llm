@@ -466,11 +466,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Sends [text] as the user's message. [instruction], if given, is put
      * before it in the prompt the model sees (for example the reply language)
      * but not shown in the conversation. Small models follow an instruction
-     * placed first much more reliably than one appended.
+     * placed first much more reliably than one appended. [modelText], if
+     * given, replaces what the model sees altogether (the conversation still
+     * shows [text]).
      */
-    fun sendPrompt(text: String, instruction: String? = null) {
+    fun sendPrompt(text: String, instruction: String? = null, modelText: String? = null) {
         if (text.isBlank()) return
-        val modelPrompt = if (instruction.isNullOrBlank()) text else "$instruction\n\n$text"
+        val modelPrompt = modelText ?: if (instruction.isNullOrBlank()) text else "$instruction\n\n$text"
         val current = _state.value
         if (current.chat.generating) return
         if (current.chat.loadingModel) {
