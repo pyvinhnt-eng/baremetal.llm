@@ -2,6 +2,7 @@ package org.baremetal.llm.voice
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -29,6 +30,9 @@ data class VoiceOption(
  * system [SpeechRecognizer] (on most phones Google's, which may send audio to
  * Google) and text-to-speech through [TextToSpeech]. Both use the device
  * locale. Replies are spoken sentence by sentence while they stream.
+ *
+ * In offline mode speech is recognized on the phone with Vosk
+ * ([OfflineSpeech]) and only offline TTS voices are used.
  *
  * Must be created and used on the main thread.
  */
@@ -65,6 +69,22 @@ class VoiceController(context: Context) {
             if (!value) stopSpeaking()
         }
 
+    /** On-device recognizer used in offline mode. */
+    val offline = OfflineSpeech(appContext, main)
+
+    private var offlineModeState by mutableStateOf(prefs.getBoolean(PREF_OFFLINE, false))
+    /** Offline mode: Vosk for speech input and offline TTS voices only. */
+    var offlineMode: Boolean
+        get() = offlineModeState
+        set(value) {
+            if (value == offlineModeState) return
+            cancelListening()
+            offlineModeState = value
+            prefs.edit().putBoolean(PREF_OFFLINE, value).apply()
+            tts?.let { applyVoice(it) }
+            if (value) offline.load()
+        }
+
     private var released = false
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -75,16 +95,29 @@ class VoiceController(context: Context) {
 
     init {
         initTts(GOOGLE_TTS)
+        if (offlineMode) offline.load()
     }
 
     // ------------------------------------------------------------- speech-to-text
 
-    fun recognitionAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(appContext)
+    /** Why the mic cannot be used at all here, or null. */
+    fun listenUnavailableReason(): String? = when {
+        offlineMode -> null
+        !SpeechRecognizer.isRecognitionAvailable(appContext) ->
+            "No speech recognition service on this device; turn on Offline voice in Settings."
+        else -> null
+    }
+
+    fun importOfflineModel(uri: Uri) = offline.importZip(uri)
 
     /** Listens once; [onFinal] gets the recognized text (not called on silence). */
     fun startListening(onFinal: (String) -> Unit) {
         if (released) return
         stopSpeaking()
+        if (offlineMode) {
+            startOfflineListening(onFinal)
+            return
+        }
         val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(appContext).also { recognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
@@ -128,13 +161,38 @@ class VoiceController(context: Context) {
         r.startListening(intent)
     }
 
+    private fun startOfflineListening(onFinal: (String) -> Unit) {
+        error = null
+        partial = ""
+        val started = offline.start(
+            onPartial = { partial = it },
+            onDone = { text ->
+                listening = false
+                partial = ""
+                if (text.isNotEmpty() && !released) onFinal(text)
+            },
+            onError = { message ->
+                listening = false
+                partial = ""
+                error = "Offline speech recognition failed: $message"
+            },
+        )
+        if (started) {
+            listening = true
+        } else {
+            error = offline.unavailableReason()
+            offline.load()
+        }
+    }
+
     /** Stops recording; the recognizer still delivers what it heard. */
     fun stopListening() {
-        recognizer?.stopListening()
+        if (offlineMode) offline.stop() else recognizer?.stopListening()
     }
 
     fun cancelListening() {
         recognizer?.cancel()
+        offline.cancel()
         listening = false
         partial = ""
     }
@@ -177,6 +235,7 @@ class VoiceController(context: Context) {
         afterSpeech = null
         recognizer?.destroy()
         recognizer = null
+        offline.close()
         tts?.shutdown()
         tts = null
         ttsReady = false
@@ -225,7 +284,19 @@ class VoiceController(context: Context) {
     }
 
     private fun applyVoice(engine: TextToSpeech) {
-        val wanted = selectedVoice?.let { name -> runCatching { engine.voices }.getOrNull()?.firstOrNull { it.name == name } }
+        val all: Set<Voice> = runCatching { engine.voices }.getOrNull().orEmpty()
+        var wanted = selectedVoice?.let { name -> all.firstOrNull { it.name == name } }
+        if (offlineMode && (wanted == null || wanted.isNetworkConnectionRequired)) {
+            // Same voice id run locally if there is one, else any installed offline voice.
+            val id = wanted?.name?.takeIf { "-x-" in it }?.substringAfter("-x-")?.substringBefore('-')
+            val local = all.filter {
+                it.locale.language == locale.language && !it.isNetworkConnectionRequired &&
+                    TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+            }.sortedBy { it.name }
+            wanted = local.firstOrNull { id != null && it.name.contains("-x-$id-") }
+                ?: local.firstOrNull { "-x-" in it.name }
+                ?: local.firstOrNull()
+        }
         if (wanted != null) {
             engine.voice = wanted
         } else {
@@ -295,6 +366,7 @@ class VoiceController(context: Context) {
         private const val PREF_SPEAK = "speak_replies"
         private const val GOOGLE_TTS = "com.google.android.tts"
         private const val PREF_VOICE = "voice_name"
+        private const val PREF_OFFLINE = "offline_mode"
 
         /** "vi-vn-x-gft-local" -> "Voice gft"; "vi-VN-language" -> "Engine default (vi-VN)". */
         private fun voiceLabel(v: Voice): String = when {

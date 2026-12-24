@@ -225,8 +225,8 @@ fun ChatScreen(
     fun micGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
     fun startMic() {
-        if (!voice.recognitionAvailable()) {
-            voice.error = "No speech recognition service on this device."
+        voice.listenUnavailableReason()?.let {
+            voice.error = it
             return
         }
         voice.startListening { heard ->
