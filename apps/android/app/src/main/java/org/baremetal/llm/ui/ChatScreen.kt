@@ -57,7 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import org.baremetal.llm.AppViewModel
+import org.baremetal.llm.data.ReplyLanguage
 import org.baremetal.llm.data.fmtOpt
+import org.baremetal.llm.data.looksEnglish
 import org.baremetal.llm.model.AppSettings
 import org.baremetal.llm.model.AppUiState
 import org.baremetal.llm.model.ChatMessage
@@ -221,6 +223,26 @@ fun ChatScreen(
     // ---- voice chat: mic -> prompt, reply -> speech, then listen again.
     val context = LocalContext.current
     var voiceTurn by remember { mutableStateOf(false) }
+
+    // ---- reply language: Vietnamese unless chosen otherwise for this conversation.
+    var replyLangCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingEnglish by rememberSaveable { mutableStateOf<String?>(null) }
+    val replyLang = ReplyLanguage.fromCode(replyLangCode) ?: ReplyLanguage.VIETNAMESE
+    LaunchedEffect(chat.messages.isEmpty()) {
+        if (chat.messages.isEmpty() && !chat.generating) replyLangCode = null
+    }
+    LaunchedEffect(replyLang) { voice.replyEnglish = replyLang == ReplyLanguage.ENGLISH }
+    fun sendWithLanguage(text: String, lang: ReplyLanguage) {
+        vm.sendPrompt(text, lang.instructionFor(text))
+    }
+    /** Typed English with no language chosen yet asks first; speech never asks. */
+    fun submit(text: String, fromVoice: Boolean) {
+        if (!fromVoice && replyLangCode == null && looksEnglish(text)) {
+            pendingEnglish = text
+            return
+        }
+        sendWithLanguage(text, replyLang)
+    }
     var wasGenerating by remember { mutableStateOf(chat.generating) }
     fun micGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
@@ -233,7 +255,7 @@ fun ChatScreen(
             if (!vm.state.value.chat.generating) {
                 input = ""
                 voiceTurn = true
-                vm.sendPrompt(heard)
+                submit(heard, fromVoice = true)
             }
         }
     }
@@ -494,7 +516,7 @@ fun ChatScreen(
                         ) {
                             val text = input
                             input = ""
-                            vm.sendPrompt(text)
+                            submit(text, fromVoice = false)
                         }
                     },
                 ),
@@ -534,7 +556,7 @@ fun ChatScreen(
                         if (input.isNotBlank()) {
                             val text = input
                             input = ""
-                            vm.sendPrompt(text)
+                            submit(text, fromVoice = false)
                         }
                     },
                     enabled = input.isNotBlank() && chat.selectedModel != null &&
@@ -557,6 +579,21 @@ fun ChatScreen(
                 modifier = Modifier.weight(1f),
                 maxLines = 2,
             )
+            OutlinedButton(
+                onClick = {
+                    replyLangCode = if (replyLang == ReplyLanguage.ENGLISH) {
+                        ReplyLanguage.VIETNAMESE.code
+                    } else {
+                        ReplyLanguage.ENGLISH.code
+                    }
+                },
+                enabled = !chat.generating,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.semantics {
+                    contentDescription = "Reply language ${replyLang.label}; tap to switch"
+                },
+            ) { Text(replyLang.code.uppercase(Locale.US), style = MaterialTheme.typography.labelMedium) }
+            Spacer(Modifier.width(6.dp))
             OutlinedButton(
                 onClick = {
                     if (voice.speaking) voice.stopSpeaking() else voice.speakReplies = !voice.speakReplies
@@ -587,6 +624,33 @@ fun ChatScreen(
                 modifier = Modifier.semantics { contentDescription = "New conversation" },
             ) { Text("New conversation", style = MaterialTheme.typography.labelMedium) }
         }
+    }
+    pendingEnglish?.let { text ->
+        fun choose(lang: ReplyLanguage) {
+            pendingEnglish = null
+            replyLangCode = lang.code
+            sendWithLanguage(text, lang)
+        }
+        AlertDialog(
+            onDismissRequest = {
+                pendingEnglish = null
+                input = text
+            },
+            title = { Text("Ngôn ngữ trả lời", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    "Bạn vừa viết bằng tiếng Anh. Qwen nên trả lời bằng tiếng Anh hay tiếng Việt? " +
+                        "Lựa chọn được giữ cho cả cuộc trò chuyện; đổi lại bằng nút VI/EN.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { choose(ReplyLanguage.ENGLISH) }) { Text("English") }
+            },
+            dismissButton = {
+                TextButton(onClick = { choose(ReplyLanguage.VIETNAMESE) }) { Text("Tiếng Việt") }
+            },
+        )
     }
     if (showNewDialog) {
         AlertDialog(

@@ -85,6 +85,14 @@ class VoiceController(context: Context) {
             if (value) offline.load()
         }
 
+    /** Read replies with an English voice (when one is usable). */
+    var replyEnglish: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            tts?.let { applyVoice(it) }
+        }
+
     private var released = false
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -285,6 +293,16 @@ class VoiceController(context: Context) {
 
     private fun applyVoice(engine: TextToSpeech) {
         val all: Set<Voice> = runCatching { engine.voices }.getOrNull().orEmpty()
+        if (replyEnglish) {
+            val english = all.filter {
+                it.locale.language == "en" && (!offlineMode || !it.isNetworkConnectionRequired) &&
+                    TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+            }.sortedWith(compareBy({ it.locale.country != "US" }, { it.isNetworkConnectionRequired }, { it.name }))
+            english.firstOrNull()?.let {
+                engine.voice = it
+                return
+            }
+        }
         var wanted = selectedVoice?.let { name -> all.firstOrNull { it.name == name } }
         if (offlineMode && (wanted == null || wanted.isNetworkConnectionRequired)) {
             // Same voice id run locally if there is one, else any installed offline voice.
