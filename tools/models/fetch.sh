@@ -4,9 +4,10 @@
 #   tools/models/.cache/  (llama.cpp checkout/build, HF files, f16 cache, venv)
 #   models/               (published GGUFs; only models/README.md is tracked)
 #
-# usage: tools/models/fetch.sh [--force] [--with-f16]
+# usage: tools/models/fetch.sh [--force] [--with-f16] [--with-lfm3]
 #   --with-f16  also publish the large F16 GGUFs to models/ (TinyStories F16
 #               is always published; large-model F16 is optional)
+#   --with-lfm3 also fetch LFM3-Omni-2B Q4_0 (1.0 GB, LFM Open License 1.0)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -17,6 +18,7 @@ TINYLLAMA_REVISION="fe8a4ea1ffedaf415f4da2f062534de366a451e6"
 SMOLLM2_REVISION="93efa2f097d58c2a74874c7e644dbc9b0cee75a2"
 SMOLLM2_INSTRUCT_REVISION="12fd25f77366fa6b3b4b768ec3050bf629380bac"
 QWEN35_REVISION="2fc06364715b967f1860aea9cf38778875588b17"
+LFM3_REVISION="d508b88f08a5b4286f2d2805a6a8d69a0ff44c72"
 CACHE="tools/models/.cache"
 LLAMA_DIR="$CACHE/llama.cpp"
 SRC_DIR="$CACHE/models"
@@ -26,10 +28,12 @@ MODELS_DIR="models"
 
 FORCE=0
 WITH_F16=0
+WITH_LFM3=0
 for arg in "$@"; do
   case "$arg" in
     --force) FORCE=1 ;;
     --with-f16) WITH_F16=1 ;;
+    --with-lfm3) WITH_LFM3=1 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -136,6 +140,12 @@ fetch_hf_model "Qwen/Qwen3.5-0.8B" "$QWEN35_REVISION" \
   tokenizer_config.json=49e2b6e395f959f077f1e992b338919c0d4a9732fc6e613995e06557f843500c \
   tokenizer.json=5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42 \
   vocab.json=ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003
+
+# LFM3-Omni-2B as its makers publish it: the file that the vectors are from.
+if [ "$WITH_LFM3" = 1 ]; then
+  fetch_hf_model "LiquidAI/LFM3-Omni-2B-GGUF" "$LFM3_REVISION" "$MODELS_DIR/lfm3" \
+    LFM3-Omni-2B-Q4_0.gguf=6d2273a383b92dd7c5db0eb4c8dfeae13e805b485a6621c4b391ae179c2b5f28
+fi
 
 # ------------------------------------------------------------- llama.cpp pin
 if [ ! -d "$LLAMA_DIR/.git" ]; then

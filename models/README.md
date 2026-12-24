@@ -7,6 +7,7 @@ convert locally with:
 ```sh
 tools/models/fetch.sh              # TinyStories + TinyLlama + SmolLM2 Q8_0/Q4_0 + Qwen3.5-0.8B Q4_0/Q4_K_M
 tools/models/fetch.sh --with-f16   # also publish large F16 GGUFs
+tools/models/fetch.sh --with-lfm3  # also fetch LFM3-Omni-2B Q4_0 (1.0 GB)
 tools/models/fetch.sh --force      # re-download/re-convert/re-quantize
 ```
 

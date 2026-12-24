@@ -165,8 +165,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! tools/models/fetch.sh --with-f16; then
-            echo "::error title=Model fetch failed::tools/models/fetch.sh --with-f16 failed; pinned model download, SHA-256 verification or conversion failed. Failing the job instead of skipping."
+          if ! tools/models/fetch.sh --with-f16 --with-lfm3; then
+            echo "::error title=Model fetch failed::tools/models/fetch.sh --with-f16 --with-lfm3 failed; pinned model download, SHA-256 verification or conversion failed. Failing the job instead of skipping."
             exit 1
           fi
       - name: Verify required parity models are present
@@ -185,7 +185,8 @@ jobs:
             stories15M-f32.gguf \
             stories260K-q4_0.gguf \
             stories260K-f32.gguf \
-            tinyllama-1.1b-q4_0.gguf; do
+            tinyllama-1.1b-q4_0.gguf \
+            lfm3/LFM3-Omni-2B-Q4_0.gguf; do
             if [ ! -s "models/$m" ]; then missing+=("$m"); fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
@@ -201,6 +202,29 @@ jobs:
           cargo test --release -p tui --test thinking_history
           cargo test --release -p platform-hosted --test parity
           cargo test --release -p tokenizer --test parity
+      - name: Hand the model to the ARM job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: smollm2-135m-instruct-q4_0
+          path: models/smollm2-135m-instruct-q4_0.gguf
+          if-no-files-found: error
+          retention-days: 1
+
+  # The reference was made with the ARM kernels. x86-64 rounds differently, and
+  # sampled tokens part after some 70 of them.
+  sampled-decoding:
+    name: sampled decoding on ARM
+    needs: reference-parity
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: smollm2-135m-instruct-q4_0
+          path: models
+      - name: Sampled token ids against the reference
+        run: |
+          test -s models/smollm2-135m-instruct-q4_0.gguf
           tools/check-sampled-hash.sh
 
   storage-reliability:

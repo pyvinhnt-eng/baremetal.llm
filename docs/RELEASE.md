@@ -220,7 +220,7 @@ required) and keep the git-ignored `models/` directory:
 
 ```sh
 tools/models/fetch.sh
-tools/models/fetch.sh --with-f16   # for the parity job
+tools/models/fetch.sh --with-f16 --with-lfm3   # for the parity job
 ```
 
 ### no_std, kernel and QEMU
