@@ -104,6 +104,7 @@ From [`rust-toolchain.toml`](../rust-toolchain.toml) and root
 |---|---|
 | Channel | `stable` (rustup installs it on entering the repository) |
 | Minimum Rust version | `1.94` (`workspace.package.rust-version`) |
+| Checked with | `1.94.1` and `1.100.0` |
 | Components | `rustfmt`, `clippy`, `llvm-tools` |
 | Targets | `aarch64-unknown-none` (freestanding kernel), `aarch64-linux-android` (Android JNI library) |
 | Edition / resolver | 2021 / resolver 2 |

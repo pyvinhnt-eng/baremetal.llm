@@ -630,6 +630,8 @@ where
             .iter()
             .position(Option::is_none)
             .ok_or(MemError::Exhausted)?;
+        // Rust 1.100 renames it to `try_update`, which 1.94 does not have.
+        #[allow(deprecated)]
         let fence = FENCE_IDS
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| MemError::Exhausted)?;

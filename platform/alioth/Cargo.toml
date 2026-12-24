@@ -61,7 +61,13 @@ touch-transform = { path = "../../crates/touch-transform" }
 usb-acm = { path = "../../crates/usb-acm" }
 
 [lints.rust]
+# Older versions of Clippy do not know every lint named below.
+unknown_lints = "allow"
 unsafe_op_in_unsafe_fn = "deny"
 
 [lints.clippy]
 undocumented_unsafe_blocks = "deny"
+# Style rules new or wider in Rust 1.100; the measured loops stay as they are.
+chunks_exact_to_as_chunks = "allow"
+collapsible_match = "allow"
+needless_range_loop = "allow"

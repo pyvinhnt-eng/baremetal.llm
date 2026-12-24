@@ -58,11 +58,7 @@ impl OpTimingSample {
 
     /// Measured average ns per op, if at least one call was measured.
     pub fn avg_ns(&self) -> Option<u64> {
-        if self.calls == 0 {
-            None
-        } else {
-            Some(self.total_ns / self.calls)
-        }
+        self.total_ns.checked_div(self.calls)
     }
 }
 

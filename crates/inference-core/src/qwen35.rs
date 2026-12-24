@@ -10853,6 +10853,7 @@ mod tests {
         let _ = &bytes;
         let g = Gguf::parse(&bytes[..], &Limits::default()).unwrap();
         let tokenizer = Tokenizer::from_gguf(&g).unwrap();
+        #[cfg_attr(not(target_arch = "aarch64"), allow(unused_mut))]
         let mut model = Model::load(&g).unwrap();
         #[cfg(target_arch = "aarch64")]
         model.adopt_q4_0x4(proof.as_ref().unwrap()).unwrap();

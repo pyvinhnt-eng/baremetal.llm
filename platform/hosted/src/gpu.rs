@@ -616,6 +616,13 @@ mod on {
         dropped: u64,
     }
 
+    /// `--gpu-check` found a wrong row: say so and stop. A named function,
+    /// as from Rust 1.100 a closure that ends in `exit` has the type `!`.
+    fn stop_on_mismatch(found: &str) {
+        eprintln!("gpu-check: DIFFERENT: {found}");
+        std::process::exit(3);
+    }
+
     impl<'a> Gpu<'a> {
         /// `None`, with a message, if the GPU cannot be used: the run is then
         /// a CPU run. `file`: what `model` borrows; if it is mapped, pages of
@@ -631,12 +638,9 @@ mod on {
                 // Settled below, when the model's size is known.
                 ternary: Default::default(),
                 loads: options.loads,
-                check: options.check.then(|| {
-                    Box::new(|found: &str| {
-                        eprintln!("gpu-check: DIFFERENT: {found}");
-                        std::process::exit(3);
-                    }) as gpu_offload::OnMismatch
-                }),
+                check: options
+                    .check
+                    .then(|| Box::new(stop_on_mismatch) as gpu_offload::OnMismatch),
                 max_clock: options.max_clock,
                 prefill_percent: options.percent(Phase::Prefill),
                 decode_percent: options.percent(Phase::Decode),

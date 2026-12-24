@@ -34,11 +34,17 @@ jni = "0.21"
 mock-accel = { path = "../../backends/mock-accel" }
 
 [lints.rust]
+# Older versions of Clippy do not know every lint named below.
+unknown_lints = "allow"
 unsafe_op_in_unsafe_fn = "deny"
 missing_debug_implementations = "warn"
 
 [lints.clippy]
 undocumented_unsafe_blocks = "deny"
+# Style rules new or wider in Rust 1.100; the measured loops stay as they are.
+chunks_exact_to_as_chunks = "allow"
+collapsible_match = "allow"
+needless_range_loop = "allow"
 
 # Same optimisation flags as the root workspace release profile; panic is
 # unwind rather than abort so the JNI boundary can catch panics and turn them

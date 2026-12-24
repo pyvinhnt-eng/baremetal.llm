@@ -145,21 +145,9 @@ impl PerfStats {
             Some(v) => format!("{}", v),
             None => String::from("null"),
         };
-        let avg_call = if self.render_calls > 0 {
-            self.render_ns_total / self.render_calls
-        } else {
-            0
-        };
-        let per_token = if self.gen_tokens > 0 {
-            self.gen_render_ns / self.gen_tokens
-        } else {
-            0
-        };
-        let input_avg = if self.input_render_samples > 0 {
-            self.input_render_total_ns / self.input_render_samples
-        } else {
-            0
-        };
+        let avg_call = self.render_ns_total.checked_div(self.render_calls).unwrap_or(0);
+        let per_token = self.gen_render_ns.checked_div(self.gen_tokens).unwrap_or(0);
+        let input_avg = self.input_render_total_ns.checked_div(self.input_render_samples).unwrap_or(0);
         println!(
             "BMLLM: TUI PERF {{\"reason\":\"{}\",\"tokens\":{},\"ctx_used\":{},\"input_to_render_ns_max\":{},\"input_to_render_ns_avg\":{},\"input_to_render_samples\":{},\"event_queue_depth_max\":{},\"prefill_max_ui_gap_ns\":{},\"decode_max_ui_gap_ns\":{},\"stop_request_latency_ns\":{},\"render_calls\":{},\"present_calls\":{},\"render_ns_total\":{},\"render_ns_per_call_avg\":{},\"gen_render_calls\":{},\"gen_render_ns\":{},\"gen_render_ns_max\":{},\"gen_render_ns_per_token\":{}}}",
             reason,

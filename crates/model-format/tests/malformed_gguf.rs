@@ -199,7 +199,7 @@ fn strings_past_end_or_over_limit_are_errors() {
 
     // Key length over max_string_len is rejected before take().
     let mut over = header(V3, 0, 1);
-    over.extend_from_slice(&((limits.max_string_len + 1) as u64).to_le_bytes());
+    over.extend_from_slice(&(limits.max_string_len + 1).to_le_bytes());
     assert_eq!(
         Gguf::parse(&over, &limits).unwrap_err(),
         GgufError::LimitExceeded("string_len")
@@ -233,7 +233,7 @@ fn strings_past_end_or_over_limit_are_errors() {
 
     let mut over_value = header(V3, 0, 1);
     kv_header(&mut over_value, "k", TYPE_STRING);
-    over_value.extend_from_slice(&((limits.max_string_len + 1) as u64).to_le_bytes());
+    over_value.extend_from_slice(&(limits.max_string_len + 1).to_le_bytes());
     over_value.extend_from_slice(&vec![b'a'; limits.max_string_len as usize + 1]);
     assert_eq!(
         Gguf::parse(&over_value, &limits).unwrap_err(),
@@ -287,7 +287,7 @@ fn array_limits_are_checked_before_element_loop() {
     kv_header(&mut long_elem, "a", TYPE_ARRAY);
     long_elem.extend_from_slice(&TYPE_STRING.to_le_bytes());
     long_elem.extend_from_slice(&1u64.to_le_bytes());
-    long_elem.extend_from_slice(&((limits.max_string_len + 1) as u64).to_le_bytes());
+    long_elem.extend_from_slice(&(limits.max_string_len + 1).to_le_bytes());
     assert_eq!(
         Gguf::parse(&long_elem, &limits).unwrap_err(),
         GgufError::LimitExceeded("string_len")

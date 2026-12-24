@@ -376,10 +376,7 @@ pub(crate) fn scan_root_critical<D: BlockDevice>(fs: &mut ExFat<D>) -> Result<Ro
     let mut reader = DirReader::new(fs.root_chain());
     let mut bitmap_raw: [Option<[u8; ENTRY_BYTES]>; 2] = [None, None];
     let mut upcase = None;
-    loop {
-        let Some(raw) = reader.next(fs)? else {
-            break;
-        };
+    while let Some(raw) = reader.next(fs)? {
         match raw[0] {
             0 => break,
             ENTRY_BITMAP => {

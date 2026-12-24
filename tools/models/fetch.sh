@@ -252,6 +252,8 @@ cleanup_qwen_f16() {
 trap cleanup_qwen_f16 EXIT
 
 convert_hf "$HF_DIR/Qwen3.5-0.8B" "$QWEN_F16"
+# `exp` rounds differently by processor; see the script. The check stays exact.
+"$HF_PYTHON" tools/models/pin-ssm-a.py "$LLAMA_DIR/gguf-py" "$QWEN_F16"
 check_sha "$QWEN_F16" \
   84701c6895c9227290461ac0efc7bc16f355f5b79e50494fdce25ae6808ad7cd
 if [ "$WITH_F16" = 1 ]; then
@@ -271,8 +273,14 @@ if [ "$FORCE" = 1 ] || [ ! -f "$MODELS_DIR/qwen3.5-0.8b-q4_k_m.gguf" ]; then
   echo "quantizing qwen3.5-0.8b -> Q4_K_M" >&2
   "$QUANTIZE" "$QWEN_F16" "$MODELS_DIR/qwen3.5-0.8b-q4_k_m.gguf" Q4_K_M 1 >/dev/null
 fi
-check_sha "$MODELS_DIR/qwen3.5-0.8b-q4_k_m.gguf" \
-  b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c
+# llama-quantize's search for the best Q6_K scales uses fused multiply-add on
+# ARM and not on x86-64, so 0.04 % of the bytes differ. Both files are pinned;
+# the x86-64 one passes tests/kquant_parity.rs within the same bounds.
+case "$(uname -m)" in
+  x86_64|amd64) QWEN_K_SHA=5eb03171c2d6aec8271ef778b9620ca28804c8bd2d6a5cb460b118533c8a12d2 ;;
+  *) QWEN_K_SHA=b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c ;;
+esac
+check_sha "$MODELS_DIR/qwen3.5-0.8b-q4_k_m.gguf" "$QWEN_K_SHA"
 check_size "$MODELS_DIR/qwen3.5-0.8b-q4_k_m.gguf" 547308096
 cleanup_qwen_f16
 trap - EXIT
