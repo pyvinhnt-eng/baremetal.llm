@@ -108,7 +108,7 @@ jobs:
       - name: Install qemu-system-arm
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-arm
+          sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu
       - name: Install model conversion dependencies
         run: |
           sudo apt-get update
@@ -213,7 +213,7 @@ jobs:
       - name: Install qemu-system-arm
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-arm
+          sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu
       - name: Install model conversion dependencies
         run: |
           sudo apt-get update
