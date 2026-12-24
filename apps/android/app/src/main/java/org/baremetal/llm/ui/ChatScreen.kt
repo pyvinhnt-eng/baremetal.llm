@@ -1,5 +1,9 @@
 package org.baremetal.llm.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -42,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,12 +55,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import org.baremetal.llm.AppViewModel
 import org.baremetal.llm.data.fmtOpt
 import org.baremetal.llm.model.AppSettings
 import org.baremetal.llm.model.AppUiState
 import org.baremetal.llm.model.ChatMessage
+import org.baremetal.llm.voice.VoiceController
 import java.util.Locale
 
 @Composable
@@ -205,6 +213,49 @@ fun ChatScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, modif
     val itemCount = chat.messages.size + if (streamingItem) 1 else 0
     var autoFollow by rememberSaveable { mutableStateOf(true) }
 
+    // ---- voice chat: mic -> prompt, reply -> speech, then listen again.
+    val context = LocalContext.current
+    val voice = remember { VoiceController(context) }
+    DisposableEffect(voice) { onDispose { voice.release() } }
+    var voiceTurn by remember { mutableStateOf(false) }
+    var wasGenerating by remember { mutableStateOf(chat.generating) }
+    fun micGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+    fun startMic() {
+        if (!voice.recognitionAvailable()) {
+            voice.error = "No speech recognition service on this device."
+            return
+        }
+        voice.startListening { heard ->
+            if (!vm.state.value.chat.generating) {
+                input = ""
+                voiceTurn = true
+                vm.sendPrompt(heard)
+            }
+        }
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startMic() else voice.error = "Microphone permission denied."
+    }
+    LaunchedEffect(chat.generating) {
+        if (chat.generating && !wasGenerating) voice.beginReply()
+        if (!chat.generating && wasGenerating) {
+            val last = chat.messages.lastOrNull()
+            val replied = last?.role == "assistant" && !chat.cancelled
+            if (replied) voice.onReplyText(last!!.text, final = true)
+            if (voiceTurn) {
+                voiceTurn = false
+                if (replied && voice.speakReplies && voice.ttsReady) {
+                    voice.whenSpeechDone { if (micGranted()) startMic() }
+                }
+            }
+        }
+        wasGenerating = chat.generating
+    }
+    LaunchedEffect(chat.streamingText) {
+        if (chat.generating) voice.onReplyText(chat.streamingText, final = false)
+    }
+
     val isAtBottom by remember {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -351,6 +402,9 @@ fun ChatScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, modif
         chat.error?.let { error ->
             ErrorBanner(error, onDismiss = vm::dismissChatError)
         }
+        voice.error?.let { error ->
+            ErrorBanner(error, onDismiss = { voice.error = null })
+        }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 4.dp)) {
             if (chat.messages.isEmpty() && !streamingItem && !chat.loadingModel) {
                 Column(
@@ -374,7 +428,7 @@ fun ChatScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, modif
                         )
                     } else if (chat.modelInfo != null) {
                         Text(
-                            "Ready. Type a prompt below; inference runs on a background thread and streams tokens here.",
+                            "Ready. Type a prompt below or tap Mic to speak; inference runs on a background thread and streams tokens here.",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.metadata,
                         )
@@ -420,13 +474,13 @@ fun ChatScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, modif
         }
         Row(verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
+                value = if (voice.listening) voice.partial else input,
+                onValueChange = { if (!voice.listening) input = it },
                 modifier = Modifier
                     .weight(1f)
                     .semantics { contentDescription = "Message input" },
                 enabled = !chat.loadingModel,
-                placeholder = { Text("Message…") },
+                placeholder = { Text(if (voice.listening) "Listening…" else "Message…") },
                 textStyle = MaterialTheme.typography.bodyMedium,
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -442,10 +496,31 @@ fun ChatScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, modif
                     },
                 ),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
+            OutlinedButton(
+                onClick = {
+                    when {
+                        voice.listening -> voice.stopListening()
+                        micGranted() -> startMic()
+                        else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                },
+                enabled = voice.listening || (
+                    !chat.generating && chat.selectedModel != null && !chat.loadingModel && !state.bench.running
+                    ),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.semantics {
+                    contentDescription = if (voice.listening) "Stop listening" else "Speak a message"
+                },
+            ) { Text(if (voice.listening) "Done" else "Mic") }
+            Spacer(Modifier.width(6.dp))
             if (chat.generating) {
                 Button(
-                    onClick = vm::stopGeneration,
+                    onClick = {
+                        voiceTurn = false
+                        voice.stopSpeaking()
+                        vm.stopGeneration()
+                    },
                     modifier = Modifier
                         .widthIn(min = 72.dp)
                         .semantics { contentDescription = "Stop generating" },
@@ -479,6 +554,29 @@ fun ChatScreen(vm: AppViewModel, state: AppUiState, settings: AppSettings, modif
                 modifier = Modifier.weight(1f),
                 maxLines = 2,
             )
+            OutlinedButton(
+                onClick = {
+                    if (voice.speaking) voice.stopSpeaking() else voice.speakReplies = !voice.speakReplies
+                },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.semantics {
+                    contentDescription = when {
+                        voice.speaking -> "Stop reading the reply aloud"
+                        voice.speakReplies -> "Reading replies aloud is on; tap to turn off"
+                        else -> "Reading replies aloud is off; tap to turn on"
+                    }
+                },
+            ) {
+                Text(
+                    when {
+                        voice.speaking -> "Stop voice"
+                        voice.speakReplies -> "Voice on"
+                        else -> "Voice off"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+            Spacer(Modifier.width(6.dp))
             OutlinedButton(
                 onClick = { showNewDialog = true },
                 enabled = !chat.generating && !state.bench.running,
