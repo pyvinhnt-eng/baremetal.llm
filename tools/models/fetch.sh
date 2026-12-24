@@ -154,7 +154,12 @@ fi
 
 if [ ! -x "$LLAMA_DIR/build/bin/llama-quantize" ] || [ ! -x "$LLAMA_DIR/build/bin/llama-tokenize" ]; then
   echo "building pinned llama.cpp tools" >&2
+  # GCC fuses multiply-adds across statements when the processor has them, so
+  # the quantized files would depend on the computer. Apple's Clang does not.
+  FP_FLAGS=""
+  [ "$(uname -s)" = Darwin ] || FP_FLAGS="-ffp-contract=off"
   cmake -S "$LLAMA_DIR" -B "$LLAMA_DIR/build" \
+    -DCMAKE_C_FLAGS="$FP_FLAGS" -DCMAKE_CXX_FLAGS="$FP_FLAGS" \
     -DCMAKE_BUILD_TYPE=Release \
     -DGGML_METAL=OFF \
     -DLLAMA_BUILD_TESTS=OFF \
@@ -273,12 +278,13 @@ if [ "$FORCE" = 1 ] || [ ! -f "$MODELS_DIR/qwen3.5-0.8b-q4_k_m.gguf" ]; then
   echo "quantizing qwen3.5-0.8b -> Q4_K_M" >&2
   "$QUANTIZE" "$QWEN_F16" "$MODELS_DIR/qwen3.5-0.8b-q4_k_m.gguf" Q4_K_M 1 >/dev/null
 fi
-# llama-quantize's search for the best Q6_K scales uses fused multiply-add on
-# ARM and not on x86-64, so 0.04 % of the bytes differ. Both files are pinned;
-# the x86-64 one passes tests/kquant_parity.rs within the same bounds.
-case "$(uname -m)" in
-  x86_64|amd64) QWEN_K_SHA=5eb03171c2d6aec8271ef778b9620ca28804c8bd2d6a5cb460b118533c8a12d2 ;;
-  *) QWEN_K_SHA=b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c ;;
+# llama-quantize's search for the best Q6_K scales rounds differently with
+# Apple's Clang on ARM (fused multiply-adds) and with the flags above, so
+# 0.04 % of the bytes differ. Both files are pinned; the Linux one passes
+# tests/kquant_parity.rs within the same bounds.
+case "$(uname -s)" in
+  Darwin) QWEN_K_SHA=b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c ;;
+  *) QWEN_K_SHA=5eb03171c2d6aec8271ef778b9620ca28804c8bd2d6a5cb460b118533c8a12d2 ;;
 esac
 check_sha "$MODELS_DIR/qwen3.5-0.8b-q4_k_m.gguf" "$QWEN_K_SHA"
 check_size "$MODELS_DIR/qwen3.5-0.8b-q4_k_m.gguf" 547308096

@@ -18,9 +18,9 @@ to a phone without the owner's separate approval.
 
 - Builds with Rust 1.100 (the `platform-hosted` crate did not), and is free of
   its Clippy warnings; 1.94 still works.
-- `tools/models/fetch.sh` works on x86-64: the converter's `exp` differs in the
+- `tools/models/fetch.sh` works on Linux: the converter's `exp` differs in the
   last bit by processor, so Qwen3.5's F16 file never had the pinned SHA-256.
-  Its Q4_K_M file is pinned separately for ARM and for x86-64.
+  Its Q4_K_M file is pinned separately for macOS and for Linux.
 
 ### Added
 

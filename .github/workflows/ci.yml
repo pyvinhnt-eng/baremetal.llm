@@ -46,14 +46,21 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: cargo test --workspace
         run: cargo test --workspace
+      - name: version consistency
+        run: tools/release/check-version.sh
+
+  # These crates hold ARM instructions, so their tests need an ARM computer.
+  platform-tests:
+    name: platform host tests
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: platform host tests (qemu-virt, alioth)
         shell: bash
         run: |
           set -euo pipefail
           (cd platform/qemu-virt && cargo test --quiet)
           (cd platform/alioth && cargo test --quiet)
-      - name: version consistency
-        run: tools/release/check-version.sh
 
   nostd:
     name: no_std and ARM64 kernel build
@@ -376,6 +383,9 @@ jobs:
         run: rustup target add aarch64-linux-android
       - name: Install cargo-ndk 4.1.2
         run: cargo install cargo-ndk --version 4.1.2
+      # Gradle 8.14 does not run on the runner's default Java.
+      - name: Use the runner's preinstalled Java 17
+        run: echo "JAVA_HOME=${JAVA_HOME_17_X64:?}" >> "$GITHUB_ENV"
       - name: Build standard APK with local developer signing (--dev, never production)
         run: apps/android/build-release.sh --dev
       - name: Verify dev-signed APK and checksum exist

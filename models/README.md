@@ -88,7 +88,7 @@ models/qwen3.5-0.8b-q4_k_m.gguf Q4_K_M 1` produces
 `models/qwen3.5-0.8b-q4_k_m.gguf` (132 Q4_K / 27 Q6_K / 140 F32 tensors,
 exact size 547,308,096 bytes, SHA-256
 `b9742114969df6104646cb09d86bc6bdef9eaa8f069733b7ca0637a9ad36b23c`; made on
-x86-64, 0.04 % of the bytes differ and it is
+Linux, 0.04 % of the bytes differ and it is
 `5eb03171c2d6aec8271ef778b9620ca28804c8bd2d6a5cb460b118533c8a12d2`).
 These hashes and the Q4_K_M byte size are hard-checked by `fetch.sh`;
 the first three are the files the committed `tests/vectors/qwen3.5-0.8b-*.json` were
