@@ -13,5 +13,12 @@ complete list, pinned sources and licence notices, including:
   OpenFst (Apache-2.0), OpenBLAS (BSD-3-Clause) and CLAPACK (BSD-style)
 - Java Native Access (JNA) 5.18.1 (Apache-2.0, offered under LGPL-2.1-or-later
   or Apache-2.0; used here under Apache-2.0), a dependency of Vosk
+- Tesseract4Android 4.9.0 (Apache-2.0) with Tesseract OCR 5.5.1 (Apache-2.0),
+  Leptonica (BSD-2-Clause style), libpng 1.6.48 (libpng licence) and the
+  Independent JPEG Group's libjpeg (IJG licence), linked into the Android
+  app for reading text from photos. This software is based in part on the
+  work of the Independent JPEG Group.
+- Tesseract tessdata_fast language data `vie` and `eng` (Apache-2.0), shipped
+  in the Android app's assets
 Model weights and Vosk speech models are NOT distributed with this repository;
 see models/README.md.

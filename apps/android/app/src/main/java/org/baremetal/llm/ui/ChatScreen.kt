@@ -2,6 +2,7 @@ package org.baremetal.llm.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -35,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -46,15 +48,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
 import org.baremetal.llm.AppViewModel
 import org.baremetal.llm.data.ReplyLanguage
@@ -63,7 +70,9 @@ import org.baremetal.llm.data.looksEnglish
 import org.baremetal.llm.model.AppSettings
 import org.baremetal.llm.model.AppUiState
 import org.baremetal.llm.model.ChatMessage
+import org.baremetal.llm.ocr.OcrEngine
 import org.baremetal.llm.voice.VoiceController
+import java.io.File
 import java.util.Locale
 
 @Composable
@@ -213,6 +222,13 @@ fun ChatScreen(
     val palette = LocalBmllmPalette.current
     val busy = chat.generating || state.bench.running
     var input by rememberSaveable { mutableStateOf("") }
+    // The field keeps its own cursor; text set from code (cleared, photo text)
+    // puts the cursor at the end, where the question goes.
+    var field by remember { mutableStateOf(TextFieldValue(input, TextRange(input.length))) }
+    LaunchedEffect(input) {
+        if (field.text != input) field = TextFieldValue(input, TextRange(input.length))
+    }
+    val inputFocus = remember { FocusRequester() }
     var showNewDialog by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -261,6 +277,66 @@ fun ChatScreen(
     }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startMic() else voice.error = "Microphone permission denied."
+    }
+
+    // ---- text from a photo (Tesseract, on the phone) -> message field.
+    val ocr = remember { OcrEngine(context) }
+    DisposableEffect(ocr) { onDispose { ocr.close() } }
+    var ocrBusy by remember { mutableStateOf(false) }
+    var ocrMenu by remember { mutableStateOf(false) }
+    var ocrNote by remember { mutableStateOf<String?>(null) }
+    var ocrError by remember { mutableStateOf<String?>(null) }
+    val photoFile = remember { File(context.cacheDir, "ocr/photo.jpg") }
+    LaunchedEffect(input.isBlank()) { if (input.isBlank()) ocrNote = null }
+    fun runOcr(uri: Uri, deleteAfter: File?) {
+        ocrBusy = true
+        ocrNote = null
+        ocrError = null
+        val language = if (replyLang == ReplyLanguage.ENGLISH) "eng" else "vie"
+        scope.launch {
+            try {
+                val text = ocr.recognize(uri, language)
+                if (text.isBlank()) {
+                    ocrError = "No text found in the image. Try a sharper, well-lit photo with the text filling the frame."
+                } else {
+                    // Qwen3.5 0.8B answers about the text when it is fenced and the
+                    // question is labelled after it; given the bare text it tends to
+                    // rewrite it instead.
+                    val english = language == "eng"
+                    val label = if (english) "Text from the image:" else "Văn bản trong ảnh:"
+                    val ask = if (english) "Question: " else "Câu hỏi: "
+                    input = "$label\n\"\"\"\n$text\n\"\"\"\n\n$ask" + input.trim()
+                    runCatching { inputFocus.requestFocus() }
+                    ocrNote = "Read ${text.length} characters. Fix any misread words, type your question after " +
+                        "\"${ask.trim()}\", then Send." +
+                        if (text.length > 900) " Long text may not fit the model's context; keep only the part you need." else ""
+                }
+            } catch (e: Exception) {
+                ocrError = "Could not read the image: ${e.message ?: e.javaClass.simpleName}"
+            } catch (e: OutOfMemoryError) {
+                ocrError = "Not enough memory to read this image."
+            } finally {
+                deleteAfter?.delete()
+                ocrBusy = false
+            }
+        }
+    }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        if (saved && photoFile.length() > 0) runOcr(Uri.fromFile(photoFile), deleteAfter = photoFile)
+        else photoFile.delete()
+    }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) runOcr(uri, deleteAfter = null)
+    }
+    fun startCamera() {
+        photoFile.parentFile?.mkdirs()
+        photoFile.delete()
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".ocr", photoFile)
+        try {
+            takePhoto.launch(uri)
+        } catch (e: android.content.ActivityNotFoundException) {
+            ocrError = "No camera app found. Use Choose image instead."
+        }
     }
     LaunchedEffect(chat.generating) {
         if (chat.generating && !wasGenerating) voice.beginReply()
@@ -430,6 +506,27 @@ fun ChatScreen(
         voice.error?.let { error ->
             ErrorBanner(error, onDismiss = { voice.error = null })
         }
+        ocrError?.let { error ->
+            ErrorBanner(error, onDismiss = { ocrError = null })
+        }
+        if (ocrBusy) {
+            Text(
+                "Reading text from the image…",
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(vertical = 2.dp),
+            )
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        ocrNote?.let { note ->
+            Text(
+                note,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { ocrNote = null }
+                    .padding(vertical = 2.dp),
+            )
+        }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 4.dp)) {
             if (chat.messages.isEmpty() && !streamingItem && !chat.loadingModel) {
                 Column(
@@ -499,10 +596,16 @@ fun ChatScreen(
         }
         Row(verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
-                value = if (voice.listening) voice.partial else input,
-                onValueChange = { if (!voice.listening) input = it },
+                value = if (voice.listening) TextFieldValue(voice.partial, TextRange(voice.partial.length)) else field,
+                onValueChange = {
+                    if (!voice.listening) {
+                        field = it
+                        input = it.text
+                    }
+                },
                 modifier = Modifier
                     .weight(1f)
+                    .focusRequester(inputFocus)
                     .semantics { contentDescription = "Message input" },
                 enabled = !chat.loadingModel,
                 placeholder = { Text(if (voice.listening) "Listening…" else "Message…") },
@@ -521,6 +624,31 @@ fun ChatScreen(
                     },
                 ),
             )
+            Spacer(Modifier.width(6.dp))
+            Box {
+                OutlinedButton(
+                    onClick = { ocrMenu = true },
+                    enabled = !ocrBusy && !voice.listening && !chat.generating && !state.bench.running,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.semantics { contentDescription = "Read text from a photo" },
+                ) { Text("Ảnh") }
+                DropdownMenu(expanded = ocrMenu, onDismissRequest = { ocrMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Chụp ảnh") },
+                        onClick = {
+                            ocrMenu = false
+                            startCamera()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Chọn ảnh") },
+                        onClick = {
+                            ocrMenu = false
+                            pickImage.launch("image/*")
+                        },
+                    )
+                }
+            }
             Spacer(Modifier.width(6.dp))
             OutlinedButton(
                 onClick = {

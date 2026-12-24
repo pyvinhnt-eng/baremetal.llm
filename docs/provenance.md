@@ -764,3 +764,40 @@ repository; Gradle downloads them and they are packaged into the APK.
 * Contents: Java classes (`com.sun.jna.*`) and `libjnidispatch.so` per ABI.
   `proguard-rules.pro` keeps both libraries' classes from R8 because JNA
   binds them by name.
+
+## Android photo text recognition — Tesseract (2026-12-24)
+
+The Android app reads text from photos on the phone with Tesseract. The
+library comes from JitPack (Gradle restricts that repository to this one
+group); the language data is committed under `apps/android/app/src/main/assets`.
+
+### Tesseract4Android 4.9.0 (linked)
+
+* Source: `cz.adaptech.tesseract4android:tesseract4android:4.9.0` (JitPack),
+  project <https://github.com/adaptech-cz/Tesseract4Android>.
+* Licence: Apache-2.0 (the project's licence; the published POM declares none).
+* Contents: Java API (`com.googlecode.tesseract.android.*`) and per-ABI native
+  libraries. Strings in the armeabi-v7a libraries identify:
+  * `libtesseract.so`: Tesseract OCR 5.5.1, <https://github.com/tesseract-ocr/tesseract>,
+    Apache-2.0;
+  * `libleptonica.so`: Leptonica, <http://www.leptonica.org/>, BSD-2-Clause style
+    licence;
+  * `libpngx.so`: libpng 1.6.48, libpng licence (PNG Reference Library License v2);
+  * `libjpeg.so`: the Independent JPEG Group's libjpeg (Thomas G. Lane, Guido
+    Vollbeding), IJG licence, which asks for the statement "This software is
+    based in part on the work of the Independent JPEG Group" (in `NOTICE`).
+* Use: `apps/android/app/src/main/java/org/baremetal/llm/ocr/OcrEngine.kt`
+  calls the Java API; no source is copied. `proguard-rules.pro` keeps the
+  library's classes because its native code calls back into them by name.
+
+### tessdata_fast language data (included)
+
+* Source: <https://github.com/tesseract-ocr/tessdata_fast>, branch `main`,
+  files `vie.traineddata` (531,275 bytes, SHA-256
+  `79df64caf7bcfb2a27df5042ecb6121e196eada34da774956995747636d5bfa1`) and
+  `eng.traineddata` (4,113,088 bytes, SHA-256
+  `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2`).
+* Licence: Apache-2.0.
+* Use: copied unmodified into `apps/android/app/src/main/assets/tessdata/`
+  and stored uncompressed in the APK; the app copies the chosen file to its
+  private storage on first use.

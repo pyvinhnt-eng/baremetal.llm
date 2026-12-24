@@ -16,3 +16,6 @@
 -keep class com.sun.jna.** { *; }
 -keep class org.vosk.** { *; }
 -dontwarn java.awt.**
+
+# Tesseract4Android: native code calls back into these classes by name.
+-keep class com.googlecode.tesseract.android.** { *; }

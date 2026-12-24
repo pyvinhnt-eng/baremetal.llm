@@ -292,6 +292,11 @@ android {
             useLegacyPackaging = false
         }
     }
+
+    // Tesseract language data is read with AssetManager.openFd, which needs it stored uncompressed.
+    androidResources {
+        noCompress += "traineddata"
+    }
 }
 
 dependencies {
@@ -305,6 +310,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     // On-device speech recognition for the offline voice mode (Apache-2.0).
     implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("junit:junit:4.13.2")
