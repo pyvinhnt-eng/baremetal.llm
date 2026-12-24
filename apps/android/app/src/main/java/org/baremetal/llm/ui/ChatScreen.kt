@@ -292,7 +292,7 @@ fun ChatScreen(
     var ocrTranslate by rememberSaveable { mutableStateOf(false) }
     val photoFile = remember { File(context.cacheDir, "ocr/photo.jpg") }
     LaunchedEffect(input.isBlank()) { if (input.isBlank()) ocrNote = null }
-    fun runOcr(uri: Uri, deleteAfter: File?) {
+    fun readImage(deleteAfter: File?, cleanup: () -> Unit, read: suspend (String) -> String) {
         ocrBusy = true
         ocrNote = null
         ocrError = null
@@ -300,7 +300,7 @@ fun ChatScreen(
         val language = if (translate || replyLang == ReplyLanguage.ENGLISH) "eng" else "vie"
         scope.launch {
             try {
-                val text = ocr.recognize(uri, language)
+                val text = read(language)
                 if (text.isBlank()) {
                     ocrError = "No text found in the image. Try a sharper, well-lit photo with the text filling the frame."
                 } else if (translate) {
@@ -342,10 +342,15 @@ fun ChatScreen(
                 ocrError = "Not enough memory to read this image."
             } finally {
                 deleteAfter?.delete()
+                cleanup()
                 ocrBusy = false
             }
         }
     }
+    fun runOcr(uri: Uri, deleteAfter: File?) =
+        readImage(deleteAfter, cleanup = {}) { language: String -> ocr.recognize(uri, language) }
+    fun runOcrBitmap(bitmap: android.graphics.Bitmap) =
+        readImage(null, cleanup = { bitmap.recycle() }) { language: String -> ocr.recognize(bitmap, language) }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         if (saved && photoFile.length() > 0) runOcr(Uri.fromFile(photoFile), deleteAfter = photoFile)
         else photoFile.delete()
@@ -353,7 +358,10 @@ fun ChatScreen(
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) runOcr(uri, deleteAfter = null)
     }
-    fun startCamera() {
+    // The in-app camera (framing guide, tap to focus, review before use); the
+    // camera app is the fallback when CAMERA is refused.
+    var showCamera by remember { mutableStateOf(false) }
+    fun startCameraApp() {
         photoFile.parentFile?.mkdirs()
         photoFile.delete()
         val uri = FileProvider.getUriForFile(context, context.packageName + ".ocr", photoFile)
@@ -362,6 +370,25 @@ fun ChatScreen(
         } catch (e: android.content.ActivityNotFoundException) {
             ocrError = "No camera app found. Use Choose image instead."
         }
+    }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) showCamera = true else startCameraApp()
+    }
+    fun startCamera() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            showCamera = true
+        } else {
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+    if (showCamera) {
+        OcrCameraDialog(
+            onCancel = { showCamera = false },
+            onPicture = { bitmap ->
+                showCamera = false
+                runOcrBitmap(bitmap)
+            },
+        )
     }
     LaunchedEffect(chat.generating) {
         if (chat.generating && !wasGenerating) voice.beginReply()

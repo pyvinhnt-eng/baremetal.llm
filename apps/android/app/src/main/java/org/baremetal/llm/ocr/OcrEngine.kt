@@ -29,16 +29,34 @@ class OcrEngine(context: Context) {
     suspend fun recognize(uri: Uri, language: String): String = withContext(Dispatchers.Default) {
         val bitmap = loadBitmap(uri)
         try {
-            lock.withLock {
-                val tess = engineFor(language)
-                tess.setImage(bitmap)
-                val text = tess.utF8Text.orEmpty()
-                tess.clear()
-                tidy(text)
-            }
+            read(bitmap, language)
         } finally {
             bitmap.recycle()
         }
+    }
+
+    /** Reads the text in [bitmap] (for example a framed camera shot). The caller keeps [bitmap]. */
+    suspend fun recognize(bitmap: Bitmap, language: String): String = withContext(Dispatchers.Default) {
+        val longSide = maxOf(bitmap.width, bitmap.height)
+        val input = if (longSide > MAX_SIDE) {
+            val scale = MAX_SIDE.toFloat() / longSide
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true)
+        } else {
+            bitmap
+        }
+        try {
+            read(input, language)
+        } finally {
+            if (input !== bitmap) input.recycle()
+        }
+    }
+
+    private suspend fun read(bitmap: Bitmap, language: String): String = lock.withLock {
+        val tess = engineFor(language)
+        tess.setImage(bitmap)
+        val text = tess.utF8Text.orEmpty()
+        tess.clear()
+        tidy(text)
     }
 
     fun close() {
@@ -114,5 +132,45 @@ class OcrEngine(context: Context) {
     companion object {
         /** Long side of the image given to Tesseract; enough for printed text, small enough for 2-3 GB phones. */
         const val MAX_SIDE = 2000
+
+        /**
+         * Focus measure of [bitmap]: the variance of the Laplacian of its grey
+         * levels, computed on a copy at most 800 px on the long side. Higher is
+         * sharper; text in focus is usually well above 100, a blurred shot well
+         * below. A rough guide, not a guarantee.
+         */
+        fun sharpness(bitmap: Bitmap): Double {
+            val longSide = maxOf(bitmap.width, bitmap.height)
+            val small = if (longSide > 800) {
+                val scale = 800f / longSide
+                Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(3), (bitmap.height * scale).toInt().coerceAtLeast(3), true)
+            } else {
+                bitmap
+            }
+            val w = small.width
+            val h = small.height
+            if (w < 3 || h < 3) return 0.0
+            val pixels = IntArray(w * h)
+            small.getPixels(pixels, 0, w, 0, 0, w, h)
+            if (small !== bitmap) small.recycle()
+            val grey = IntArray(w * h) { i ->
+                val c = pixels[i]
+                (((c shr 16) and 0xff) * 299 + ((c shr 8) and 0xff) * 587 + (c and 0xff) * 114) / 1000
+            }
+            var sum = 0.0
+            var sumSq = 0.0
+            var n = 0
+            for (y in 1 until h - 1) {
+                for (x in 1 until w - 1) {
+                    val i = y * w + x
+                    val lap = (grey[i - 1] + grey[i + 1] + grey[i - w] + grey[i + w] - 4 * grey[i]).toDouble()
+                    sum += lap
+                    sumSq += lap * lap
+                    n++
+                }
+            }
+            val mean = sum / n
+            return sumSq / n - mean * mean
+        }
     }
 }

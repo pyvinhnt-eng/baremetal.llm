@@ -2,9 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- No INTERNET or storage permissions. RECORD_AUDIO is only for voice
-         input. Photos for text recognition come from the camera app or the
-         system picker, so no CAMERA permission is needed. -->
+         input. CAMERA is only for the in-app camera that frames text for
+         recognition; frames stay on the phone. Images can also come from the
+         system picker or, if CAMERA is refused, the camera app. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Android 11+ package visibility for the speech and TTS services. -->
     <queries>

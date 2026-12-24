@@ -349,6 +349,12 @@ licences:
   `org.baremetal.llm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` into
   the manifest; no INTERNET or storage permission is requested.
 * **kotlinx-coroutines-android 1.10.2**, Apache-2.0.
+* **AndroidX CameraX 1.5.1** (`camera-core`, `camera-camera2`,
+  `camera-lifecycle`, `camera-view`), Apache-2.0, from Google's Maven
+  repository; added 2026-12-24 for the in-app camera that frames text for
+  photo recognition. It brings the CAMERA permission (asked when that camera
+  is first opened; frames stay on the phone) and a small native helper,
+  `libimage_processing_util_jni.so`, built by Google from the same sources.
 * Android SDK platform 36 / build-tools 36.0.0 / NDK 28.2.13676358 are used
   only as build toolchains (not redistributed). The native cdylib dynamically
   links only Android system libraries (libc, libm, libdl, liblog).
