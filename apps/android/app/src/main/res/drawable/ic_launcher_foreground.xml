@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon foreground: a chip (the model runs on the phone's own
+     processor) holding a chat bubble. 108dp canvas, art inside the 66dp
+     safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF80CBC4"
+        android:pathData="M42.5,28h3v6h-3z M52.5,28h3v6h-3z M62.5,28h3v6h-3z M42.5,74h3v6h-3z M52.5,74h3v6h-3z M62.5,74h3v6h-3z M28,42.5h6v3h-6z M28,52.5h6v3h-6z M28,62.5h6v3h-6z M74,42.5h6v3h-6z M74,52.5h6v3h-6z M74,62.5h6v3h-6z" />
+    <path
+        android:strokeColor="#FF80CBC4"
+        android:strokeWidth="3.5"
+        android:pathData="M41,34h26a7,7 0 0 1 7,7v26a7,7 0 0 1 -7,7h-26a7,7 0 0 1 -7,-7v-26a7,7 0 0 1 7,-7z" />
+    <path
+        android:fillColor="#FF80CBC4"
+        android:pathData="M45,42h18a4,4 0 0 1 4,4v11a4,4 0 0 1 -4,4h-11l-6,6v-6h-1a4,4 0 0 1 -4,-4v-11a4,4 0 0 1 4,-4z" />
+    <path
+        android:fillColor="#FF0B1412"
+        android:pathData="M47,51.5m-2.2,0a2.2,2.2 0 1 0 4.4,0a2.2,2.2 0 1 0 -4.4,0 M54,51.5m-2.2,0a2.2,2.2 0 1 0 4.4,0a2.2,2.2 0 1 0 -4.4,0 M61,51.5m-2.2,0a2.2,2.2 0 1 0 4.4,0a2.2,2.2 0 1 0 -4.4,0" />
+</vector>
