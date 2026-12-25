@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -218,8 +219,12 @@ fun ChatScreen(
     settings: AppSettings,
     voice: VoiceController,
     modifier: Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     val chat = state.chat
+    // Model details and live speed numbers: hidden behind the title so the
+    // chat stays clear; tap the title to show them.
+    var showDetails by rememberSaveable { mutableStateOf(false) }
     val palette = LocalBmllmPalette.current
     val busy = chat.generating || state.bench.running
     var input by rememberSaveable { mutableStateOf("") }
@@ -446,21 +451,82 @@ fun ChatScreen(
     val contextLimit = if (chat.contextLimit > 0) chat.contextLimit else settings.contextLen
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModelPicker(vm, state, enabled = !busy && !chat.loadingModel)
-            Spacer(Modifier.weight(1f))
-            ImportModelButton(vm, enabled = !busy && !chat.loadingModel)
+        // ---- top bar: name and model state, reply language, voice, new chat, settings.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { showDetails = !showDetails }
+                    .semantics {
+                        contentDescription = if (showDetails) "Hide model details" else "Show model details"
+                    },
+            ) {
+                Text("Kat AI", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    when {
+                        chat.loadingModel -> "Đang nạp model…"
+                        chat.generating -> "Đang trả lời…"
+                        chat.modelInfo != null -> shortModelName(chat.selectedModel) + " · sẵn sàng " +
+                            if (showDetails) "▴" else "▾"
+                        chat.models.isEmpty() -> "Chưa có model"
+                        else -> "Chưa nạp model"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.metadata,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            TopChip(
+                label = replyLang.code.uppercase(Locale.US),
+                description = "Reply language ${replyLang.label}; tap to switch",
+                enabled = !chat.generating,
+            ) {
+                replyLangCode = if (replyLang == ReplyLanguage.ENGLISH) {
+                    ReplyLanguage.VIETNAMESE.code
+                } else {
+                    ReplyLanguage.ENGLISH.code
+                }
+            }
+            TopChip(
+                label = when {
+                    voice.speaking -> "■"
+                    voice.speakReplies -> "🔊"
+                    else -> "🔇"
+                },
+                description = when {
+                    voice.speaking -> "Stop reading the reply aloud"
+                    voice.speakReplies -> "Reading replies aloud is on; tap to turn off"
+                    else -> "Reading replies aloud is off; tap to turn on"
+                },
+            ) { if (voice.speaking) voice.stopSpeaking() else voice.speakReplies = !voice.speakReplies }
+            TopChip(
+                label = "＋",
+                description = "New conversation",
+                enabled = !chat.generating && !state.bench.running && chat.messages.isNotEmpty(),
+            ) { showNewDialog = true }
+            TopChip(label = "⚙", description = "Settings, benchmark and system") { onOpenSettings() }
         }
-        Spacer(Modifier.width(2.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        ) {
-            StatusBadge("BACKEND $backendLabel", palette.primary)
-            StatusBadge("WORKERS $workersLabel", palette.metadata)
-            chat.modelInfo?.let { info ->
-                StatusBadge(info.quantization.uppercase(Locale.US), palette.primary)
+        if (showDetails) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 6.dp),
+            ) {
+                ModelPicker(vm, state, enabled = !busy && !chat.loadingModel)
+                Spacer(Modifier.weight(1f))
+                ImportModelButton(vm, enabled = !busy && !chat.loadingModel)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            ) {
+                StatusBadge("BACKEND $backendLabel", palette.primary)
+                StatusBadge("WORKERS $workersLabel", palette.metadata)
+                chat.modelInfo?.let { info ->
+                    StatusBadge(info.quantization.uppercase(Locale.US), palette.primary)
+                }
             }
         }
         if (chat.loadingModel) {
@@ -475,7 +541,7 @@ fun ChatScreen(
                 color = palette.metadata,
             )
         }
-        chat.modelInfo?.let { info ->
+        if (showDetails) chat.modelInfo?.let { info ->
             Text(
                 "${info.quantization} · ${info.nLayers}L · ${info.dim}d · max ctx ${info.maxSeqLen} · template ${info.chatTemplate} · weights ${fmtBytes(info.weightBytes)}",
                 style = MaterialTheme.typography.labelSmall,
@@ -484,8 +550,7 @@ fun ChatScreen(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(4.dp))
-        Row(
+        if (showDetails) Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -501,26 +566,34 @@ fun ChatScreen(
                 color = palette.metadata,
             )
         }
+        // Always a thin context bar: it shows when a new conversation is due.
         ContextUsageBar(
             used = chat.contextUsed,
             limit = contextLimit,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            "Prefill ${if (chat.prefillTokS > 0.0) fmtSpeed(chat.prefillTokS) else "N/A"} tok/s · " +
-                "Decode ${if (chat.decodeTokS > 0.0) fmtSpeed(chat.decodeTokS) else "N/A"} tok/s · " +
-                "TTFT ${if (chat.ttftMs > 0.0) fmtSpeed(chat.ttftMs) else "N/A"} ms · generated ${chat.generated}",
-            style = MaterialTheme.typography.labelSmall,
-            color = palette.metadata,
             modifier = Modifier.padding(top = 4.dp),
         )
-        Text(
-            "ITL p50 ${fmtOpt(chat.itlP50Ms)} ms · p95 ${fmtOpt(chat.itlP95Ms)} ms · " +
-                "KV ${fmtBytes(chat.kvCacheBytes)} · scratch ${fmtBytes(chat.scratchBytes)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = palette.metadata,
-        )
+        if (showDetails) {
+            Text(
+                "Prefill ${if (chat.prefillTokS > 0.0) fmtSpeed(chat.prefillTokS) else "N/A"} tok/s · " +
+                    "Decode ${if (chat.decodeTokS > 0.0) fmtSpeed(chat.decodeTokS) else "N/A"} tok/s · " +
+                    "TTFT ${if (chat.ttftMs > 0.0) fmtSpeed(chat.ttftMs) else "N/A"} ms · generated ${chat.generated}",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.metadata,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Text(
+                "ITL p50 ${fmtOpt(chat.itlP50Ms)} ms · p95 ${fmtOpt(chat.itlP95Ms)} ms · " +
+                    "KV ${fmtBytes(chat.kvCacheBytes)} · scratch ${fmtBytes(chat.scratchBytes)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.metadata,
+            )
+            Text(
+                "temp ${String.format(Locale.US, "%.2f", settings.temperature)} · top-k ${settings.topK} · " +
+                    "top-p ${String.format(Locale.US, "%.2f", settings.topP)} · max new ${settings.maxNewTokens}",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.metadata,
+            )
+        }
         if (chat.sessionRebuildNeeded) {
             WarningBanner(
                 "Session rebuild needed: context, workers or backend changed. The next prompt rebuilds the KV cache; conversation history is kept.",
@@ -602,9 +675,16 @@ fun ChatScreen(
                         )
                     } else if (chat.modelInfo != null) {
                         Text(
-                            "Ready. Type a prompt below or tap Mic to speak; inference runs on a background thread and streams tokens here.",
-                            style = MaterialTheme.typography.bodySmall,
+                            "Xin chào, mình là Kat AI",
+                            style = MaterialTheme.typography.headlineSmall,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Text(
+                            "Gõ câu hỏi, bấm Nói để hỏi bằng giọng, hoặc dùng Hỏi ảnh và Dịch ảnh để đọc chữ trong ảnh. " +
+                                "Mọi thứ chạy ngay trên điện thoại, không cần mạng.",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = palette.metadata,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                 }
@@ -646,7 +726,8 @@ fun ChatScreen(
                 ) { Text("Jump to latest", style = MaterialTheme.typography.labelSmall) }
             }
         }
-        Row(verticalAlignment = Alignment.Bottom) {
+        // ---- message field and Send / Stop.
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
             OutlinedTextField(
                 value = if (voice.listening) TextFieldValue(voice.partial, TextRange(voice.partial.length)) else field,
                 onValueChange = {
@@ -660,8 +741,9 @@ fun ChatScreen(
                     .focusRequester(inputFocus)
                     .semantics { contentDescription = "Message input" },
                 enabled = !chat.loadingModel,
-                placeholder = { Text(if (voice.listening) "Listening…" else "Message…") },
+                placeholder = { Text(if (voice.listening) "Đang nghe…" else "Hỏi Kat AI…") },
                 textStyle = MaterialTheme.typography.bodyMedium,
+                shape = RoundedCornerShape(24.dp),
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(
@@ -676,68 +758,7 @@ fun ChatScreen(
                     },
                 ),
             )
-            Spacer(Modifier.width(6.dp))
-            Box {
-                OutlinedButton(
-                    onClick = { ocrMenu = true },
-                    enabled = !ocrBusy && !voice.listening && !chat.generating && !state.bench.running,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier.semantics { contentDescription = "Read text from a photo" },
-                ) { Text("Ảnh") }
-                DropdownMenu(expanded = ocrMenu, onDismissRequest = { ocrMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Chụp ảnh") },
-                        onClick = {
-                            ocrMenu = false
-                            ocrTranslate = false
-                            startCamera()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Chọn ảnh") },
-                        onClick = {
-                            ocrMenu = false
-                            ocrTranslate = false
-                            pickImage.launch("image/*")
-                        },
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text("Chụp và dịch") },
-                        onClick = {
-                            ocrMenu = false
-                            ocrTranslate = true
-                            startCamera()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Chọn và dịch") },
-                        onClick = {
-                            ocrMenu = false
-                            ocrTranslate = true
-                            pickImage.launch("image/*")
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.width(6.dp))
-            OutlinedButton(
-                onClick = {
-                    when {
-                        voice.listening -> voice.stopListening()
-                        micGranted() -> startMic()
-                        else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                },
-                enabled = voice.listening || (
-                    !chat.generating && chat.selectedModel != null && !chat.loadingModel && !state.bench.running
-                    ),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                modifier = Modifier.semantics {
-                    contentDescription = if (voice.listening) "Stop listening" else "Speak a message"
-                },
-            ) { Text(if (voice.listening) "Done" else "Mic") }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             if (chat.generating) {
                 Button(
                     onClick = {
@@ -745,10 +766,11 @@ fun ChatScreen(
                         voice.stopSpeaking()
                         vm.stopGeneration()
                     },
+                    shape = RoundedCornerShape(24.dp),
                     modifier = Modifier
-                        .widthIn(min = 72.dp)
+                        .heightIn(min = 56.dp)
                         .semantics { contentDescription = "Stop generating" },
-                ) { Text("Stop") }
+                ) { Text("Dừng") }
             } else {
                 Button(
                     onClick = {
@@ -760,68 +782,80 @@ fun ChatScreen(
                     },
                     enabled = input.isNotBlank() && chat.selectedModel != null &&
                         !chat.loadingModel && !state.bench.running,
+                    shape = RoundedCornerShape(24.dp),
                     modifier = Modifier
-                        .widthIn(min = 72.dp)
+                        .heightIn(min = 56.dp)
                         .semantics { contentDescription = "Send message" },
-                ) { Text("Send") }
+                ) { Text("Gửi") }
             }
         }
+        // ---- big actions: ask about a photo, translate a photo, talk.
+        val photoEnabled = !ocrBusy && !voice.listening && !chat.generating && !state.bench.running
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         ) {
-            Text(
-                "temp ${String.format(Locale.US, "%.2f", settings.temperature)} · top-k ${settings.topK} · " +
-                    "top-p ${String.format(Locale.US, "%.2f", settings.topP)} · max new ${settings.maxNewTokens}",
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.metadata,
-                modifier = Modifier.weight(1f),
-                maxLines = 2,
-            )
-            OutlinedButton(
-                onClick = {
-                    replyLangCode = if (replyLang == ReplyLanguage.ENGLISH) {
-                        ReplyLanguage.VIETNAMESE.code
-                    } else {
-                        ReplyLanguage.ENGLISH.code
-                    }
-                },
-                enabled = !chat.generating,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                modifier = Modifier.semantics {
-                    contentDescription = "Reply language ${replyLang.label}; tap to switch"
-                },
-            ) { Text(replyLang.code.uppercase(Locale.US), style = MaterialTheme.typography.labelMedium) }
-            Spacer(Modifier.width(6.dp))
-            OutlinedButton(
-                onClick = {
-                    if (voice.speaking) voice.stopSpeaking() else voice.speakReplies = !voice.speakReplies
-                },
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                modifier = Modifier.semantics {
-                    contentDescription = when {
-                        voice.speaking -> "Stop reading the reply aloud"
-                        voice.speakReplies -> "Reading replies aloud is on; tap to turn off"
-                        else -> "Reading replies aloud is off; tap to turn on"
-                    }
-                },
-            ) {
-                Text(
-                    when {
-                        voice.speaking -> "Stop voice"
-                        voice.speakReplies -> "Voice on"
-                        else -> "Voice off"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                )
+            Box(modifier = Modifier.weight(1f)) {
+                ActionButton("📷", "Hỏi ảnh", "Ask about the text in a photo", enabled = photoEnabled) {
+                    ocrMenu = true
+                    ocrTranslate = false
+                }
+                DropdownMenu(expanded = ocrMenu && !ocrTranslate, onDismissRequest = { ocrMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Chụp ảnh") },
+                        onClick = {
+                            ocrMenu = false
+                            startCamera()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Chọn ảnh có sẵn") },
+                        onClick = {
+                            ocrMenu = false
+                            pickImage.launch("image/*")
+                        },
+                    )
+                }
             }
-            Spacer(Modifier.width(6.dp))
-            OutlinedButton(
-                onClick = { showNewDialog = true },
-                enabled = !chat.generating && !state.bench.running,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                modifier = Modifier.semantics { contentDescription = "New conversation" },
-            ) { Text("New conversation", style = MaterialTheme.typography.labelMedium) }
+            Box(modifier = Modifier.weight(1f)) {
+                ActionButton("🌐", "Dịch ảnh", "Translate the text in a photo into Vietnamese", enabled = photoEnabled) {
+                    ocrMenu = true
+                    ocrTranslate = true
+                }
+                DropdownMenu(expanded = ocrMenu && ocrTranslate, onDismissRequest = { ocrMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Chụp và dịch") },
+                        onClick = {
+                            ocrMenu = false
+                            startCamera()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Chọn ảnh và dịch") },
+                        onClick = {
+                            ocrMenu = false
+                            pickImage.launch("image/*")
+                        },
+                    )
+                }
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                ActionButton(
+                    icon = if (voice.listening) "⏹" else "🎤",
+                    label = if (voice.listening) "Xong" else "Nói",
+                    description = if (voice.listening) "Stop listening" else "Speak a message",
+                    enabled = voice.listening || (
+                        !chat.generating && chat.selectedModel != null && !chat.loadingModel && !state.bench.running
+                        ),
+                    highlighted = voice.listening,
+                ) {
+                    when {
+                        voice.listening -> voice.stopListening()
+                        micGranted() -> startMic()
+                        else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            }
         }
     }
     pendingEnglish?.let { text ->
@@ -838,8 +872,8 @@ fun ChatScreen(
             title = { Text("Ngôn ngữ trả lời", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
-                    "Bạn vừa viết bằng tiếng Anh. Qwen nên trả lời bằng tiếng Anh hay tiếng Việt? " +
-                        "Lựa chọn được giữ cho cả cuộc trò chuyện; đổi lại bằng nút VI/EN.",
+                    "Bạn vừa viết bằng tiếng Anh. Kat AI nên trả lời bằng tiếng Anh hay tiếng Việt? " +
+                        "Lựa chọn được giữ cho cả cuộc trò chuyện; đổi lại bằng nút VI/EN ở trên cùng.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -879,3 +913,65 @@ fun ChatScreen(
 
 /** Longest photo text sent for translation in one go; longer text would overflow the 512-token context. */
 private const val TRANSLATE_MAX_CHARS = 600
+
+/** Small round button in the chat's top bar. */
+@Composable
+private fun TopChip(label: String, description: String, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier
+            .widthIn(min = 44.dp)
+            .semantics { contentDescription = description },
+    ) { Text(label, style = MaterialTheme.typography.titleMedium) }
+}
+
+/** Large, easy-to-hit action under the message field: an icon over a short label. */
+@Composable
+private fun ActionButton(
+    icon: String,
+    label: String,
+    description: String,
+    enabled: Boolean,
+    highlighted: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val palette = LocalBmllmPalette.current
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(18.dp),
+        color = if (highlighted) palette.primary.copy(alpha = 0.28f) else palette.primary.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, if (enabled) palette.primary.copy(alpha = 0.55f) else palette.border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .semantics { contentDescription = description },
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(vertical = 10.dp),
+        ) {
+            Text(icon, style = MaterialTheme.typography.titleLarge)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else palette.metadata,
+            )
+        }
+    }
+}
+
+/** "qwen3.5-0.8b-q4_k_m.gguf" -> "Qwen3.5 0.8B": the file name without its quantization and extension. */
+private fun shortModelName(file: String?): String {
+    if (file == null) return "model"
+    val base = file.substringBeforeLast(".gguf").replace(Regex("[-_.](q\\d.*|f16|f32|bf16)$", RegexOption.IGNORE_CASE), "")
+    return base.split('-').joinToString(" ") { part ->
+        when {
+            part.matches(Regex("\\d+(\\.\\d+)?[bm]", RegexOption.IGNORE_CASE)) -> part.uppercase(Locale.US)
+            else -> part.replaceFirstChar { it.titlecase(Locale.US) }
+        }
+    }
+}

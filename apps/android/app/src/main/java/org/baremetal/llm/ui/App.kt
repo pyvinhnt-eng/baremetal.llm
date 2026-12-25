@@ -4,6 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -16,10 +20,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +43,7 @@ import org.baremetal.llm.model.AppUiState
 import org.baremetal.llm.model.ModelLicenseNotice
 
 private val destinations = listOf("Chat", "Benchmark", "System", "Settings")
+private val tabTitles = listOf("Chat", "Benchmark", "Hệ thống", "Cài đặt")
 
 @Composable
 private fun ModelLicenseDialog(notice: ModelLicenseNotice, onDismiss: () -> Unit) {
@@ -185,49 +186,50 @@ fun BmllmApp(vm: AppViewModel, state: AppUiState, settings: AppSettings) {
             .background(palette.background)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        Scaffold(
-            containerColor = palette.background,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            bottomBar = {
-                NavigationBar(
-                    containerColor = palette.surface,
-                    tonalElevation = 0.dp,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
+        if (tab == 0) {
+            // The chat fills the screen; settings, benchmark and system sit
+            // behind the gear button in its top bar.
+            ChatScreen(vm, state, settings, voice, Modifier, onOpenSettings = { tab = 3 })
+        } else {
+            androidx.activity.compose.BackHandler { tab = 0 }
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.surface)
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                 ) {
+                    TextButton(
+                        onClick = { tab = 0 },
+                        modifier = Modifier.semantics { contentDescription = "Back to chat" },
+                    ) { Text("←", style = MaterialTheme.typography.titleLarge) }
+                    Spacer(Modifier.weight(1f))
                     destinations.forEachIndexed { index, label ->
+                        if (index == 0) return@forEachIndexed
                         val selected = tab == index
-                        NavigationBarItem(
-                            selected = selected,
+                        TextButton(
                             onClick = { tab = index },
                             modifier = Modifier.semantics {
-                                contentDescription = "$label tab" + if (selected) ", selected" else ""
+                                contentDescription = "$label" + if (selected) ", selected" else ""
                             },
-                            icon = {
-                                NavGlyph(
-                                    label = label,
-                                    color = if (selected) palette.primary else palette.metadata,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            },
-                            label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = palette.primary,
-                                selectedTextColor = palette.primary,
-                                indicatorColor = palette.primary.copy(alpha = 0.12f),
-                                unselectedIconColor = palette.metadata,
-                                unselectedTextColor = palette.metadata,
-                            ),
-                        )
+                        ) {
+                            Text(
+                                tabTitles[index],
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) palette.primary else palette.metadata,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
-            },
-        ) { padding ->
-            val modifier = Modifier.padding(padding)
-            when (tab) {
-                0 -> ChatScreen(vm, state, settings, voice, modifier)
-                1 -> BenchmarkScreen(vm, state, settings, modifier)
-                2 -> SystemScreen(vm, state, settings, modifier)
-                else -> SettingsScreen(vm, state, settings, voice, modifier)
+                val modifier = Modifier.weight(1f)
+                when (tab) {
+                    1 -> BenchmarkScreen(vm, state, settings, modifier)
+                    2 -> SystemScreen(vm, state, settings, modifier)
+                    else -> SettingsScreen(vm, state, settings, voice, modifier)
+                }
             }
         }
     }
